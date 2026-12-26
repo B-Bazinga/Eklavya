@@ -4,7 +4,7 @@ import type { Bands } from "./bands";
 export type Envelope = { rate: number; bands: Float32Array };
 const RATE = 50;
 
-export function envelope(sound: Float32Array, rate: number): Envelope {
+export function envelope(sound: Int16Array, rate: number): Envelope {
   const step = Math.round(rate / RATE);
   const n = Math.ceil(sound.length / step);
   const bands = new Float32Array(n * 3);
@@ -15,7 +15,7 @@ export function envelope(sound: Float32Array, rate: number): Envelope {
     let [l, m, h] = [0, 0, 0];
     const end = Math.min(sound.length, (i + 1) * step);
     for (let k = i * step; k < end; k++) {
-      const s = sound[k]!;
+      const s = sound[k]! / 32768;
       low += (s - low) * a;
       mid += (s - mid) * b;
       l += low * low;

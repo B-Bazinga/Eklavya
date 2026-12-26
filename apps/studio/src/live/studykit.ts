@@ -1,5 +1,5 @@
 import {
-  BulbulVoice, LANGUAGES, answer, cardsToAnki, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, toExcalidraw, toWav, translateCards, translateNotes, textOf,
+  BulbulVoice, LANGUAGES, answer, cardsToAnki, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, toExcalidraw, wavHead, translateCards, translateNotes, textOf,
   type Answer, type Language, type Told,
 } from "@eklavya/engine";
 import { doodleFile } from "../board/doodles";
@@ -140,8 +140,8 @@ export class StudyKit {
   }
 
   async podcast(): Promise<{ file: Blob; envelope: Envelope } | null> {
-    const sound = this.room.lesson && (await store.sound(`${this.room.lesson.id}/podcast`));
-    return sound ? { file: new Blob([toWav([sound], store.rate)], { type: "audio/wav" }), envelope: envelope(sound, store.rate) } : null;
+    const sound = this.room.lesson && (await store.pcm(`${this.room.lesson.id}/podcast`));
+    return sound ? { file: new Blob([wavHead(sound.length, store.rate), sound], { type: "audio/wav" }), envelope: envelope(sound, store.rate) } : null;
   }
 
   async export(what: "notes" | "cards" | "podcast" | "board" | "picture") {

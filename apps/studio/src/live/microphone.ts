@@ -20,23 +20,30 @@ export class Microphone {
   private ear: AnalyserNode | null = null;
   private tones = new Uint8Array(256);
 
-  constructor(private onBlock: (samples: Float32Array) => void) {}
+  /** Closing while Windows or the person is still being asked makes the answer void. */
+  private turn = 0;
+
+  constructor(private onBlock: (samples: Float32Array) => void, private onLost: () => void) {}
 
   get on() {
     return !!this.stream;
   }
 
-  async open() {
-    if (this.stream) return;
+  /** Answers whether it is open now. */
+  async open(): Promise<boolean> {
+    if (this.stream) return true;
+    const turn = ++this.turn;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
+    if (turn !== this.turn) return stream.getTracks().forEach((t) => t.stop()), false;
     this.stream = stream;
+    for (const t of stream.getTracks()) t.onended = () => { if (this.stream === stream) this.onLost(); };
     const ctx = new AudioContext({ sampleRate: 16000 });
     this.ctx = ctx;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
     await ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
-    if (this.stream !== stream) return;
+    if (this.stream !== stream) return false;
     const node = new AudioWorkletNode(ctx, "mic", { numberOfOutputs: 0 });
     node.port.onmessage = (e: MessageEvent<Float32Array>) => {
       let sum = 0;
@@ -51,9 +58,11 @@ export class Microphone {
     ear.smoothingTimeConstant = 0.55;
     source.connect(ear);
     this.ear = ear;
+    return true;
   }
 
   close() {
+    this.turn++;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     void this.ctx?.close();

@@ -25,6 +25,17 @@ type Stroke = { weight: number; show(p: number): void; tip?(p: number): Point | 
 type Active = { strokes: Stroke[]; total: number; start: number; duration: number; pen: Pen };
 export type View = { x: number; y: number; k: number };
 
+/** Where the pen is on a long outline. Looking that up is slow, so a few places are looked up once and the rest lies between them. */
+function track(el: SVGPathElement, length: number): (p: number) => Point {
+  const known: Point[] = [];
+  const at = (i: number) => (known[i] ??= (({ x, y }) => [x, y] as Point)(el.getPointAtLength((length * i) / 48)));
+  return (p) => {
+    const i = Math.min(47, Math.floor(p * 48));
+    const [a, b, k] = [at(i), at(i + 1), p * 48 - i];
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  };
+}
+
 const seedOf = (id: string) => [...id].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % 2 ** 30 + 1;
 
 /** Names of clip paths count for the whole page, on which there can be several boards. */
@@ -148,6 +159,7 @@ export class BoardView {
 
   /** Call on every frame. */
   frame() {
+    if (!this.active.length && !this.tipSeen) return;
     const now = this.clock();
     let tip: Point | null = null;
     let pen: Pen = "ink";
@@ -168,7 +180,10 @@ export class BoardView {
       this.tip.style.fill = color(pen);
     }
     this.tip.setAttribute("opacity", tip ? "1" : "0");
+    this.tipSeen = !!tip;
   }
+  /** The tip of the pen can be seen. */
+  private tipSeen = false;
 
   private item(item: Item, group: SVGGElement, seed: number): Stroke[] {
     switch (item.t) {
@@ -200,6 +215,7 @@ export class BoardView {
         const el = make("path", { d, "fill-rule": "evenodd", transform: `translate(${x + (w - W * k) / 2} ${y + (h - H * k) / 2}) scale(${k})`, "stroke-width": 2.6 / k, "stroke-linecap": "round" }, group);
         el.style.fill = el.style.stroke = "var(--ink)";
         const length = d ? el.getTotalLength() : 1;
+        const where = track(el, length);
         return [{
           weight: 420,
           // First its contours are drawn, then the ink spreads in them.
@@ -209,7 +225,7 @@ export class BoardView {
             el.setAttribute("stroke-dasharray", `${length * Math.min(1, p * 1.25)} ${length}`);
             el.setAttribute("fill-opacity", String(Math.max(0, (p - 0.55) / 0.45)));
           },
-          tip: (p) => { const q = el.getPointAtLength(length * Math.min(1, p * 1.25)); return [x + (w - W * k) / 2 + q.x * k, y + (h - H * k) / 2 + q.y * k]; },
+          tip: (p) => { const q = where(Math.min(1, p * 1.25)); return [x + (w - W * k) / 2 + q[0] * k, y + (h - H * k) / 2 + q[1] * k]; },
         }, wet];
       }
       case "marker": {
@@ -397,6 +413,7 @@ export class BoardView {
     const el = make("path", { d, fill: "none", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" }, group);
     el.style.stroke = o.quiet ? "var(--line)" : color(pen);
     const length = el.getTotalLength() || 1;
+    const where = track(el, length);
     return {
       weight: length,
       show: (p) => {
@@ -404,7 +421,7 @@ export class BoardView {
         if (p >= 1) el.removeAttribute("stroke-dasharray");
         else el.setAttribute("stroke-dasharray", `${length * p} ${length}`);
       },
-      tip: (p) => { const q = el.getPointAtLength(length * p); return [q.x, q.y]; },
+      tip: where,
     };
   }
 

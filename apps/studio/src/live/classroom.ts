@@ -3,6 +3,7 @@ import {
   type Beat, type Box, type FoundPicture, type Language, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
 } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
+import { frames } from "../ui/frames";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 import { Microphone } from "./microphone";
@@ -54,7 +55,7 @@ export class Classroom {
   readonly bulbul = new BulbulVoice(() => settings.route());
   readonly speaker = new Speaker(this.bulbul.rate);
   readonly conductor: Conductor;
-  readonly microphone = new Microphone((samples) => this.ears.hear(samples));
+  readonly microphone = new Microphone((samples) => this.ears.hear(samples), () => { this.closeMicrophone(); this.set({ notice: "microphone" }); });
   readonly kit = new StudyKit(this);
   private ears = new Ears(() => settings.route(), {
     start: () => { this.stopReplay(); if (!this.tutor) this.set({ orb: "listening" }); this.tutor?.speechStarted(); },
@@ -73,7 +74,6 @@ export class Classroom {
   private listeners = new Set<() => void>();
   private layout: Layout | null = null;
   private svg: SVGSVGElement | null = null;
-  private frame = 0;
   private material: Material | null = null;
   private tools: NonNullable<TutorOptions["tools"]> = {};
   private targets = new Map<string, { id: string; text: string; panel: number }>();
@@ -107,6 +107,7 @@ export class Classroom {
       beatEnd: (beat, start, end, sound) => this.onBeatEnd(beat, start, end, sound),
       done: () => (this.state.replaying ? this.stopReplay() : this.tutor?.allSaid()),
       voiceLost: () => this.set({ notice: "voice" }),
+      wake: () => this.wake(),
     });
     addEventListener("pagehide", () => { if (this.saving) void this.save(); });
   }
@@ -127,21 +128,25 @@ export class Classroom {
     this.listeners.forEach((f) => f());
   }
 
+  /** The voice must go on when the window is hidden, so it has its own timer. It runs only while there is something to play. */
+  private wake() {
+    this.timer ??= setInterval(() => {
+      this.conductor.tick();
+      if (!this.conductor.idle) return;
+      clearInterval(this.timer);
+      this.timer = undefined;
+    }, 16);
+  }
+  private timer: ReturnType<typeof setInterval> | undefined;
+
   attach(svg: SVGSVGElement) {
     this.svg = svg;
     this.clearBoard();
-    const loop = () => {
-      this.frame = requestAnimationFrame(loop);
-      this.view?.frame();
-    };
-    // The voice must go on when the window is hidden, so it has its own timer.
-    const timer = setInterval(() => this.conductor.tick(), 16);
+    const stop = frames(() => this.view?.frame());
     const size = new ResizeObserver(() => this.view?.fit());
     size.observe(svg);
-    loop();
     return () => {
-      cancelAnimationFrame(this.frame);
-      clearInterval(timer);
+      stop();
       size.disconnect();
     };
   }
@@ -169,6 +174,8 @@ export class Classroom {
     this.asked = performance.now();
     if (!this.tutor) return this.begin(text, spoken);
     if (!this.state.following) this.view?.followAgain();
+    // The connection may have been closed during a long pause. It is made while the answer is written.
+    this.bulbul.warm();
     // Typing interrupts like speaking does.
     const { tutor } = this;
     tutor.speechStarted();
@@ -259,7 +266,8 @@ export class Classroom {
 
   /** The talk key was let go: what was said is still understood. */
   finishTalking() {
-    if (!this.state.microphone) return;
+    // Let go before the microphone was open: then it must not open any more.
+    if (!this.state.microphone) return void (this.asking && this.closeMicrophone());
     this.microphone.close();
     // The ears need a moment of silence to know that the sentence is over.
     this.ears.hear(new Float32Array(16000));
@@ -271,20 +279,27 @@ export class Classroom {
 
   async toggleMicrophone() {
     void this.speaker.unlock();
-    if (this.state.microphone) return this.closeMicrophone();
+    if (this.state.microphone || this.asking) return this.closeMicrophone();
+    this.asking = true;
+    if (this.tutor) this.bulbul.warm();
     try {
       this.ears.open();
-      await this.microphone.open();
+      if (!(await this.microphone.open())) return;
+      this.asking = false;
       clearTimeout(this.quiet);
       this.set({ microphone: true, notice: null, ...(!this.tutor && { orb: "listening" }) });
     } catch {
+      this.asking = false;
       this.ears.close();
       this.microphone.close();
       this.set({ notice: "microphone" });
     }
   }
+  /** The microphone was asked for and is not open yet. */
+  private asking = false;
 
   closeMicrophone() {
+    this.asking = false;
     this.ears.close();
     this.microphone.close();
     this.tutor?.speechEnded();
@@ -568,9 +583,12 @@ export class Classroom {
 
   /** Shows a stored lesson. It can be replayed, or continued by asking. */
   async openLesson(id: string) {
+    const turn = ++this.visits;
     const lesson = await store.lesson(id);
     if (!lesson) return false;
     const images = await Promise.all(Object.keys(lesson.pictures ?? {}).map(async (k) => [k, await store.picture(`${id}/${k}`).catch(() => undefined)] as const));
+    // Another one was opened meanwhile.
+    if (turn !== this.visits) return true;
     this.leave();
     this.lesson = lesson;
     for (const [k, src] of images) if (src) this.images.set(k, src);
@@ -591,6 +609,10 @@ export class Classroom {
     this.goTo(0);
     return true;
   }
+
+  private visits = 0;
+  /** Whoever goes back before a lesson is open does not want it any more. */
+  dontOpen() { this.visits++; }
 
   /** The next sentence is spoken at the new speed. */
   setPace(p: number) {
@@ -647,6 +669,8 @@ export class Classroom {
     this.talksAbout = null;
     this.dropMaterial();
     this.clearBoard();
+    this.bulbul.close();
+    this.speaker.rest();
     this.set({ ...EMPTY, language: this.state.language, microphone: this.state.microphone, orb: this.state.microphone ? "listening" : "idle", version: this.state.version + 1 });
   }
 
@@ -663,6 +687,7 @@ export class Classroom {
     if (!l || !l.beats.length) return;
     if (this.tutor) Object.assign(l, { memory: this.tutor.memory, left: this.tutor.left });
     l.updated = Date.now();
+    void store.keep();
     await store.save(l).catch(() => this.set({ notice: "storage" }));
   }
 

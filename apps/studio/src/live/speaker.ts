@@ -17,6 +17,8 @@ export class Speaker implements Output {
 
   /** Browsers allow sound only after a click or key press. */
   unlock = () => this.ctx.resume();
+  /** Gives the sound card back. The next `unlock` takes it again. */
+  rest = () => { if (!this.playing.size) void this.ctx.suspend(); };
   now = () => this.ctx.currentTime;
 
   play(samples: Float32Array, at: number) {

@@ -1,4 +1,5 @@
 import type { Card, Language, Mark, Material, Message, Move, Notes, Plan, PodcastLine, Point, QuizItem, Section, Sketch, Source } from "@eklavya/engine";
+import { pack, unpack, type Packed } from "./opus";
 
 export type StoredBeat = { id: number; say: string; marks: Mark[]; start: number; end: number; panel: number; by: "teacher" | "student" };
 export type PenStroke = { points: Point[]; pen: "ink" | "peacock" | "sindoor" };
@@ -58,9 +59,13 @@ const toPcm = (pieces: Float32Array[]) => {
 };
 const toFloat = (pcm: Int16Array) => Float32Array.from(pcm, (s) => s / 32768);
 
+let kept: Promise<boolean> | undefined;
+
 /** Everything stays in this browser. */
 export const store = {
   rate: RATE,
+  /** Asks the browser not to throw the lessons away when the disk is nearly full. */
+  keep: () => (kept ??= navigator.storage?.persist?.().catch(() => false)),
   lessons: async () => (await run<Lesson[]>("lessons", "readonly", (s) => s.getAll())).sort((a, b) => b.updated - a.updated),
   lesson: (id: string) => run<Lesson | undefined>("lessons", "readonly", (s) => s.get(id)),
   save: (l: Lesson) => run("lessons", "readwrite", (s) => s.put(l, l.id)),
@@ -69,10 +74,18 @@ export const store = {
     for (const name of ["sound", "pictures"]) await run(name, "readwrite", (s) => s.delete(IDBKeyRange.bound(`${id}/`, `${id}/\uffff`)));
   },
   sound: async (key: string) => {
-    const pcm = await run<Int16Array | undefined>("sound", "readonly", (s) => s.get(key));
+    const pcm = await store.pcm(key);
     return pcm ? toFloat(pcm) : null;
   },
-  saveSound: (key: string, pieces: Float32Array[]) => run("sound", "readwrite", (s) => s.put(toPcm(pieces), key)),
+  async pcm(key: string) {
+    const kept = await run<Int16Array<ArrayBuffer> | Packed | undefined>("sound", "readonly", (s) => s.get(key));
+    return kept && "opus" in kept ? unpack(kept) : kept;
+  },
+  async saveSound(key: string, pieces: Float32Array[]) {
+    const pcm = toPcm(pieces);
+    const kept = (await pack(pcm, RATE)) ?? pcm;
+    return run("sound", "readwrite", (s) => s.put(kept, key));
+  },
   /** The image of a picture, as a data address, so that it also works in exports. */
   picture: (key: string) => run<string | undefined>("pictures", "readonly", (s) => s.get(key)),
   savePicture: (key: string, src: string) => run("pictures", "readwrite", (s) => s.put(src, key)),

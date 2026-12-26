@@ -9,6 +9,15 @@
 @import "@fontsource-variable/anek-malayalam";
 @import "@fontsource-variable/anek-gurmukhi";
 @import "@fontsource-variable/anek-odia";
+@import "@fontsource/rozha-one/400.css";
+@import "@fontsource-variable/noto-serif-bengali";
+@import "@fontsource-variable/noto-serif-tamil";
+@import "@fontsource-variable/noto-serif-telugu";
+@import "@fontsource-variable/noto-serif-gujarati";
+@import "@fontsource-variable/noto-serif-kannada";
+@import "@fontsource-variable/noto-serif-malayalam";
+@import "@fontsource-variable/noto-serif-gurmukhi";
+@import "@fontsource-variable/noto-serif-oriya";
 @import "@fontsource/kalam/400.css";
 @import "@fontsource/kalam/700.css";
 
@@ -17,12 +26,13 @@
   --peacock: #0b6e86; --leaf: #2f7d4f; --turmeric: #a56b00; --sindoor: #c2412d; --jamun: #6b3fa0;
   --indic: "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Tamil Variable", "Anek Telugu Variable", "Anek Gujarati Variable", "Anek Kannada Variable", "Anek Malayalam Variable", "Anek Gurmukhi Variable", "Anek Odia Variable";
   --ui: "Anek Latin Variable", var(--indic), sans-serif;
+  --display: "Rozha One", "Noto Serif Bengali Variable", "Noto Serif Tamil Variable", "Noto Serif Telugu Variable", "Noto Serif Gujarati Variable", "Noto Serif Kannada Variable", "Noto Serif Malayalam Variable", "Noto Serif Gurmukhi Variable", "Noto Serif Oriya Variable", serif;
   --hand: "Kalam", var(--indic), cursive;
-  --pen: #0a5a78; --figure: #fcfdfd; --figure-ink: #14201d;
+  --pen: #0a5a78;
   color-scheme: light;
 }
 [data-ground="paper"] {
-  --pen: #0a5a78; --figure: #fcfdfd; --figure-ink: #14201d;
+  --pen: #0a5a78;
   --ground: #fcfdfd; --raised: #ffffff; --ink: #14201d; --ink-2: #5b6965; --line: #e1e7e5;
   --peacock: #0b6e86; --leaf: #2f7d4f; --turmeric: #a56b00; --sindoor: #c2412d; --jamun: #6b3fa0;
   color-scheme: light;
@@ -30,7 +40,7 @@
 [data-ground="slate"] {
   --ground: #111917; --raised: #1a2421; --ink: #eef3f0; --ink-2: #9baba5; --line: #2a3733;
   --peacock: #5cc6db; --leaf: #7ccb97; --turmeric: #ebbe58; --sindoor: #f08a75; --jamun: #b99ae6;
-  --pen: #6fd0e2; --figure: #dfeae7; --figure-ink: #111917;
+  --pen: #6fd0e2;
   color-scheme: dark;
 }
 /* The land at the end of every page: one loud colour, white ink. */
@@ -42,13 +52,15 @@
 @theme inline {
   --color-ground: var(--ground); --color-raised: var(--raised); --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-line: var(--line);
   --color-peacock: var(--peacock); --color-leaf: var(--leaf); --color-turmeric: var(--turmeric); --color-sindoor: var(--sindoor); --color-jamun: var(--jamun);
-  --font-sans: var(--ui); --font-hand: var(--hand);
+  --font-sans: var(--ui); --font-hand: var(--hand); --font-display: var(--display);
 }
 html { scroll-behavior: smooth; }
 body:has(main.h-full), html:has(main.h-full), #root:has(> main.h-full) { height: 100%; }
 body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--ui); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 body:has(main.h-full) { overscroll-behavior: none; }
 button { cursor: pointer; }
+/* Rozha One has one weight; the serifs of the other scripts are as heavy. */
+.font-display { font-weight: 850; font-synthesis: none; letter-spacing: -0.005em; }
 :focus-visible { outline: 2px solid var(--peacock); outline-offset: 3px; }
 form input:focus-visible { outline: none; }
 ::selection { background: color-mix(in srgb, var(--turmeric) 30%, transparent); }
@@ -60,15 +72,15 @@ form input:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
 
 .dots { background-image: radial-gradient(var(--line) 1.1px, transparent 1.2px); background-size: 22px 22px; }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
 .picture { font-family: var(--hand); }
 /* Between day and night. */
 .turning::view-transition-old(root), .turning::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .turning::view-transition-new(root) { z-index: 1; }
 
-/* A word is written from left to right when it is reached. */
-.written { clip-path: inset(-12% 101% -12% -2%); transition: clip-path 1.1s cubic-bezier(0.45, 0.05, 0.25, 1); }
-.written.on { clip-path: inset(-12% -2% -12% -2%); }
-@media (prefers-reduced-motion: reduce) { .written { clip-path: none; } }
+.night-only, [data-ground="slate"] .day-only { display: none; }
+[data-ground="slate"] .night-only { display: inline; }
 
 .popup { opacity: 0; transform: translateY(12px) scale(0.985); transition: opacity 0.18s, transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), overlay 0.18s allow-discrete, display 0.18s allow-discrete; }
 .popup[open] { opacity: 1; transform: none; }

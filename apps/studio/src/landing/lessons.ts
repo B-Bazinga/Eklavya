@@ -6,9 +6,9 @@ export const SKY = `
 @note "Sunlight: all colours mixed"
 > On its way to your eye it has to get through the air.
 @diagram way 3x2
-@node sun "Sun" 1,1 circle turmeric
-@node air "Air molecules" 2,1 round peacock
-@node eye "Your eye" 3,2 circle ink
+@node sun "Sun" 1,1 icon:sun turmeric big
+@node air "Air molecules" 2,1 icon:wind peacock
+@node eye "Your eye" 3,2 icon:eye ink big
 @edge sun air "white light"
 > Those tiny molecules push light sideways. We call that scattering.
 @heading "Scattering" peacock
@@ -72,23 +72,26 @@ export const LEVER = `
 
 export const LEVER_SKETCH: Record<string, Sketch> = {
   lever: { shapes: [
-    { kind: "area", points: [[170, 250], [205, 320], [135, 320]], pen: "peacock", text: "" },
-    { kind: "line", points: [[60, 262], [540, 232]], pen: "ink", text: "" },
-    { kind: "circle", points: [[84, 214], [124, 256]], pen: "sindoor", text: "" },
-    { kind: "line", points: [[512, 130], [512, 222]], pen: "leaf", text: "" },
-    { kind: "line", points: [[498, 202], [512, 224], [526, 202]], pen: "leaf", text: "" },
-    { kind: "label", points: [[52, 140]], pen: "sindoor", text: "The stone" },
-    { kind: "label", points: [[440, 100]], pen: "leaf", text: "Your hand" },
-    { kind: "label", points: [[116, 352]], pen: "peacock", text: "Turning point" },
+    { kind: "area", points: [[170, 200], [166, 222], [146, 236], [125, 248], [98, 249], [77, 236], [59, 221], [58, 200], [57, 178], [76, 162], [100, 156], [125, 152], [147, 164], [167, 178]], pen: "sindoor", text: "" },
+    { kind: "hatch", points: [[118, 238], [150, 232], [166, 206], [164, 180], [148, 196], [132, 218]], pen: "ink", text: "" },
+    { kind: "curve", points: [[74, 186], [86, 172], [104, 164], [118, 166]], pen: "ink", text: "" },
+    { kind: "curve", points: [[88, 214], [98, 222], [112, 222]], pen: "ink", text: "" },
+    { kind: "line", points: [[126, 176], [136, 186], [132, 196]], pen: "ink", text: "" },
+    { kind: "area", points: [[40, 250], [556, 214], [558, 228], [42, 266]], pen: "turmeric", text: "" },
+    { kind: "curve", points: [[70, 256], [150, 250], [240, 244], [330, 238]], pen: "ink", text: "" },
+    { kind: "curve", points: [[300, 244], [400, 236], [520, 227]], pen: "ink", text: "" },
+    { kind: "area", points: [[196, 252], [238, 336], [150, 336]], pen: "peacock", text: "" },
+    { kind: "hatch", points: [[200, 262], [236, 334], [196, 334]], pen: "ink", text: "" },
+    { kind: "curve", points: [[96, 340], [150, 337], [240, 338], [330, 341]], pen: "ink", text: "" },
+    { kind: "line", points: [[262, 350], [290, 351]], pen: "ink", text: "" },
+    { kind: "line", points: [[108, 350], [134, 349]], pen: "ink", text: "" },
+    { kind: "curve", points: [[528, 104], [534, 130], [530, 158], [531, 198]], pen: "leaf", text: "" },
+    { kind: "line", points: [[516, 180], [531, 202], [545, 179]], pen: "leaf", text: "" },
+    { kind: "label", points: [[60, 118], [100, 150]], pen: "sindoor", text: "The stone" },
+    { kind: "label", points: [[410, 84], [522, 112]], pen: "leaf", text: "Your hand" },
+    { kind: "label", points: [[262, 318], [222, 300]], pen: "peacock", text: "Turning point" },
   ] },
 };
-
-export const LANGUAGES = [
-  ["en", "A question is never too small.", "ink", 58, 0], ["hi", "कोई सवाल छोटा नहीं होता।", "peacock", 46, 15], ["bn", "কোনো প্রশ্নই ছোট নয়।", "leaf", 42, 3],
-  ["ta", "எந்தக் கேள்வியும் சிறியதல்ல.", "turmeric", 42, 4], ["te", "ఏ ప్రశ్నా చిన్నది కాదు.", "sindoor", 46, 9], ["gu", "કોઈ સવાલ નાનો નથી.", "jamun", 42, 34],
-  ["kn", "ಯಾವ ಪ್ರಶ್ನೆಯೂ ಚಿಕ್ಕದಲ್ಲ.", "ink", 42, 1], ["ml", "ഒരു ചോദ്യവും ചെറുതല്ല.", "peacock", 40, 21], ["pa", "ਕੋਈ ਸਵਾਲ ਛੋਟਾ ਨਹੀਂ ਹੁੰਦਾ।", "leaf", 44, 7],
-  ["or", "କୌଣସି ପ୍ରଶ୍ନ ଛୋଟ ନୁହେଁ।", "turmeric", 40, 30], ["mr", "कोणताही प्रश्न लहान नसतो.", "sindoor", 46, 12],
-] as const;
 
 export const FEATHER = `
 @panel "Why a feather shines"

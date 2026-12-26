@@ -1,6 +1,6 @@
 {
   "name": "@eklavya/studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,7 +20,16 @@
     "@fontsource-variable/anek-odia": "^6.0.0",
     "@fontsource-variable/anek-tamil": "^6.0.0",
     "@fontsource-variable/anek-telugu": "^6.0.0",
+    "@fontsource-variable/noto-serif-bengali": "^6.0.0",
+    "@fontsource-variable/noto-serif-gujarati": "^6.0.0",
+    "@fontsource-variable/noto-serif-gurmukhi": "^6.0.0",
+    "@fontsource-variable/noto-serif-kannada": "^6.0.0",
+    "@fontsource-variable/noto-serif-malayalam": "^6.0.0",
+    "@fontsource-variable/noto-serif-oriya": "^6.0.0",
+    "@fontsource-variable/noto-serif-tamil": "^6.0.0",
+    "@fontsource-variable/noto-serif-telugu": "^6.0.0",
     "@fontsource/kalam": "^6.0.0",
+    "@fontsource/rozha-one": "^6.0.0",
     "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.11",
     "gsap": "^3.15.1",
@@ -28,8 +37,7 @@
     "motion": "^15.0.3",
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "roughjs": "^4.6.6"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

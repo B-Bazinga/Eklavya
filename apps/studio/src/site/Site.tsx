@@ -10,7 +10,7 @@ export const wide = "mx-auto w-[min(1240px,100%-3rem)] max-sm:w-[calc(100%-2.5re
 export const strong = "inline-flex h-13 items-center rounded-full bg-ink px-7 text-[18px] font-medium text-ground transition-opacity duration-150 hover:opacity-85";
 export const plain = "inline-flex h-13 items-center rounded-full border-[1.5px] border-line bg-ground px-7 text-[18px] font-medium transition-colors duration-150 hover:border-ink-2";
 
-const LINKS = [["The story", "/#story"], ["How it teaches", "/#ask"], ["Languages", "/#languages"], ["Library", "/#library"], ["Docs", "/docs"]] as const;
+const LINKS = [["See it work", "/#demo"], ["Languages", "/#languages"], ["What stays", "/#library"], ["Questions", "/#asked"], ["Docs", "/docs"]] as const;
 
 /** On top of every page of the site. */
 export function Nav({ here, children }: { here?: string; children?: ReactNode }) {
@@ -18,7 +18,7 @@ export function Nav({ here, children }: { here?: string; children?: ReactNode })
   const menu = useRef<HTMLDialogElement>(null);
   return (
     <header className="sticky top-0 z-30 bg-ground">
-      <div className={`${wide} flex h-18 items-center gap-6 max-sm:gap-2`}>
+      <div className={`${wide} flex h-18 items-center gap-6 max-sm:gap-2 max-[380px]:gap-0`}>
         <a href="/" aria-label="Eklavya, first page" className="flex h-11 items-center gap-2.5"><Mark /><span className="text-[21px] leading-none font-semibold [font-stretch:112%]">Eklavya</span></a>
         <nav aria-label="Site" className="mx-auto flex items-center gap-8 text-[17px] max-lg:hidden">
           {LINKS.map(([name, to]) => <a key={to} href={to} aria-current={here === to ? "page" : undefined} className="py-2 text-ink-2 transition-colors duration-150 hover:text-ink aria-[current]:font-medium aria-[current]:text-ink">{name}</a>)}
@@ -42,7 +42,7 @@ const COLUMNS: [string, [string, string][]][] = [
   ["Learn", [["Your library", "/learn#lessons"], ["Practise your cards", "/learn#practise"], ["Download for Windows", DOWNLOAD]]],
   ["Docs", [["Getting started", "/docs"], ["Talk and interrupt", "/docs/talking"], ["Pictures and drawings", "/docs/board"], ["The study kit", "/docs/study-kit"], ["All pages", "/docs"]]],
   ["Help", [["If something is wrong", "/docs/problems"], ["Report a problem", `${CODE}/issues`], ["Your data", "/docs/your-data"]]],
-  ["Eklavya", [["The story", "/#story"], ["What is new", "/docs/whats-new"], ["How it works", "/docs/how-it-works"], ["Source code", CODE]]],
+  ["Eklavya", [["See it work", "/#demo"], ["What is new", "/docs/whats-new"], ["How it works", "/docs/how-it-works"], ["Source code", CODE]]],
 ];
 
 /** The end of every page: a sky with the links in it, and the land below. The sun in it can be pressed. */

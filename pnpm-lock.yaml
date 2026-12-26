@@ -72,7 +72,34 @@ importers:
       '@fontsource-variable/anek-telugu':
         specifier: ^6.0.0
         version: 6.0.0
+      '@fontsource-variable/noto-serif-bengali':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-gujarati':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-gurmukhi':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-kannada':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-malayalam':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-oriya':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-tamil':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-telugu':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/kalam':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/rozha-one':
         specifier: ^6.0.0
         version: 6.0.0
       '@hugeicons/core-free-icons':
@@ -99,9 +126,6 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
-      roughjs:
-        specifier: ^4.6.6
-        version: 4.6.6
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.3.5
@@ -204,8 +228,35 @@ packages:
   '@fontsource-variable/anek-telugu@6.0.0':
     resolution: {integrity: sha512-y64LzUCH8qWfc0T4hSj4LBqeqHqQzNv5OlNurYdG8bKWLCnRPJ/CA1OeAq8u6v66dLhHjZk+eD4ZzAkYPbSC0Q==}
 
+  '@fontsource-variable/noto-serif-bengali@6.0.0':
+    resolution: {integrity: sha512-KmI6uNNcnHjeyfEWyStk3l5eSJofftDLaHeeoH06wLzY4+sWTyDlYXan84CR6ALNyvbqqO2JdZoKOCLuhuurhQ==}
+
+  '@fontsource-variable/noto-serif-gujarati@6.0.0':
+    resolution: {integrity: sha512-um85jntBqLShy2aCTJeTttCPxer+7zevS/Pu+De4o14zhAGRr3WV2+Du//YvFGYULpEQXxberX5NIxTQAIky6w==}
+
+  '@fontsource-variable/noto-serif-gurmukhi@6.0.0':
+    resolution: {integrity: sha512-9EqIFOe/gPbp9RVEYyBTBl0fFcn/PyoFMq7CcLYTH8jLU3PfiGB4gsaS476Nip956GGCK6mUG9Jok9MyW4Mpwg==}
+
+  '@fontsource-variable/noto-serif-kannada@6.0.0':
+    resolution: {integrity: sha512-bhr/yq6hKOyb/wPRa3MsebqX2rcGR9HbfRX8lSwCIVm6YTgH9zG6vVRIvHvIQqVKoqUk780cZDblQBMPQ8BfXQ==}
+
+  '@fontsource-variable/noto-serif-malayalam@6.0.0':
+    resolution: {integrity: sha512-yuzgvDyMhXUv7GZuxjl0iSnzHKEtB2H/KJH89NjJtxXuEfU9oaUtt9aqeteuJCcEVywdbbgVDTClCIrTobfkLw==}
+
+  '@fontsource-variable/noto-serif-oriya@6.0.0':
+    resolution: {integrity: sha512-2OLNeXMtEHlIXFipfWt9cDljnHameFhevbhm7ZU4CDHGPdWjfN7juSJXN870q1drVgd4nK5+ZvfDJh9fsiCCZA==}
+
+  '@fontsource-variable/noto-serif-tamil@6.0.0':
+    resolution: {integrity: sha512-I+e27tGEM48S+loX28GbEQQdX5O8B1sCszzKdn6WrYhfwKPD5RxNR8DLEQjAYWnyIIOhxjxhyeFzYvdjn1MoUQ==}
+
+  '@fontsource-variable/noto-serif-telugu@6.0.0':
+    resolution: {integrity: sha512-sMDkweG5Zi9/yGoqoFYAiGoo5JGI16DRmv2DxKmfvy6LfLOD89l77WVj1m+inhNOpTSzFJ3F83xbhK+r3GsqYA==}
+
   '@fontsource/kalam@6.0.0':
     resolution: {integrity: sha512-qV6+Zc2RP8VnBJzlouNwpksFGiatWH66DVt7Vi0jdHjKPt+xi0UfgBGI02e6TkQ9CeWJ/UIrTkQxpbOzc8TI/Q==}
+
+  '@fontsource/rozha-one@6.0.0':
+    resolution: {integrity: sha512-dgC4jW88r9J4nRYW3iMNztmBnPMBYIC1W0AJJnpqt89ZKRscB8eIZBg3z0gDtHH5N+0iwJ8enqz0/TUMes8smg==}
 
   '@hugeicons/core-free-icons@4.5.1':
     resolution: {integrity: sha512-tufgZAhqSRbGedE6mFWB1lCWwsYa+qnKty6k78H8wJ/fNaAlY64YqP5i8eT9Mnm1I/JJGNRg93ILRmgsgKEMYA==}
@@ -1125,9 +1176,6 @@ packages:
   gsap@3.15.1:
     resolution: {integrity: sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==}
 
-  hachure-fill@0.5.2:
-    resolution: {integrity: sha512-3GKBOn+m2LX9iq+JC1064cSFprJY4jL1jCXTcpnfER5HYE2l/4EfWSGzkPa/ZDBmYI0ZOEj5VHV/eKnPGkHuOg==}
-
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
     engines: {node: '>=8'}
@@ -1466,9 +1514,6 @@ packages:
     resolution: {integrity: sha512-TYOanM3wGwNGsZN2cVTYPArw454xnXj5qmWF1bEoAc4+cU/ol7GVh7odevjp1FNHduHc3KZMcFduxU5Xc6uJRQ==}
     engines: {node: '>=10'}
 
-  path-data-parser@0.1.0:
-    resolution: {integrity: sha512-NOnmBpt5Y2RWbuv0LMzsayp3lVylAHLPUTut412ZA3l+C4uw4ZVkQbjShYCQ8TCpUMdPapr4YjUqLYD6v68j+w==}
-
   path-is-absolute@1.0.1:
     resolution: {integrity: sha512-AVbw3UJ2e9bq64vSaS9Am0fje1Pa8pbGqTTsmXfaIiMpnr5DlDhfJOuLj9Sf95ZPVDAUerDfEk88MPmPe7UCQg==}
     engines: {node: '>=0.10.0'}
@@ -1498,12 +1543,6 @@ packages:
   plist@3.1.0:
     resolution: {integrity: sha512-uysumyrvkUX0rX/dEVqt8gC3sTBzd4zoWfLeS29nb53imdaXVvLINYXTI2GNqzaMuvacNx4uJQ8+b3zXR0pkgQ==}
     engines: {node: '>=10.4.0'}
-
-  points-on-curve@0.2.0:
-    resolution: {integrity: sha512-0mYKnYYe9ZcqMCWhUjItv/oHjvgEsfKvnUTg8sAtnHr3GVy7rGkXCb6d5cSyqrWqL4k81b9CPg3urd+T7aop3A==}
-
-  points-on-path@0.2.1:
-    resolution: {integrity: sha512-25ClnWWuw7JbWZcgqY/gJ4FQWadKxGWk+3kR/7kD0tCaDtPPMj7oHu2ToLaVhfpnHrZzYby2w6tUA0eOIuUg8g==}
 
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
@@ -1597,9 +1636,6 @@ packages:
     resolution: {integrity: sha512-H0C5vEUKNnSf+RE2ZAx4VHMOX8taWVXwTaQTXVvluKxJyew/IBeyK+WzAIobk4CkV7RGkxb43SVnggpsk4O3MQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
-
-  roughjs@4.6.6:
-    resolution: {integrity: sha512-ZUz/69+SYpFN/g/lUlo2FXcIjRkSu3nDarreVdGGndHEBJ6cXPdKguS8JGxwj5HA5xIbVKSmLgr5b3AWxtRfvQ==}
 
   safe-buffer@5.1.2:
     resolution: {integrity: sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g==}
@@ -2053,7 +2089,25 @@ snapshots:
 
   '@fontsource-variable/anek-telugu@6.0.0': {}
 
+  '@fontsource-variable/noto-serif-bengali@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-gujarati@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-gurmukhi@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-kannada@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-malayalam@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-oriya@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-tamil@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-telugu@6.0.0': {}
+
   '@fontsource/kalam@6.0.0': {}
+
+  '@fontsource/rozha-one@6.0.0': {}
 
   '@hugeicons/core-free-icons@4.5.1': {}
 
@@ -2923,8 +2977,6 @@ snapshots:
 
   gsap@3.15.1: {}
 
-  hachure-fill@0.5.2: {}
-
   has-flag@4.0.0: {}
 
   has-property-descriptors@1.0.2:
@@ -3201,8 +3253,6 @@ snapshots:
     dependencies:
       yocto-queue: 0.1.0
 
-  path-data-parser@0.1.0: {}
-
   path-is-absolute@1.0.1: {}
 
   path-key@3.1.1: {}
@@ -3229,13 +3279,6 @@ snapshots:
       '@xmldom/xmldom': 0.8.15
       base64-js: 1.5.1
       xmlbuilder: 15.1.1
-
-  points-on-curve@0.2.0: {}
-
-  points-on-path@0.2.1:
-    dependencies:
-      path-data-parser: 0.1.0
-      points-on-curve: 0.2.0
 
   postcss@8.5.35:
     dependencies:
@@ -3352,13 +3395,6 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.6.0
       '@rolldown/binding-win32-arm64-msvc': 1.6.0
       '@rolldown/binding-win32-x64-msvc': 1.6.0
-
-  roughjs@4.6.6:
-    dependencies:
-      hachure-fill: 0.5.2
-      path-data-parser: 0.1.0
-      points-on-curve: 0.2.0
-      points-on-path: 0.2.1
 
   safe-buffer@5.1.2: {}
 

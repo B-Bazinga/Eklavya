@@ -39,7 +39,7 @@ export class Stage {
   private started = false;
   private next = 0;
 
-  constructor(private svg: SVGSVGElement, private script: string, private sketches: Record<string, Sketch> = {}, private crop = 0, private pictures: Record<string, Picture> = {}) {
+  constructor(private svg: SVGSVGElement, private script: string, private sketches: Record<string, Sketch> = {}, private crop = 0, private pictures: Record<string, Picture> = {}, private insets = { top: 14, right: 20, bottom: 20, left: 20 }) {
     [this.view, this.layout] = this.clean();
     this.conductor = new Conductor(this.clock, { rate: RATE, speak: async (text, give) => give(new Float32Array(Math.round(guess(text) * RATE))) }, {
       beat: (b, start) => { if (b.say) this.set({ text: b.say, start, end: start + guess(b.say), by: "teacher", orb: "speaking" }); },
@@ -54,7 +54,12 @@ export class Stage {
         const p = this.pictures[m.id] && this.layout.picture(m.id, this.pictures[m.id]!);
         if (p) this.view.add(p, start + 0.4, 1.8);
       },
-      done: () => this.set({ orb: "idle", over: true }),
+      done: () => {
+        this.set({ orb: "idle", over: true });
+        // A phone shows half a board at a time; what was drawn is the half to end with.
+        const drawn = this.svg.clientWidth < 700 && this.view.drawings.filter((d) => d.box.x > 500 && d.items.length).at(0);
+        if (drawn) this.view.visit(drawn.box);
+      },
     });
   }
 
@@ -62,8 +67,9 @@ export class Stage {
     this.drawn.clear();
     this.marks = [];
     this.view = new BoardView(this.svg, this.clock.now);
-    this.view.insets = { top: 14, right: 20, bottom: 20 - this.crop * this.svg.clientHeight, left: 20 };
-    this.view.narrow = { top: 14, right: 14, bottom: 14, left: 14 };
+    const { top, right, bottom, left } = this.insets;
+    this.view.insets = { top, right, bottom: bottom - this.crop * this.svg.clientHeight, left };
+    this.view.narrow = { top, right: Math.min(14, right), bottom, left: Math.min(14, left) };
     this.layout = new Layout(createMeasure());
     this.view.fit();
     return [this.view, this.layout];
@@ -101,7 +107,12 @@ export class Stage {
     return () => { see.disconnect(); size.disconnect(); cancelAnimationFrame(this.frame); clearTimeout(this.timer); };
   }
 
+  /** Seconds since the beginning, without the time in which it stood still. */
+  get playing() { return this.clock.now() - this.began; }
+  private began = 0;
+
   restart() {
+    this.began = this.clock.now();
     this.started = true;
     clearTimeout(this.timer);
     this.stopped = false;
@@ -131,6 +142,13 @@ export class Stage {
       if (rest.some((b) => b.say)) this.add([...beatsOf(`> ${back}`, this.next), ...rest]);
     }, 1500);
   }
+
+  bands = (): [number, number, number] => {
+    const t = this.clock.now();
+    const l = this.state.orb === "held" ? 0.75 : this.level();
+    const s = performance.now() / 1000;
+    return this.state.orb === "held" ? [0.55 + 0.4 * Math.sin(s * 5.1), 0.5 + 0.4 * Math.sin(s * 7.7), 0.4 + 0.3 * Math.sin(s * 11)] : [l * (0.7 + 0.3 * Math.sin(t * 4)), l * 0.6, l * (0.5 + 0.5 * Math.sin(t * 9))];
+  };
 
   /** Like a voice: loud in the middle of words, quiet between them. */
   level = () => {

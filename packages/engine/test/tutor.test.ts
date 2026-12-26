@@ -78,8 +78,21 @@ test("a question stops the voice, is answered, and the lesson comes back", async
   expect(answer.messages.at(-1)!.content).toContain("air (node");
   await r.until(() => r.phases.at(-1) === "listening", "the end of the lesson");
   expect(r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("Go back to the section"))).toBe(true);
+  expect(new Set(r.marks.filter((m) => m.kind === "panel").map((m) => m.text)).size).toBe(3);
   expect(r.said.at(-1)).toContain("not violet");
   expect(r.troubles).toEqual([]);
+});
+
+test("a section that was only prepared is still taught after an interruption", async () => {
+  const r = await room();
+  r.tutor.start("Why is the sky blue?");
+  // The next section is asked for while the last sentences of the opening are heard.
+  await r.until(() => r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("Teach the next section")), "the preparation");
+  expect(r.marks.filter((m) => m.kind === "panel")).toHaveLength(1);
+  r.tutor.speechStarted();
+  await r.tutor.hear("But does the light lose its colour then?");
+  await r.until(() => r.phases.at(-1) === "listening", "the end of the lesson");
+  expect(new Set(r.marks.filter((m) => m.kind === "panel").map((m) => m.text)).size).toBe(3);
 });
 
 test("agreement and noise do not stop the lesson", async () => {

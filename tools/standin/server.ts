@@ -20,7 +20,6 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
   const seen: Standin["seen"] = [];
   const server = createServer((req, res) => void answer(req, res).catch(() => res.destroy()));
   const sockets = new WebSocketServer({ server, handleProtocols: (p) => [...p][0] ?? false });
-  let section = 0;
 
   async function answer(req: IncomingMessage, res: ServerResponse) {
     res.setHeader("access-control-allow-origin", "*");
@@ -51,12 +50,10 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
       await sleep(1500 * delay);
       return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(PLAN) } }], usage });
     }
-    if (last.startsWith("The student asks")) section = 0;
     const script = last.startsWith("The student asks") ? OPENING
       : last.startsWith("The student interrupts") ? INTERRUPTION
       : last.startsWith("The student says") ? REPLY
-      : last.startsWith("Go back") ? SECTIONS[Math.max(0, section - 1)]!
-      : SECTIONS[Math.min(section++, SECTIONS.length - 1)]!;
+      : SECTIONS.find((s) => PLAN.sections.some((p) => last.includes(`"${p.title}"`) && s.includes(p.title))) ?? SECTIONS.at(-1)!;
     res.writeHead(200, { "content-type": "text/event-stream" });
     await sleep(280 * delay);
     for (const piece of script.match(/[\s\S]{1,5}/g) ?? []) {

@@ -103,3 +103,11 @@ Pen and ink illustration, pure black ink on a pure white background, no grey, no
 
 ## parakeet-listen
 Pen and ink illustration, pure black ink on a pure white background, no grey, no colour. One Indian rose-ringed parakeet in full figure, seen from the side, facing left, sitting upright, beak closed, head tilted, listening closely, long tail hanging straight down, feet closed as if holding a wire that is not drawn. Confident contour lines and dense parallel engraving hatching, like a master woodcut or a vintage natural history engraving, some areas of plain white, strong silhouette. Subject isolated on empty white, no branch, no wire, no background, no frame, no text, no signature. Portrait 3:4.
+
+# Fifth round: two birds that really talk, and a picture for the questions
+
+## bird-poses
+A character sheet of ONE small songbird (an Indian bulbul with a short pointed crest), black ink linework with fine hatching on a pure white background, exactly the same bird, same size and same side view facing right in all pictures, arranged in an exact 3 by 2 grid with very wide empty space between them. Standing on two thin legs on nothing: no branch, no ground, no wire. Top row: 1 beak closed, looking straight ahead, calm. 2 beak slightly open, speaking. 3 beak wide open, singing, chest out. Bottom row: 4 beak closed, head tilted to the side, listening. 5 beak closed, eyes closed, blinking. 6 beak half open, one wing raised a little, explaining. Clean outlines like an engraving in an old nature book, no grey shading, no text, no frame.
+
+## faq-owl
+A small spotted owlet sitting on a pile of three old books, head tilted, curious, one feather on the top book. Black ink linework with fine hatching like an engraving in an old nature book, on a pure white background, the whole subject inside the picture with wide margins. No people, no text, no letters, no frame, no grey shading.

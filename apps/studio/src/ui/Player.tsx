@@ -1,8 +1,9 @@
 import { Backward01Icon, Download04Icon, Forward01Icon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Bands } from "../live/bands";
+import { frames } from "./frames";
 import { Icon } from "./Icon";
-import { Doodle } from "./Doodle";
+import { Birds } from "./Birds";
 
 export type Said = { who: "A" | "B"; text: string; at: number };
 export const minutes = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -14,60 +15,6 @@ function timed(line: Said, until: number) {
   const all = cost.reduce((a, c) => a + c, 0) - (/[.?!।]$/.test(words.at(-1)!) ? 5 : 0);
   let at = line.at;
   return words.map((word, i) => { const from = at; at += (cost[i]! / all) * (until - line.at - 0.22); return { word, from, to: at }; });
-}
-
-const [W, WIRE] = [1000, 168];
-/**
- * Two birds on a wire. The voice makes the wire swing: slow waves for low tones,
- * small ones for high tones, strongest beside the bird that is speaking.
- */
-function Wire({ now, bands, who }: { now: () => number; bands: (t: number) => Bands; who: "A" | "B" }) {
-  const lines = useRef<SVGGElement>(null);
-  const birds = useRef<(HTMLElement | null)[]>([]);
-  const speaker = useRef(who);
-  speaker.current = who;
-  useEffect(() => {
-    let frame = 0;
-    let side = speaker.current === "A" ? 0 : 1;
-    const soft: Bands = [0, 0, 0];
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const loop = () => {
-      frame = requestAnimationFrame(loop);
-      const t = performance.now() / 1000;
-      const b = bands(now());
-      for (const i of [0, 1, 2] as const) soft[i] += (b[i] - soft[i]) * (b[i] > soft[i] ? 0.4 : 0.12);
-      side += ((speaker.current === "A" ? 0 : 1) - side) * 0.09;
-      const [l, m, h] = calm ? [0, 0, 0] : soft;
-      const source = 250 + side * 500;
-      const y = (x: number, k: number) => {
-        const hold = Math.sin((Math.PI * x) / W);
-        const near = 0.35 + 0.65 * Math.exp(-(((x - source) / 210) ** 2));
-        const away = Math.abs(x - source);
-        return 13 * hold + hold * near * (1 - k * 0.24) * (l * 34 * Math.sin(away * 0.017 - t * 9 + k * 0.5) + m * 19 * Math.sin(away * 0.045 - t * 17 + k * 0.9) + h * 10 * Math.sin(away * 0.11 - t * 31));
-      };
-      [...(lines.current?.children ?? [])].forEach((p, k) => {
-        let d = "";
-        for (let x = 0; x <= W; x += 8) d += `${x ? "L" : "M"}${x} ${(WIRE + y(x, k)).toFixed(1)}`;
-        p.setAttribute("d", d);
-      });
-      birds.current.forEach((bird, i) => {
-        if (!bird) return;
-        const x = 250 + i * 500;
-        const talks = i === Math.round(side);
-        bird.style.transform = `translateY(${y(x, 0) * 0.1}cqw) rotate(${((y(x + 24, 0) - y(x - 24, 0)) * 0.34 + (talks ? Math.sin(t * 13) * m * 3.5 : 0)).toFixed(2)}deg) scale(${1 + (talks ? l * 0.035 : 0)})`;
-        bird.style.opacity = String(0.5 + 0.5 * (1 - Math.abs(side - i)));
-      });
-    };
-    loop();
-    return () => cancelAnimationFrame(frame);
-  }, [now, bands]);
-  // 1000 units are as wide as the box, so a unit is a tenth of 1cqw.
-  return (
-    <div aria-hidden className="relative w-full [container-type:inline-size]" style={{ aspectRatio: `${W} / 250` }}>
-      <svg viewBox={`0 0 ${W} 250`} className="absolute inset-0 size-full overflow-visible" fill="none" stroke="currentColor" strokeLinecap="round"><g ref={lines}><path strokeWidth="4" /><path strokeWidth="2" opacity="0.45" /><path strokeWidth="1.5" opacity="0.25" /></g></svg>
-      {[0, 1].map((i) => <span key={i} ref={(e) => { birds.current[i] = e; }} className="absolute size-[17cqw] origin-[50%_90%]" style={{ left: `${16.5 + i * 50}%`, top: "2.6cqw" }}><Doodle name="bird" className={`size-full ${i ? "text-[#ffd277]" : "-scale-x-100"}`} /></span>)}
-    </div>
-  );
 }
 
 /** A podcast one can read along with, word by word. It knows nothing about where the sound comes from. */
@@ -83,19 +30,15 @@ export function Player({ lines, seconds, now, bands, shape, playing, onToggle, o
   const reading = useRef(0);
 
   useEffect(() => {
-    let frame = 0;
     let line = -1;
-    const loop = () => {
-      frame = requestAnimationFrame(loop);
+    return frames(() => {
       const t = now();
       const i = Math.max(0, lines.findLastIndex((l) => l.at <= t + 0.05));
       if (i !== line) { line = i; setAt(i); }
       setSecond(Math.floor(t));
       const spoken = text.current?.children[i]?.querySelectorAll<HTMLElement>("[data-w]");
       spoken?.forEach((w, k) => { const { from, to } = words[i]![k]!; w.style.setProperty("--p", `${Math.round(Math.min(1, Math.max(0, (t - from) / (to - from))) * 100)}%`); });
-    };
-    loop();
-    return () => cancelAnimationFrame(frame);
+    });
   }, [lines, words, seconds, now]);
 
   useEffect(() => {
@@ -107,7 +50,7 @@ export function Player({ lines, seconds, now, bands, shape, playing, onToggle, o
   const round = "grid size-11 place-items-center rounded-full transition-colors duration-150 hover:bg-white/12";
   return (
     <section data-ground="land" aria-label="Podcast" className={`flex h-full min-h-0 flex-col bg-ground text-ink ${small ? "px-6 pb-5" : "px-[clamp(1.25rem,5vw,5rem)] pb-7"}`}>
-      <div className={`mx-auto w-full shrink-0 ${small ? "max-w-[25rem]" : "max-w-[46rem]"}`}><Wire now={now} bands={bands} who={lines[at]?.who ?? "A"} /></div>
+      <div className={`mx-auto w-full shrink-0 ${small ? "max-w-[25rem] pt-5" : "max-w-[42rem] pt-3"}`}><Birds now={now} bands={bands} lines={lines} playing={playing} /></div>
       <ol ref={text} lang={lang} onWheel={() => { reading.current = Date.now() + 4000; }} onTouchMove={() => { reading.current = Date.now() + 4000; }}
         className={`relative mx-auto min-h-0 w-full flex-1 overflow-y-auto [mask-image:linear-gradient(transparent,black_14%,black_72%,transparent)] [scrollbar-width:none] ${small ? "max-w-[25rem] py-10" : "max-w-[46rem] py-16"}`}>
         {lines.map((l, i) => (

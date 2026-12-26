@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { SILENT, type Bands } from "../live/bands";
+import { frames } from "../ui/frames";
 import { fragment, vertex } from "./feather.glsl";
 
 export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "held" | "muted" | "trouble";
@@ -52,7 +53,7 @@ function start(canvas: HTMLCanvasElement) {
 }
 
 /** `level` and `bands` are read on every frame: the loudness, and how strong the low, middle and high tones are. */
-export function Orb({ state, level, bands, size }: { state: OrbState; level: () => number; bands?: () => Bands; size: number }) {
+export function Orb({ state, level, bands }: { state: OrbState; level: () => number; bands?: () => Bands }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef({ state, level, bands });
   live.current = { state, level, bands };
@@ -70,9 +71,20 @@ export function Orb({ state, level, bands, size }: { state: OrbState; level: () 
     const tones: Bands = [0, 0, 0];
     let time = 3;
     let last = performance.now();
-    let frame = 0;
-    const loop = (t: number) => {
-      frame = requestAnimationFrame(loop);
+    let seen = true;
+    const see = new IntersectionObserver(([e]) => { seen = !!e?.isIntersecting; });
+    see.observe(canvas);
+    // As many pixels as are shown: every frame is painted anew, and the feather of a lesson is small.
+    const measure = new ResizeObserver(([e]) => {
+      const n = Math.round(Math.max(48, e!.contentRect.width) * Math.min(2, devicePixelRatio || 1));
+      if (canvas.width !== n) canvas.width = canvas.height = n;
+    });
+    measure.observe(canvas);
+    const stop = frames((t) => {
+      if (!seen) return;
+      // While nobody speaks it only breathes, for which half of the frames are enough.
+      const still = live.current.state !== "speaking" && live.current.state !== "thinking" && loud < now.base + 0.03;
+      if (still && t - last < 30) return;
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const goal = LOOKS[live.current.state];
@@ -84,11 +96,9 @@ export function Orb({ state, level, bands, size }: { state: OrbState; level: () 
       const heard = live.current.bands?.() ?? SILENT;
       for (const i of [0, 1, 2] as const) tones[i] += (heard[i] - tones[i]) * (1 - Math.exp(-dt * (heard[i] > tones[i] ? 22 : 6)));
       paint(time, now, loud, calm.matches ? SILENT : tones);
-    };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
+    });
+    return () => { stop(); see.disconnect(); measure.disconnect(); };
   }, []);
 
-  const pixels = Math.round(size * Math.min(2, globalThis.devicePixelRatio || 1));
-  return <canvas ref={ref} width={pixels} height={pixels} style={{ width: "100%", height: "100%", display: "block" }} aria-hidden />;
+  return <canvas ref={ref} width={200} height={200} style={{ width: "100%", height: "100%", display: "block" }} aria-hidden />;
 }

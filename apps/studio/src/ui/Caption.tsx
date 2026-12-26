@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { frames } from "./frames";
 import type { Caption as Line, Classroom } from "../live/classroom";
 
 /** The sentence being said. Words that were spoken are in ink, coming ones in grey. */
@@ -6,9 +7,7 @@ export function Caption({ room }: { room: Classroom }) {
   const [line, setLine] = useState<Line | null>(null);
   const words = useRef<HTMLSpanElement[]>([]);
   useEffect(() => {
-    let frame = 0;
-    const loop = () => {
-      frame = requestAnimationFrame(loop);
+    return frames(() => {
       const c = room.caption;
       setLine(c);
       if (!c) return;
@@ -20,9 +19,7 @@ export function Caption({ room }: { room: Classroom }) {
         w.style.color = c.by === "student" || at / total <= p ? "var(--ink)" : "var(--ink-2)";
         at += w.textContent!.length + 1;
       }
-    };
-    loop();
-    return () => cancelAnimationFrame(frame);
+    });
   }, [room]);
   if (!line) return null;
   words.current = [];

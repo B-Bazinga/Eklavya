@@ -1,12 +1,18 @@
-import { BulbulVoice, Conductor, Ears, Layout, SarvamError, Tutor, languageOf, readSkill, toLanguage, type Beat, type Language, type Mark, type Phase, type Route } from "@eklavya/engine";
+import {
+  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, costLimit, cut, embed, find, languageOf, look, readDocument, readSkill, readStroke, searchWeb, textOf, toLanguage,
+  type Beat, type Language, type Mark, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
+} from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 import { Microphone } from "./microphone";
+import { settings } from "./settings";
 import { Speaker } from "./speaker";
+import { store, type Lesson, type PenStroke, type StoredBeat } from "./store";
+import { StudyKit } from "./studykit";
 
 export type Section = { title: string; panel: number };
-export type Notice = "key" | "credit" | "busy" | "network" | "refused" | "microphone" | "voice";
+export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "storage";
 export type RoomState = {
   phase: "start" | "lesson";
   orb: OrbState;
@@ -18,55 +24,82 @@ export type RoomState = {
   /** null: the teacher follows the language of the student. */
   language: Language | null;
   notice: Notice | null;
+  /** A file that is being read. */
+  reading: { name: string; done: number; all: number } | null;
+  material: { name: string; pages: number } | null;
+  replaying: boolean;
+  /** The lesson came to its end, so there is something to study. */
+  complete: boolean;
+  /** Counts up when something about the lesson changed that the study kit shows. */
+  version: number;
 };
 export type Caption = { text: string; start: number; end: number; by: "teacher" | "student" };
 
-const saved = toLanguage(localStorage.getItem("language") ?? undefined);
-const EMPTY: RoomState = { phase: "start", orb: "idle", title: "", sections: [], current: 0, following: true, microphone: false, language: saved, notice: null };
+const EMPTY: RoomState = {
+  phase: "start", orb: "idle", title: "", sections: [], current: 0, following: true, microphone: false, language: toLanguage(localStorage.getItem("language") ?? undefined),
+  notice: null, reading: null, material: null, replaying: false, complete: false, version: 0,
+};
 const ORB: Record<Phase, OrbState> = { idle: "idle", thinking: "thinking", teaching: "speaking", held: "held", listening: "listening", over: "idle" };
 const SKILLS = Object.values(import.meta.glob("../../../../skills/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>).map(readSkill);
+const LIMIT = 40;
 
 /**
- * The room in which a lesson happens: it connects teacher, voice, ears, board
- * and orb. React only reads its state.
+ * The room in which a lesson happens: it connects teacher, voice, ears, board,
+ * orb and memory. React only reads its state.
  */
 export class Classroom {
-  readonly voice = new BulbulVoice(() => this.route());
-  readonly speaker = new Speaker(this.voice.rate);
+  readonly bulbul = new BulbulVoice(() => settings.route());
+  readonly speaker = new Speaker(this.bulbul.rate);
   readonly conductor: Conductor;
   readonly microphone = new Microphone((samples) => this.ears.hear(samples));
-  private ears = new Ears(() => this.route(), {
-    start: () => { this.set({ orb: this.tutor ? this.state.orb : "listening" }); this.tutor?.speechStarted(); },
+  readonly kit = new StudyKit(this);
+  private ears = new Ears(() => settings.route(), {
+    start: () => { this.stopReplay(); if (!this.tutor) this.set({ orb: "listening" }); this.tutor?.speechStarted(); },
     end: () => this.tutor?.speechEnded(),
     partial: (text) => this.heard(text),
-    final: (text, language) => { this.heard(text); if (text) this.say(text, toLanguage(language)); else void this.tutor?.hear(""); },
+    final: (text, language) => { this.heard(text); if (text) void this.say(text, toLanguage(language)); else void this.tutor?.hear(""); },
     trouble: (error) => { this.closeMicrophone(); this.trouble(error); },
   });
   tutor: Tutor | null = null;
+  lesson: Lesson | null = null;
   state: RoomState = EMPTY;
   caption: Caption | null = null;
   view: BoardView | null = null;
+  /** For the panel that developers can open: delays in milliseconds, and cost. */
+  readonly log = { firstWord: [] as number[], firstSound: [] as number[], rupees: 0 };
   private listeners = new Set<() => void>();
   private layout: Layout | null = null;
+  private svg: SVGSVGElement | null = null;
   private frame = 0;
+  private material: Material | null = null;
+  private tools: NonNullable<TutorOptions["tools"]> = {};
+  private targets = new Map<string, { id: string; text: string; panel: number }>();
+  private undescribed: PenStroke[] = [];
+  private current: StoredBeat | null = null;
+  private lessonStart = 0;
+  private saving: ReturnType<typeof setTimeout> | undefined;
+  private replayed: Map<string, string> | null = null;
+  private asked = 0;
+  private reading: AbortController | null = null;
 
   constructor() {
-    this.conductor = new Conductor(this.speaker, this.voice, {
+    const voice: Voice = {
+      rate: this.bulbul.rate,
+      speak: async (text, give, signal) => {
+        if (!this.replayed) return this.bulbul.speak(text, give, signal);
+        const key = this.replayed.get(text);
+        const sound = key ? await store.sound(key).catch(() => null) : null;
+        if (sound?.length && !signal.aborted) give(sound);
+      },
+    };
+    this.conductor = new Conductor(this.speaker, voice, {
       beat: (beat, start) => this.onBeat(beat, start),
       mark: (mark, start, duration) => this.onMark(mark, start, duration),
-      beatEnd: (beat, start, end) => {
-        if (this.caption?.start === start) this.caption.end = end;
-        this.tutor?.beatEnded(beat);
-      },
-      done: () => this.tutor?.allSaid(),
+      beatEnd: (beat, start, end, sound) => this.onBeatEnd(beat, start, end, sound),
+      done: () => (this.state.replaying ? this.stopReplay() : this.tutor?.allSaid()),
       voiceLost: () => this.set({ notice: "voice" }),
     });
-  }
-
-  /** Something between page and Sarvam adds the key, unless the student has an own one. */
-  private route(): Route {
-    const { protocol, host, origin } = location;
-    return { http: `${origin}/api/sarvam`, ws: `${protocol === "https:" ? "wss" : "ws"}://${host}/api/sarvam` };
+    addEventListener("pagehide", () => { if (this.saving) void this.save(); });
   }
 
   /** What the orb moves to. */
@@ -83,47 +116,138 @@ export class Classroom {
   }
 
   attach(svg: SVGSVGElement) {
-    this.layout = new Layout(createMeasure());
-    this.view = new BoardView(svg, this.speaker.now);
-    this.view.onFollow = (following) => this.set({ following });
+    this.svg = svg;
+    this.clearBoard();
     const loop = () => {
       this.frame = requestAnimationFrame(loop);
       this.view?.frame();
     };
     // The voice must go on when the window is hidden, so it has its own timer.
     const timer = setInterval(() => this.conductor.tick(), 16);
+    const size = new ResizeObserver(() => this.view?.fit());
+    size.observe(svg);
     loop();
     return () => {
       cancelAnimationFrame(this.frame);
       clearInterval(timer);
+      size.disconnect();
     };
+  }
+
+  private clearBoard() {
+    if (!this.svg) return;
+    this.layout = new Layout(createMeasure());
+    this.view = new BoardView(this.svg, this.speaker.now);
+    this.view.onFollow = (following) => this.set({ following });
+    this.targets.clear();
+    this.undescribed = [];
+    this.set({ sections: [], current: 0, following: true });
   }
 
   // ---- what the student does ----------------------------------------------
 
   /** Something was typed or said. */
-  say(text: string, spoken: Language | null = null) {
+  async say(text: string, spoken: Language | null = null) {
     if (!text.trim()) return;
+    void this.speaker.unlock();
+    this.stopReplay();
+    this.set({ notice: null });
+    this.conductor.unmute();
+    this.asked = performance.now();
+    if (!this.tutor) return this.begin(text, spoken);
+    if (!this.state.following) this.view?.followAgain();
+    // Typing interrupts like speaking does.
+    const { tutor } = this;
+    tutor.speechStarted();
+    await this.describeDrawing();
+    if (tutor !== this.tutor) return;
+    if (!this.state.language && spoken && spoken !== tutor.language && text.split(/\s+/).length > 3) {
+      this.bulbul.language = spoken;
+      tutor.useLanguage(spoken);
+    }
+    await tutor.hear(text);
+  }
+
+  private async begin(question: string, spoken: Language | null) {
+    const language = this.state.language ?? spoken ?? languageOf(question);
+    const now = Date.now();
+    this.lesson = {
+      id: crypto.randomUUID(), title: question, question, language, created: now, updated: now, seconds: 0, beats: [], sketches: {}, strokes: [], sources: [],
+      material: this.material?.id ?? null, memory: [], plan: null, left: [], kit: { language },
+    };
+    this.lessonStart = this.speaker.now();
+    this.clearBoard();
+    this.bulbul.language = language;
+    this.bulbul.warm();
+    this.set({ phase: "lesson", title: question, complete: false, orb: "thinking" });
+    const learner = await store.learner().catch(() => ({ hard: [] }));
+    const hard = learner.hard.slice(-4).map((h) => h.what).join("; ");
+    if (!this.lesson) return;
+    this.tutor = this.newTutor(language, hard ? `Found these questions hard before: ${hard}` : "");
+    this.tutor.start(question);
+  }
+
+  private newTutor(language: Language, student: string): Tutor {
+    const cost = costLimit(LIMIT);
+    const hooks = new Hooks()
+      .on("turn:after", ({ firstWord }) => { this.log.firstWord.push(Math.round(firstWord)); })
+      .on("usage", () => { queueMicrotask(() => { this.log.rupees = cost.spent; }); })
+      .on("beat:spoken", () => this.saveSoon());
+    cost.install(hooks);
+    this.tools = {
+      search: (query, signal) => searchWeb(query, this.tutor?.language ?? language, signal, settings.exaKey),
+      recall: (query) => this.recall(query),
+    };
+    if (this.material) this.useMaterial(this.material);
+    return new Tutor({
+      route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, fromMaterial: !!this.material,
+      onPhase: (phase) => { if (!this.state.replaying) this.set({ orb: ORB[phase] }); },
+      onPlan: (plan) => {
+        if (this.lesson) Object.assign(this.lesson, { plan, title: plan.title || this.lesson.title });
+        this.set({ title: plan.title || this.state.title });
+      },
+      onTurn: (text) => this.record(text),
+      onSketch: (id, sketch) => this.onSketch(id, sketch),
+      onSources: (sources) => {
+        const known = this.lesson?.sources;
+        for (const s of sources) if (known && !known.some((k) => k.url === s.url && k.title === s.title && k.page === s.page)) known.push(s);
+        this.set({ version: this.state.version + 1 });
+        this.saveSoon();
+      },
+      onUnderstood: (question, score) => { if (score < 0.4) void this.remember(question); },
+      onComplete: () => { this.set({ complete: true }); this.saveSoon(); this.kit.prepare(); if (this.state.following) this.view?.overview(); },
+      onTrouble: (error) => this.trouble(error),
+    });
+  }
+
+  /** The teacher stops and waits. "Go on" brings the lesson back. */
+  hush() {
+    if (this.state.replaying) return this.stopReplay();
+    if (!this.conductor.busy && this.state.orb !== "thinking") return;
+    this.finishBeat();
+    this.tutor?.rest();
+  }
+
+  get canGoOn() { return !this.conductor.busy && !!this.tutor?.left.length; }
+
+  goOn() {
     void this.speaker.unlock();
     this.set({ notice: null });
     this.conductor.unmute();
-    if (this.tutor) {
-      // Typing interrupts like speaking does.
-      this.tutor.speechStarted();
-      return void this.tutor.hear(text);
-    }
-    const language = this.state.language ?? spoken ?? languageOf(text);
-    this.voice.language = language;
-    this.voice.warm();
-    this.set({ phase: "lesson", title: text, sections: [], current: 0 });
-    this.tutor = new Tutor({
-      route: () => this.route(), conductor: this.conductor, language, skills: SKILLS,
-      onPhase: (phase) => this.set({ orb: ORB[phase] }),
-      onPlan: (plan) => this.set({ title: plan.title }),
-      onTrouble: (error) => this.trouble(error),
-    });
-    this.tutor.start(text);
+    this.tutor?.goOn();
   }
+
+  /** The talk key was let go: what was said is still understood. */
+  finishTalking() {
+    if (!this.state.microphone) return;
+    this.microphone.close();
+    // The ears need a moment of silence to know that the sentence is over.
+    this.ears.hear(new Float32Array(16000));
+    this.set({ microphone: false });
+    clearTimeout(this.quiet);
+    this.quiet = setTimeout(() => { if (!this.state.microphone) this.ears.close(); }, 4000);
+  }
+  private quiet: ReturnType<typeof setTimeout> | undefined;
 
   async toggleMicrophone() {
     void this.speaker.unlock();
@@ -131,6 +255,7 @@ export class Classroom {
     try {
       this.ears.open();
       await this.microphone.open();
+      clearTimeout(this.quiet);
       this.set({ microphone: true, notice: null, ...(!this.tutor && { orb: "listening" }) });
     } catch {
       this.ears.close();
@@ -139,7 +264,7 @@ export class Classroom {
     }
   }
 
-  private closeMicrophone() {
+  closeMicrophone() {
     this.ears.close();
     this.microphone.close();
     this.tutor?.speechEnded();
@@ -150,7 +275,199 @@ export class Classroom {
     if (language) localStorage.setItem("language", language);
     else localStorage.removeItem("language");
     this.set({ language });
+    if (language && this.tutor) this.speakIn(language);
   }
+
+  private speakIn(language: Language) {
+    this.stopReplay();
+    this.bulbul.language = language;
+    this.tutor?.setLanguage(language);
+    if (this.lesson) this.lesson.language = language;
+  }
+
+  // ---- the student's pen --------------------------------------------------
+
+  drew(stroke: PenStroke) {
+    this.lesson?.strokes.push(stroke);
+    const targets = [...this.targets.values()].flatMap((t) => {
+      const box = this.layout?.boxOf(t.id);
+      return box && t.text ? [{ id: t.id, text: t.text, box }] : [];
+    });
+    const meaning = readStroke(stroke.points, targets);
+    if (meaning) this.tutor?.note(meaning);
+    else this.undescribed.push(stroke);
+    this.saveSoon();
+  }
+
+  undoStroke() {
+    const last = this.lesson?.strokes.pop();
+    this.undescribed = this.undescribed.filter((s) => s !== last);
+    this.view?.undoStroke();
+    this.saveSoon();
+  }
+
+  /** A drawing that means nothing by its place is looked at by a model with eyes. */
+  private async describeDrawing() {
+    const strokes = this.undescribed.splice(0);
+    if (!strokes.length || strokes.reduce((a, s) => a + s.points.length, 0) < 8) return;
+    const seen = await look(settings.route(), picture(strokes.map((s) => s.points)), this.lesson?.title ?? "", AbortSignal.timeout(6000)).catch(() => "");
+    this.tutor?.note(seen ? `a drawing: ${seen}` : "a drawing that could not be recognised");
+  }
+
+  // ---- material -----------------------------------------------------------
+
+  async addFile(file: File) {
+    this.reading?.abort();
+    const abort = new AbortController();
+    this.reading = abort;
+    const show = (done: number, all: number) => this.set({ reading: { name: file.name, done, all } });
+    this.set({ notice: null });
+    show(0, 0);
+    try {
+      const plain = /\.(txt|md|markdown|csv)$/i.test(file.name) || file.type.startsWith("text/");
+      if (!plain && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) return this.set({ notice: "file" });
+      const language = this.state.language ?? this.tutor?.language ?? "en-IN";
+      const pages = plain ? [{ page: 1, text: await file.text() }] : await readDocument(settings.route(), file, file.name, language, abort.signal, show);
+      const pieces = cut(pages, file.name);
+      if (!pieces.length) return this.set({ notice: "file" });
+      // Without vectors the search by words still works.
+      const vectors = await embed(settings.route(), pieces.map((p) => asDocument(p.text)), abort.signal).catch(() => []);
+      pieces.forEach((p, i) => { const v = vectors[i]; if (v) p.vector = v; });
+      if (abort.signal.aborted) return;
+      const material: Material = { id: crypto.randomUUID(), name: file.name, pages: pages.length, pieces, added: Date.now() };
+      await store.saveMaterial(material).catch(() => this.set({ notice: "storage" }));
+      this.useMaterial(material);
+      if (this.lesson) this.lesson.material = material.id;
+      if (this.tutor) this.tutor.note(`nothing, but added the document "${file.name}" with ${pages.length} pages. Use @material to look into it`);
+    } catch (e) {
+      if (!abort.signal.aborted) this.trouble(e);
+    } finally {
+      if (this.reading === abort) this.set({ reading: null });
+    }
+  }
+
+  dropMaterial() {
+    this.reading?.abort();
+    this.material = null;
+    delete this.tools.material;
+    this.set({ material: null, reading: null });
+  }
+
+  private useMaterial(m: Material) {
+    this.material = m;
+    this.set({ material: { name: m.name, pages: m.pages } });
+    this.tools.material = async (query, signal) => {
+      const vector = m.pieces.some((p) => p.vector) ? (await embed(settings.route(), [asQuery(query)], signal).catch(() => []))[0] : undefined;
+      const found = find(m.pieces, query, 4, vector);
+      // "Explain this paper" matches nothing; then its beginning is the best start.
+      return (found.length ? found : m.pieces.slice(0, 3)).map((p) => ({ title: m.name, url: "", text: p.text, ...(p.page && { page: p.page }) }));
+    };
+  }
+
+  private async recall(query: string): Promise<Source[]> {
+    const pieces: Piece[] = (await store.lessons()).filter((l) => l.id !== this.lesson?.id).flatMap((l) => {
+      const said = l.beats.filter((b) => b.say && b.by === "teacher").map((b) => b.say);
+      return Array.from({ length: Math.ceil(said.length / 8) }, (_, i) => ({ id: `${l.id}${i}`, source: `Your lesson "${l.title}"`, text: said.slice(i * 8, i * 8 + 8).join(" ") }));
+    });
+    return find(pieces, query, 3).map((p) => ({ title: p.source, url: "", text: p.text }));
+  }
+
+  private async remember(what: string) {
+    const learner = await store.learner().catch(() => ({ hard: [] }));
+    learner.hard = [...learner.hard, { what, lesson: this.lesson?.title ?? "", at: Date.now() }].slice(-30);
+    await store.saveLearner(learner).catch(() => {});
+  }
+
+  // ---- stored lessons -----------------------------------------------------
+
+  /** Shows a stored lesson. It can be replayed, or continued by asking. */
+  async openLesson(id: string) {
+    const lesson = await store.lesson(id);
+    if (!lesson) return;
+    this.leave();
+    this.lesson = lesson;
+    this.material = null;
+    const material = lesson.material ? await store.material(lesson.material).catch(() => undefined) : undefined;
+    if (this.lesson !== lesson) return;
+    if (material) this.material = material;
+    this.bulbul.language = lesson.language;
+    this.lessonStart = this.speaker.now() - lesson.seconds;
+    this.clearBoard();
+    this.set({ phase: "lesson", title: lesson.title, complete: true, orb: "listening", material: material ? { name: material.name, pages: material.pages } : null, version: this.state.version + 1 });
+    this.restore(lesson.beats);
+    this.tutor = this.newTutor(lesson.language, "");
+    this.tutor.resume(lesson.question, lesson.memory, lesson.beats.flatMap((b) => b.marks), lesson.plan, lesson.left);
+    this.set({ complete: !lesson.left.length });
+    if (!this.view?.overview(0)) this.goTo(0);
+  }
+
+  private restore(beats: StoredBeat[]) {
+    for (const m of beats.flatMap((b) => b.marks)) this.show(m, 0, 0);
+    if (this.lesson) for (const s of this.lesson.strokes) this.view?.addStroke(s);
+  }
+
+  /** Plays the lesson again from a sentence, with the stored voice. Costs nothing. */
+  replay(from = 0) {
+    const lesson = this.lesson;
+    if (!lesson) return;
+    void this.speaker.unlock();
+    this.stopReplay();
+    this.finishBeat();
+    this.tutor?.rest();
+    const i = Math.max(0, lesson.beats.findIndex((b) => b.id >= from));
+    this.replayed = new Map(lesson.beats.map((b) => [b.say, `${lesson.id}/${b.id}`]));
+    this.clearBoard();
+    this.set({ replaying: true, orb: "speaking", notice: null });
+    this.restore(lesson.beats.slice(0, i));
+    this.conductor.unmute();
+    for (const b of lesson.beats.slice(i)) if (b.by === "teacher") this.conductor.add({ id: b.id, say: b.say, marks: b.marks });
+  }
+
+  /** Ends the replay and leaves the finished board. */
+  stopReplay() {
+    if (!this.state.replaying || !this.lesson) return;
+    this.conductor.cut();
+    this.replayed = null;
+    this.caption = null;
+    const view = this.view ? { ...this.view.view } : null;
+    this.clearBoard();
+    this.restore(this.lesson.beats);
+    if (view) this.view?.set(view);
+    this.set({ replaying: false, orb: "listening" });
+  }
+
+  /** Back to the empty page. The lesson is stored. */
+  leave() {
+    this.stopReplay();
+    this.finishBeat();
+    if (this.saving) void this.save();
+    this.kit.stop();
+    this.tutor?.end();
+    this.tutor = null;
+    this.lesson = null;
+    this.caption = null;
+    this.dropMaterial();
+    this.clearBoard();
+    this.set({ ...EMPTY, language: this.state.language, microphone: this.state.microphone, orb: this.state.microphone ? "listening" : "idle", version: this.state.version + 1 });
+  }
+
+  /** Stores soon, but not after every word. */
+  saveSoon() {
+    clearTimeout(this.saving);
+    this.saving = setTimeout(() => void this.save(), 900);
+  }
+
+  private async save() {
+    clearTimeout(this.saving);
+    this.saving = undefined;
+    const l = this.lesson;
+    if (!l || !l.beats.length) return;
+    if (this.tutor) Object.assign(l, { memory: this.tutor.memory, left: this.tutor.left });
+    l.updated = Date.now();
+    await store.save(l).catch(() => this.set({ notice: "storage" }));
+  }
+
+  // ---- small things -------------------------------------------------------
 
   private heard(text: string) {
     if (!text) return;
@@ -158,30 +475,116 @@ export class Classroom {
     this.caption = { text, start: now, end: now + 3, by: "student" };
   }
 
-  private trouble(error: unknown) {
-    this.set({ notice: error instanceof SarvamError ? error.kind : "busy" });
+  /** Puts the student's words between the sentences of the teacher. */
+  private record(text: string) {
+    this.finishBeat();
+    const l = this.lesson;
+    if (!l) return;
+    const at = this.speaker.now() - this.lessonStart;
+    l.beats.push({ id: this.nextId(), say: text, marks: [], start: at, end: at, panel: this.state.current, by: "student" });
+  }
+  private nextId = () => (this.lesson?.beats.at(-1)?.id ?? -1) + 1;
+
+  trouble(error: unknown) {
+    const kind = error instanceof SarvamError ? error.kind : "busy";
+    this.set({ notice: kind === "credit" && !settings.hasOwnKey ? "demo" : kind });
   }
 
   // ---- what the conductor plays -------------------------------------------
 
   private onBeat(beat: Beat, start: number) {
     if (beat.say) this.caption = { text: beat.say, start, end: start + 0.35 + beat.say.length * 0.066, by: "teacher" };
+    if (this.state.replaying) return;
+    if (this.asked) {
+      this.log.firstSound.push(Math.round(performance.now() - this.asked));
+      this.asked = 0;
+    }
+    this.finishBeat();
+    this.current = { id: this.nextId(), say: beat.say, marks: [], start: start - this.lessonStart, end: 0, panel: this.state.current, by: "teacher" };
     this.tutor?.beatStarted();
   }
 
+  private onBeatEnd(beat: Beat, start: number, end: number, sound: Float32Array[]) {
+    if (this.caption?.start === start) this.caption.end = end;
+    if (this.state.replaying) return;
+    const b = this.current;
+    if (b && this.lesson) {
+      this.current = null;
+      b.end = end - this.lessonStart;
+      this.lesson.beats.push(b);
+      this.lesson.seconds = Math.max(this.lesson.seconds, b.end);
+      if (sound.length) void store.saveSound(`${this.lesson.id}/${b.id}`, sound).catch(() => this.set({ notice: "storage" }));
+    }
+    this.tutor?.beatEnded(beat);
+  }
+
+  /** A sentence that was cut off keeps what was drawn, but not its words. */
+  private finishBeat() {
+    const b = this.current;
+    this.current = null;
+    if (!b || !this.lesson || !b.marks.length) return;
+    this.lesson.beats.push({ ...b, say: "", end: this.speaker.now() - this.lessonStart });
+  }
+
   private onMark(mark: Mark, start: number, duration: number) {
-    const drawing = this.layout?.place(mark) ?? null;
-    this.tutor?.markDrawn(mark);
+    if (!this.state.replaying) {
+      const beat = this.current ?? this.lesson?.beats.at(-1);
+      beat?.marks.push(mark);
+      this.tutor?.markDrawn(mark);
+    }
+    this.show(mark, start, duration);
+  }
+
+  private show(mark: Mark, start: number, duration: number) {
+    const drawing = this.layout?.place(mark);
     if (!drawing) return;
     this.view?.add(drawing, start, duration);
+    this.targets.set(mark.id, { id: mark.id, text: textOf(mark), panel: drawing.panel });
+    const sketch = this.lesson?.sketches[mark.id];
+    if (sketch) this.drawSketch(mark.id, sketch, duration ? 3 : 0);
     if (mark.kind === "panel") {
       const sections = [...this.state.sections, { title: mark.text, panel: drawing.panel }];
       this.set({ sections, current: sections.length - 1 });
+      if (this.current) this.current.panel = sections.length - 1;
     }
+  }
+
+  private onSketch(id: string, sketch: Sketch) {
+    if (!this.lesson) return;
+    this.lesson.sketches[id] = sketch;
+    // The pen may not be there yet; then it is drawn when its line is reached.
+    if (this.layout?.boxOf(id)) this.drawSketch(id, sketch, 4);
+    this.saveSoon();
+  }
+
+  private drawSketch(id: string, sketch: Sketch, seconds: number) {
+    const drawing = this.layout?.sketch(id, sketch);
+    if (drawing) this.view?.add(drawing, this.speaker.now(), seconds, false);
   }
 
   goTo(i: number) {
     const s = this.state.sections[i];
-    if (s && this.view) this.view.look(Layout.panelBox(s.panel));
+    if (s && this.view) this.view.visit(Layout.panelBox(s.panel));
   }
+}
+
+/** The student's lines alone, black on white. */
+function picture(strokes: Point[][]): string {
+  const all = strokes.flat();
+  const [x0, y0] = [Math.min(...all.map((p) => p[0])) - 20, Math.min(...all.map((p) => p[1])) - 20];
+  const [w, h] = [Math.max(...all.map((p) => p[0])) + 20 - x0, Math.max(...all.map((p) => p[1])) + 20 - y0];
+  const k = Math.min(2, 768 / Math.max(w, h));
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [Math.ceil(w * k), Math.ceil(h * k)];
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  [c.lineWidth, c.lineCap, c.lineJoin] = [4, "round", "round"];
+  for (const s of strokes) {
+    c.beginPath();
+    s.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    c.stroke();
+  }
+  return canvas.toDataURL("image/png");
 }

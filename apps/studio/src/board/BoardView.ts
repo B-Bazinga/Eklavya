@@ -1,7 +1,10 @@
 import { Layout, PANEL, type Box, type Drawing, type Item, type Pen, type Point } from "@eklavya/engine";
 import gsap from "gsap";
+import { getStroke } from "perfect-freehand";
 import rough from "roughjs";
+import { boardPicture } from "./picture";
 import { renderMath } from "./measure";
+import type { PenStroke } from "../live/store";
 
 // The camera keeps real time, like the voice, also when frames are missing
 // because the window was hidden or the computer is slow.
@@ -29,11 +32,15 @@ export class BoardView {
   private root: SVGGElement;
   private under: SVGGElement;
   private over: SVGGElement;
+  private student: SVGGElement;
   private tip: SVGCircleElement;
   private defs: SVGDefsElement;
   private active: Active[] = [];
   private clip = 0;
   private boxes: Box[] = [];
+  /** Everything on the board, for exports. */
+  readonly drawings: Drawing[] = [];
+  private stroke: { points: Point[]; el: SVGPathElement; pen: PenStroke["pen"] } | null = null;
   view: View = { x: 0, y: 0, k: 1 };
   following = true;
   onFollow?: (following: boolean) => void;
@@ -46,14 +53,16 @@ export class BoardView {
     this.root = make("g", {}, svg);
     this.under = make("g", {}, this.root);
     this.over = make("g", {}, this.root);
+    this.student = make("g", {}, this.root);
     this.tip = make("circle", { r: 5, opacity: 0 }, this.root);
     this.look(Layout.panelBox(0), 0);
   }
 
   // ---- drawing -----------------------------------------------------------
 
-  add(d: Drawing, start: number, duration: number) {
-    const group = make("g", { "data-mark": d.id }, this.over);
+  add(d: Drawing, start: number, duration: number, follow = true) {
+    this.drawings.push(d);
+    const group = make("g", { "data-mark": d.id, "data-panel": d.panel }, this.over);
     const strokes = d.items.flatMap((item, i) => this.item(item, group, seedOf(`${d.id}/${i}`)));
     for (const s of strokes) s.show(0);
     const instant = duration <= 0 || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -63,7 +72,57 @@ export class BoardView {
       this.active.push({ strokes, total: strokes.reduce((a, s) => a + s.weight, 0) || 1, start, duration, pen: pen?.pen ?? "ink" });
     }
     this.boxes.push(d.box);
-    if (this.following && d.items.length) this.follow(d, instant ? 0 : 0.9);
+    if (follow && this.following && d.items.length) this.follow(d, instant ? 0 : 0.9);
+  }
+
+  // ---- the student's pen ---------------------------------------------------
+
+  startStroke(at: Point, pen: PenStroke["pen"]) {
+    const el = make("path", { stroke: "none" }, this.student);
+    el.style.fill = color(pen);
+    this.stroke = { points: [at], el, pen };
+  }
+
+  moveStroke(at: Point) {
+    const s = this.stroke;
+    const last = s?.points.at(-1);
+    if (!s || !last || Math.hypot(at[0] - last[0], at[1] - last[1]) < 1.5) return;
+    s.points.push(at);
+    s.el.setAttribute("d", outline(s.points));
+  }
+
+  endStroke(): PenStroke | null {
+    const s = this.stroke;
+    this.stroke = null;
+    if (!s) return null;
+    if (s.points.length < 2) return s.el.remove(), null;
+    return { points: s.points.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]), pen: s.pen };
+  }
+
+  addStroke(s: PenStroke) {
+    make("path", { d: outline(s.points), stroke: "none" }, this.student).style.fill = color(s.pen);
+  }
+
+  undoStroke() {
+    this.student.lastElementChild?.remove();
+  }
+
+  /** The board as a picture, with its fonts. */
+  picture(): Promise<Blob> {
+    return boardPicture(this.root, this.everything());
+  }
+
+  /** A copy of what is on one panel, to be put somewhere else. */
+  copyOf(panel: number): { nodes: Node[]; box: Box } | null {
+    const mine = this.drawings.filter((d) => d.panel === panel);
+    const drawn = mine.filter((d) => d.box.x - Layout.panelBox(panel).x > 500 || d.box.w > 700);
+    if (!drawn.length) return null;
+    const ids = new Set(drawn.map((d) => d.id));
+    const x = Math.min(...drawn.map((d) => d.box.x));
+    const y = Math.min(...drawn.map((d) => d.box.y));
+    const box = { x: x - 12, y: y - 12, w: Math.max(...drawn.map((d) => d.box.x + d.box.w)) - x + 24, h: Math.max(...drawn.map((d) => d.box.y + d.box.h)) - y + 24 };
+    const nodes = [...this.over.children].filter((g) => ids.has(g.getAttribute("data-mark") ?? "")).map((g) => g.cloneNode(true));
+    return { nodes, box };
   }
 
   /** Call on every frame. */
@@ -122,7 +181,10 @@ export class BoardView {
       }
       case "area": {
         const options = { seed, roughness: 0.6, bowing: 0.6, strokeWidth: 2.2, stroke: "#000", disableMultiStroke: true };
-        const lines = generator.toPaths(generator.curve([...item.points, item.points[0]!, item.points[1]!], options)).map((p) => this.path(p.d, item.pen, 2.2, group, {}));
+        // Few points are corners, many points are a round outline.
+        const round = item.points.length > 6;
+        const shape = round ? generator.curve([...item.points, item.points[0]!], options) : generator.polygon(item.points, options);
+        const lines = generator.toPaths(shape).map((p) => this.path(p.d, item.pen, 2.2, group, {}));
         const tint = make("path", { d: `M${item.points.map((p) => p.join(" ")).join("L")}Z`, stroke: "none", opacity: 0 }, group);
         tint.style.fill = color(item.pen);
         return [...lines, { weight: 40, show: (p) => tint.setAttribute("opacity", String(0.13 * p)) }];
@@ -225,6 +287,7 @@ export class BoardView {
   }
 
   private follow(d: Drawing, seconds: number) {
+    this.focus = null;
     const panel = Layout.panelBox(d.panel);
     const room = this.room();
     // A whole panel, or on small screens only the column that is being used.
@@ -242,14 +305,44 @@ export class BoardView {
     this.move({ k, x: room.x + (room.w - b.w * k) / 2 - b.x * k, y: room.y + (room.h - b.h * k) / 2 - b.y * k }, seconds);
   }
 
-  /** Shows everything that was drawn. */
-  overview(seconds = 1.2) {
-    if (!this.boxes.length) return;
+  private everything(): Box {
+    if (!this.boxes.length) return Layout.panelBox(0);
     const x = Math.min(...this.boxes.map((b) => b.x));
     const right = Math.max(...this.boxes.map((b) => b.x + b.w));
-    this.look({ x, y: 0, w: Math.max(PANEL.w, right - x), h: PANEL.h }, seconds);
+    return { x, y: 0, w: Math.max(PANEL.w, right - x), h: PANEL.h };
   }
 
+  /** Shows everything that was drawn, if it can still be read then. */
+  overview(seconds = 1.2): boolean {
+    const all = this.everything();
+    const room = this.room();
+    if (Math.min(room.w / all.w, room.h / all.h) < 0.34) return false;
+    this.focus = all;
+    this.look(all, seconds);
+    return true;
+  }
+
+  /** Looks at one place and stays there. */
+  visit(b: Box) {
+    this.free();
+    this.focus = b;
+    this.look(b);
+  }
+
+  /** The space for the board has changed. */
+  fit() {
+    this.goal = null;
+    if (this.focus) this.look(this.focus, 0.35);
+    else if (this.following) this.followAgain();
+  }
+
+  set(view: View) {
+    this.free();
+    Object.assign(this.view, view);
+    this.apply();
+  }
+
+  private focus: Box | null = null;
   private goal: View | null = null;
   private move(to: View, seconds: number) {
     // Marks arrive faster than the camera moves. Starting again for the same
@@ -276,6 +369,7 @@ export class BoardView {
   }
 
   private free() {
+    this.focus = null;
     gsap.killTweensOf(this.view);
     this.goal = null;
     if (this.following) {
@@ -300,10 +394,13 @@ export class BoardView {
   }
 
   followAgain() {
-    this.following = true;
-    this.onFollow?.(true);
+    this.focus = null;
+    if (!this.following) {
+      this.following = true;
+      this.onFollow?.(true);
+    }
     const last = this.boxes.at(-1);
-    if (last) this.look(Layout.panelBox(Math.max(0, Math.floor((last.x + 1) / (PANEL.w + PANEL.gap)))));
+    this.look(Layout.panelBox(last ? Math.max(0, Math.floor((last.x + 1) / (PANEL.w + PANEL.gap))) : 0));
   }
 
   /** From the screen to the board. */
@@ -311,4 +408,15 @@ export class BoardView {
     const r = this.svg.getBoundingClientRect();
     return [(x - r.left - this.view.x) / this.view.k, (y - r.top - this.view.y) / this.view.k];
   }
+}
+
+/** The outline of a pen line that gets thinner where the hand is fast. */
+function outline(points: Point[]): string {
+  const o = getStroke(points, { size: 6, thinning: 0.45, smoothing: 0.6, streamline: 0.4 });
+  if (o.length < 3) return "";
+  const [first, ...rest] = o as Point[];
+  return `M${first![0].toFixed(1)} ${first![1].toFixed(1)}Q${[...rest, first!].flatMap((p, i, all) => {
+    const n = all[i + 1] ?? first!;
+    return [`${p[0].toFixed(1)} ${p[1].toFixed(1)} ${((p[0] + n[0]) / 2).toFixed(1)} ${((p[1] + n[1]) / 2).toFixed(1)}`];
+  }).join(" ")}Z`;
 }

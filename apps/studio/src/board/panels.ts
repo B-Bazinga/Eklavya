@@ -6,6 +6,9 @@ import { createMeasure } from "./measure";
 /** One panel of a stored lesson. `drawn` means that it holds more than text. */
 export type Panel = { panel: number; title: string; drawn: boolean };
 
+/** Images that are not in the store, like those of the examples on the first page of the site. */
+export const given = new Map<string, string>();
+
 let measure: ReturnType<typeof createMeasure> | null = null;
 const known = new WeakMap<Lesson, { panels: Panel[]; drawings: Placed[] }>();
 const WORDS: Mark["kind"][] = ["panel", "heading", "bullet", "note"];
@@ -45,7 +48,8 @@ export async function drawPanel(svg: SVGSVGElement, lesson: Lesson, panel: numbe
   const names = Object.keys(lesson.pictures ?? {});
   const images = new Map<string, string>();
   for (const n of names) {
-    const src = await store.picture(`${lesson.id}/${n}`).catch(() => undefined);
+    const key = `${lesson.id}/${n}`;
+    const src = given.get(key) ?? (await store.picture(key).catch(() => undefined));
     if (src) images.set(n, src);
   }
   const drawings = (names.length ? layOut(lesson, images).drawings : (panelsOf(lesson), known.get(lesson)!.drawings)).filter((p) => p.d.panel === panel);

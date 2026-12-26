@@ -35,7 +35,7 @@ const SIZE = { title: 44, heading: 31, text: 27, label: 23, small: 20 };
 const LEAD = 1.36;
 
 type Column = "left" | "right" | "full";
-type Placed = { mark: Mark; box: Box; panel: number };
+type Placed = { mark: Mark; box: Box; panel: number; /** What can be seen of it, when that is less than its place. */ seen?: Box };
 
 const mid = (b: Box): Point => [b.x + b.w / 2, b.y + b.h / 2];
 export const overlaps = (a: Box, b: Box, air = 0) =>
@@ -140,6 +140,7 @@ export class Layout {
     const at = { x: box.x + (box.w - w) / 2, y: box.y + 8 + (box.h - below - 16 - h) / 2, w, h };
     const corner = (x: number, y: number, dx: number, dy: number): Item => ({ t: "line", points: [[x + dx * 26, y], [x, y], [x, y + dy * 26]], pen: "turmeric", width: 2.6 });
     const [l, t, r, b] = [at.x - 7, at.y - 7, at.x + w + 7, at.y + h + 7];
+    kept.seen = { x: l, y: t, w: r - l, h: b - t };
     const items: Item[] = [
       { t: "image", box: at, src: p.src, text: mark.text }, corner(l, t, 1, 1), corner(r, t, -1, 1), corner(r, b, -1, -1), corner(l, b, 1, -1),
       ...this.lines(caption.lines, at.x + w / 2, b + 6, caption.size, "ink", "middle"),
@@ -403,7 +404,7 @@ export class Layout {
       case "point": {
         const target = this.placed.get(mark.target);
         if (!target) return null;
-        return done(...this.annotate(mark.kind, target.box, mark.pen), target.panel);
+        return done(...this.annotate(mark.kind, target.seen ?? target.box, mark.pen), target.panel);
       }
     }
   }
@@ -423,7 +424,7 @@ export class Layout {
         return [b, [{ t: "line", points: [[b.x - 6, b.y + b.h * 0.62], [b.x + b.w + 6, b.y + b.h * 0.4]], pen, width: 3 }]];
       case "point": {
         const points: Point[] = [[b.x - 58, y + 34], [b.x - 34, y + 20], [b.x - 8, y - 4]];
-        return [{ x: b.x - 58, y: y - 4, w: 50, h: 38 }, [{ t: "line", points, pen, width: 2.8, curved: true }, head(points, pen, 2.8)]];
+        return [{ x: b.x - 58, y: b.y, w: b.w + 58, h: b.h + 34 }, [{ t: "line", points, pen, width: 2.8, curved: true }, head(points, pen, 2.8)]];
       }
     }
   }

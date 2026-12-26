@@ -69,3 +69,11 @@ test("a model looks at the pictures and takes one", async () => {
   expect(await choosePicture(route, [photo.src, photo.src], "a sunset", "Why the sky is blue", AbortSignal.timeout(5000))).toBe(0);
   expect(JSON.stringify(standin.seen[0]!.body)).toContain("image_url");
 });
+
+test("marks go around the image, not around the place that was kept for it", () => {
+  const { layout } = board('@panel "How blood moves"\n@picture heart "human heart" "The heart"');
+  const image = layout.picture("heart", { ...photo, w: 400, h: 900 })!.items.find((i) => i.t === "image")!;
+  const ring = layout.place({ kind: "circle", id: "c", target: "heart", pen: "sindoor" })!;
+  expect(ring.box.x).toBeCloseTo(image.box.x - 23, 0);
+  expect(ring.box.w).toBeCloseTo(image.box.w + 46, 0);
+});

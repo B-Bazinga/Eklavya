@@ -310,7 +310,7 @@ export class BoardView {
     const room = this.room();
     // A whole panel, or on small screens only the column that is being used.
     if (Math.min(room.w / PANEL.w, room.h / PANEL.h) >= 0.5) return this.look(panel, seconds);
-    const right = d.box.x - panel.x > 500;
+    const right = d.box.x + d.box.w / 2 - panel.x > 500;
     const column = d.box.w > 700 ? panel : { x: panel.x + (right ? 530 : 0), y: 0, w: right ? 590 : 540, h: 0 };
     const k = Math.min(0.85, room.w / column.w);
     const h = room.h / k;

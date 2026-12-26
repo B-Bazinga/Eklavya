@@ -10,6 +10,7 @@ const TEXT: Record<Kind, string> = {
   microphone: "I can't hear you. Allow the microphone for this page, or type.",
   voice: "The voice stopped working. The lesson goes on in writing.",
   file: "I can read PDFs, photos of pages, and text files.",
+  large: "On the website a file can have 4 MB. Use the Windows app for bigger ones, or bring only the chapter.",
   storage: "This lesson could not be stored. Your disk may be full.",
 };
 

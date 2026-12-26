@@ -27,7 +27,7 @@ export function Settings({ room, onClose }: { room: Classroom; onClose: () => vo
           {own ? `Your own key is in use. ${desktop ? "Windows keeps it encrypted on this computer." : "It is kept in this browser and sent only to Sarvam."}`
             : `${desktop ? "Eklavya needs a key from Sarvam to teach." : "Without a key you have a few free lessons a day."} You get one with free credit at Sarvam.`}
         </p>
-        {!own && <a href="https://dashboard.sarvam.ai" target="_blank" rel="noreferrer" className="mt-1 inline-block border-b-[1.5px] border-line font-medium hover:border-peacock">Get a key</a>}
+        {!own && <a href="https://indus.sarvam.ai" target="_blank" rel="noreferrer" className="mt-1 inline-block border-b-[1.5px] border-line font-medium hover:border-peacock">Get a key</a>}
         <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(e.currentTarget); }}>
           <input name="key" type="password" autoComplete="off" spellCheck={false} aria-label="Sarvam key" placeholder={own ? "Replace the key" : "Paste your key"} className={field} />
           <button type="submit" className={`${pill} !h-12`}>Save</button>

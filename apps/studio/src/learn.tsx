@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createRoot } from "react-dom/client";
 import { fontsReady } from "./board/measure";
 import { Classroom } from "./live/classroom";
-import { settings } from "./live/settings";
+import { desktop, settings } from "./live/settings";
 import type { PenStroke } from "./live/store";
 import { Orb } from "./orb/Orb";
 import "./styles.css";
@@ -35,7 +35,7 @@ function App() {
   const [ground, setGround] = useState(document.documentElement.dataset.ground);
   /** What is in the text field when it opens; null while it is closed. */
   const [typing, setTyping] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<"kit" | "library" | "settings" | null>(null);
+  const [drawer, setDrawer] = useState<"kit" | "library" | "settings" | null>(desktop && !settings.hasOwnKey ? "settings" : null);
   const [pen, setPen] = useState<PenStroke["pen"] | null>(null);
   const [numbers, setNumbers] = useState(false);
   const [dropping, setDropping] = useState(false);

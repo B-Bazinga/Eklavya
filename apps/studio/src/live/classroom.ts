@@ -6,13 +6,13 @@ import { BoardView } from "../board/BoardView";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 import { Microphone } from "./microphone";
-import { settings } from "./settings";
+import { desktop, settings } from "./settings";
 import { Speaker } from "./speaker";
 import { store, type Lesson, type PenStroke, type StoredBeat } from "./store";
 import { StudyKit } from "./studykit";
 
 export type Section = { title: string; panel: number };
-export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "storage";
+export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "storage";
 export type RoomState = {
   phase: "start" | "lesson";
   orb: OrbState;
@@ -326,6 +326,7 @@ export class Classroom {
     try {
       const plain = /\.(txt|md|markdown|csv)$/i.test(file.name) || file.type.startsWith("text/");
       if (!plain && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) return this.set({ notice: "file" });
+      if (!plain && !desktop && file.size > 4_300_000) return this.set({ notice: "large" });
       const language = this.state.language ?? this.tutor?.language ?? "en-IN";
       const pages = plain ? [{ page: 1, text: await file.text() }] : await readDocument(settings.route(), file, file.name, language, abort.signal, show);
       const pieces = cut(pages, file.name);
@@ -340,7 +341,9 @@ export class Classroom {
       if (this.lesson) this.lesson.material = material.id;
       if (this.tutor) this.tutor.note(`nothing, but added the document "${file.name}" with ${pages.length} pages. Use @material to look into it`);
     } catch (e) {
-      if (!abort.signal.aborted) this.trouble(e);
+      if (abort.signal.aborted) return;
+      if (e instanceof SarvamError && e.status === 413) this.set({ notice: "large" });
+      else this.trouble(e);
     } finally {
       if (this.reading === abort) this.set({ reading: null });
     }

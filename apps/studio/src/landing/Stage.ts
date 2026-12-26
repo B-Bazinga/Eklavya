@@ -1,0 +1,139 @@
+import { BeatMaker, ChalkReader, Conductor, Layout, guess, type Beat, type Mark, type Output, type Sketch } from "@eklavya/engine";
+import { BoardView } from "../board/BoardView";
+import { createMeasure } from "../board/measure";
+import type { OrbState } from "../orb/Orb";
+
+/** A clock that can stand still. There is no sound on this page. */
+class Clock implements Output {
+  private base = 0;
+  private since: number | null = performance.now();
+  now = () => this.base + (this.since === null ? 0 : (performance.now() - this.since) / 1000);
+  play() {}
+  cut() {}
+  pause() { this.base = this.now(); this.since = null; }
+  resume() { this.since ??= performance.now(); }
+}
+
+export type StageState = { text: string; start: number; end: number; by: "teacher" | "student"; orb: OrbState; over: boolean };
+const RATE = 1000;
+
+const beatsOf = (script: string, first: number, reader = new ChalkReader()): Beat[] => {
+  const maker = new BeatMaker(first);
+  return [...reader.feed(`${script.trim()}\n`), ...reader.end()].flatMap((l) => maker.take(l)).flatMap((e) => (e.type === "beat" ? [e.beat] : []));
+};
+
+/** Plays a written lesson on a real board, with the same parts as the app. */
+export class Stage {
+  readonly clock = new Clock();
+  state: StageState = { text: "", start: 0, end: 0, by: "teacher", orb: "idle", over: false };
+  private listeners = new Set<() => void>();
+  private view: BoardView;
+  private layout: Layout;
+  private conductor: Conductor;
+  private drawn = new Set<string>();
+  private marks: Mark[] = [];
+  private visible = false;
+  private stopped = false;
+  private frame = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private started = false;
+  private next = 0;
+
+  constructor(private svg: SVGSVGElement, private script: string, private sketches: Record<string, Sketch> = {}, private crop = 0) {
+    [this.view, this.layout] = this.clean();
+    this.conductor = new Conductor(this.clock, { rate: RATE, speak: async (text, give) => give(new Float32Array(Math.round(guess(text) * RATE))) }, {
+      beat: (b, start) => { if (b.say) this.set({ text: b.say, start, end: start + guess(b.say), by: "teacher", orb: "speaking" }); },
+      mark: (m, start, duration) => {
+        if (this.drawn.has(m.id)) return;
+        this.drawn.add(m.id);
+        this.marks.push(m);
+        const d = this.layout.place(m);
+        if (d) this.view.add(d, start, duration);
+        const s = this.sketches[m.id] && this.layout.sketch(m.id, this.sketches[m.id]!);
+        if (s) this.view.add(s, start, 4.5, false);
+      },
+      done: () => this.set({ orb: "idle", over: true }),
+    });
+  }
+
+  private clean(): [BoardView, Layout] {
+    this.drawn.clear();
+    this.marks = [];
+    this.view = new BoardView(this.svg, this.clock.now);
+    this.view.insets = { top: 14, right: 20, bottom: 20 - this.crop * this.svg.clientHeight, left: 20 };
+    this.view.narrow = { top: 14, right: 14, bottom: 14, left: 14 };
+    this.layout = new Layout(createMeasure());
+    this.view.fit();
+    return [this.view, this.layout];
+  }
+
+  subscribe = (f: () => void) => {
+    this.listeners.add(f);
+    return () => void this.listeners.delete(f);
+  };
+  snapshot = () => this.state;
+  private set(part: Partial<StageState>) {
+    this.state = { ...this.state, ...part };
+    this.listeners.forEach((f) => f());
+  }
+
+  /** Plays while it can be seen. */
+  watch() {
+    const see = new IntersectionObserver(([e]) => {
+      this.visible = !!e?.isIntersecting;
+      if (this.visible && !this.started) this.restart();
+      if (this.stopped) return;
+      if (this.visible) this.clock.resume();
+      else this.clock.pause();
+    }, { threshold: 0.3 });
+    const size = new ResizeObserver(() => this.view.fit());
+    see.observe(this.svg);
+    size.observe(this.svg);
+    const loop = () => {
+      this.frame = requestAnimationFrame(loop);
+      if (!this.visible) return;
+      this.conductor.tick();
+      this.view.frame();
+    };
+    loop();
+    return () => { see.disconnect(); size.disconnect(); cancelAnimationFrame(this.frame); clearTimeout(this.timer); };
+  }
+
+  restart() {
+    this.started = true;
+    clearTimeout(this.timer);
+    this.stopped = false;
+    this.conductor.cut();
+    this.clock.resume();
+    this.clean();
+    this.set({ text: "", over: false, orb: "thinking" });
+    this.add(beatsOf(this.script, this.next));
+  }
+
+  private add(beats: Beat[]) {
+    for (const b of beats) this.conductor.add({ ...b, id: this.next++ });
+  }
+
+  /** Everything stands still, then the answer comes, then the lesson goes on. */
+  interrupt(question: string, answer: string, back: string) {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.conductor.hold();
+    this.set({ text: question, start: this.clock.now(), end: this.clock.now(), by: "student", orb: "held", over: false });
+    this.timer = setTimeout(() => {
+      const rest = this.conductor.cut();
+      this.stopped = false;
+      const reader = new ChalkReader();
+      reader.restore(this.marks);
+      this.add(beatsOf(answer, this.next, reader));
+      if (rest.some((b) => b.say)) this.add([...beatsOf(`> ${back}`, this.next), ...rest]);
+    }, 1500);
+  }
+
+  /** Like a voice: loud in the middle of words, quiet between them. */
+  level = () => {
+    if (this.state.orb !== "speaking") return 0;
+    const t = this.clock.now();
+    return Math.max(0, 0.42 + 0.3 * Math.sin(t * 19) * Math.sin(t * 5.3) + 0.2 * Math.sin(t * 2.1));
+  };
+}

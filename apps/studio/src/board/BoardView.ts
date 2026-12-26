@@ -46,6 +46,8 @@ export class BoardView {
   onFollow?: (following: boolean) => void;
   /** Space taken by the interface at each side of the board, in pixels. */
   insets = { top: 84, right: 48, bottom: 196, left: 92 };
+  /** The same on narrow screens, which have no list of sections at the left. */
+  narrow = { top: 76, right: 16, bottom: 190, left: 16 };
 
   constructor(readonly svg: SVGSVGElement, private clock: () => number) {
     svg.replaceChildren();
@@ -281,8 +283,7 @@ export class BoardView {
 
   private room() {
     const r = this.svg.getBoundingClientRect();
-    // On narrow screens there is no list of sections at the left.
-    const i = r.width < 768 ? { top: 76, right: 16, bottom: 190, left: 16 } : this.insets;
+    const i = r.width < 768 ? this.narrow : this.insets;
     const [top, bottom] = [Math.min(i.top, r.height * 0.15), Math.min(i.bottom, r.height * 0.38)];
     return { x: i.left, y: top, w: Math.max(80, r.width - i.left - i.right), h: Math.max(80, r.height - top - bottom) };
   }

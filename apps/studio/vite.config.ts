@@ -34,8 +34,14 @@ function sarvam(key: string): Plugin {
   };
 }
 
+/** The site serves /learn without its ending, so the dev server does too. */
+const shortNames: Plugin = {
+  name: "short-names",
+  configureServer: (server) => void server.middlewares.use((req, _, next) => { if (req.url === "/learn") req.url = "/learn.html"; next(); }),
+};
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwind(), sarvam(process.env.SARVAM_API_KEY || loadEnv(mode, root, "SARVAM_").SARVAM_API_KEY || "")],
+  plugins: [shortNames, react(), tailwind(), sarvam(process.env.SARVAM_API_KEY || loadEnv(mode, root, "SARVAM_").SARVAM_API_KEY || "")],
   server: { port: 5180, strictPort: true },
-  build: { target: "es2023", rollupOptions: { input: { learn: "learn.html" } } },
+  build: { target: "es2023", rollupOptions: { input: { index: "index.html", learn: "learn.html" } } },
 }));

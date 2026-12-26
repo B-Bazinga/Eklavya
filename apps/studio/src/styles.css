@@ -30,8 +30,10 @@
   --color-peacock: var(--peacock); --color-leaf: var(--leaf); --color-turmeric: var(--turmeric); --color-sindoor: var(--sindoor); --color-jamun: var(--jamun);
   --font-sans: var(--ui); --font-hand: var(--hand);
 }
-html, body, #root { height: 100%; }
-body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--ui); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+html { scroll-behavior: smooth; }
+body:has(main.h-full), html:has(main.h-full), #root:has(> main.h-full) { height: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--ui); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+body:has(main.h-full) { overscroll-behavior: none; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--peacock); outline-offset: 3px; }
 form input:focus-visible { outline: none; }

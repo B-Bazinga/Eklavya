@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { SILENT, type Bands } from "../live/bands";
 import { fragment, vertex } from "./feather.glsl";
 
 export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "held" | "muted" | "trouble";
@@ -33,8 +34,8 @@ function start(canvas: HTMLCanvasElement) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const at = Object.fromEntries(["R", "t", "level", "lean", "fold", "sat"].map((n) => [n, gl.getUniformLocation(program, n)]));
-  return (time: number, look: Look, level: number) => {
+  const at = Object.fromEntries(["R", "t", "level", "lean", "fold", "sat", "tones"].map((n) => [n, gl.getUniformLocation(program, n)]));
+  return (time: number, look: Look, level: number, tones: Bands) => {
     const { width, height } = canvas;
     gl.viewport(0, 0, width, height);
     gl.uniform2f(at.R!, width, height);
@@ -43,17 +44,18 @@ function start(canvas: HTMLCanvasElement) {
     gl.uniform1f(at.lean!, look.lean);
     gl.uniform1f(at.fold!, look.fold);
     gl.uniform1f(at.sat!, look.sat);
+    gl.uniform3f(at.tones!, ...tones);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 }
 
-/** `level` is read on every frame and answers with the loudness, 0 to 1. */
-export function Orb({ state, level, size }: { state: OrbState; level: () => number; size: number }) {
+/** `level` and `bands` are read on every frame: the loudness, and how strong the low, middle and high tones are. */
+export function Orb({ state, level, bands, size }: { state: OrbState; level: () => number; bands?: () => Bands; size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ state, level });
-  live.current = { state, level };
+  const live = useRef({ state, level, bands });
+  live.current = { state, level, bands };
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -65,6 +67,7 @@ export function Orb({ state, level, size }: { state: OrbState; level: () => numb
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
     const now: Look = { ...LOOKS[live.current.state] };
     let loud = 0;
+    const tones: Bands = [0, 0, 0];
     let time = 3;
     let last = performance.now();
     let frame = 0;
@@ -78,7 +81,9 @@ export function Orb({ state, level, size }: { state: OrbState; level: () => numb
       const target = now.base + now.gain * live.current.level();
       loud += (target - loud) * (1 - Math.exp(-dt * (target > loud ? 26 : 9)));
       time += dt * (calm.matches ? 0 : live.current.state === "thinking" ? 2.6 : 1);
-      paint(time, now, loud);
+      const heard = live.current.bands?.() ?? SILENT;
+      for (const i of [0, 1, 2] as const) tones[i] += (heard[i] - tones[i]) * (1 - Math.exp(-dt * (heard[i] > tones[i] ? 22 : 6)));
+      paint(time, now, loud, calm.matches ? SILENT : tones);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);

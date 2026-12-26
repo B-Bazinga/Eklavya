@@ -1,4 +1,5 @@
 import type { Output } from "@eklavya/engine";
+import { SILENT, bandsOf } from "./bands";
 
 /** Sound through Web Audio. The audio clock is the clock of the whole lesson. */
 export class Speaker implements Output {
@@ -45,6 +46,9 @@ export class Speaker implements Output {
     for (const node of this.playing) node.stop();
     this.playing.clear();
   }
+
+  private tones = new Uint8Array(this.ear.frequencyBinCount);
+  bands = () => (this.ctx.state === "running" ? bandsOf(this.ear, this.tones) : SILENT);
 
   /** Loudness right now, 0 to 1. */
   level = () => {

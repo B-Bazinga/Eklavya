@@ -1,4 +1,4 @@
-import { BrowserWindow, app, ipcMain, net, protocol, safeStorage, session, shell } from "electron";
+import { BrowserWindow, app, globalShortcut, ipcMain, net, protocol, safeStorage, session, shell } from "electron";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -64,6 +64,18 @@ app.on("second-instance", () => {
   win?.focus();
 });
 app.on("window-all-closed", () => app.quit());
+app.on("will-quit", () => globalShortcut.unregisterAll());
+
+/** The talk key works while another program is in front. If something else has it already, only the space key is left. */
+function talkKey() {
+  globalShortcut.register("Control+Shift+E", () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    win.webContents.send("talk");
+  });
+}
 
 void app.whenReady().then(() => {
   loadKey();
@@ -93,4 +105,5 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_, permission, done, details) => done(permission === "media" && ours(details.requestingUrl) && !details.mediaTypes?.includes("video")));
   session.defaultSession.setPermissionCheckHandler((_, permission, origin) => permission === "media" && ours(origin));
   open();
+  talkKey();
 });

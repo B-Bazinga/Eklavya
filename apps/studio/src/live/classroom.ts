@@ -1,6 +1,6 @@
 import {
-  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, languageOf, look, readDocument, readSkill, readStroke, searchWeb, textOf, toLanguage,
-  type Beat, type Language, type Mark, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
+  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, illustrate, languageOf, look, readDocument, readSkill, readStroke, searchWeb, textOf, toLanguage,
+  type Beat, type Box, type FoundPicture, type Language, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
 } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
 import { createMeasure } from "../board/measure";
@@ -88,6 +88,8 @@ export class Classroom {
   /** A picture the student brought before there was a board to put it on. */
   private waiting: { src: string; w: number; h: number; name: string; seen: string }[] = [];
   private reading: AbortController | null = null;
+  /** The file that is being read, for a lesson that begins before that is over. */
+  private opening: { name: string; ready: Promise<boolean> } | null = null;
 
   constructor() {
     const voice: Voice = {
@@ -108,6 +110,9 @@ export class Classroom {
     });
     addEventListener("pagehide", () => { if (this.saving) void this.save(); });
   }
+
+  /** Whose voice moves the orb. */
+  bands = () => (this.state.orb === "listening" || this.state.orb === "held" ? this.microphone.bands() : this.speaker.bands());
 
   /** What the orb moves to. */
   level = () => (this.state.orb === "listening" || this.state.orb === "held" ? this.microphone.level() : this.speaker.level());
@@ -146,6 +151,7 @@ export class Classroom {
     this.layout = new Layout(createMeasure());
     this.view = new BoardView(this.svg, this.speaker.now);
     this.view.onFollow = (following) => this.set({ following });
+    for (const [id, m] of Object.entries(this.lesson?.moves ?? {})) this.view.shift(id, m);
     this.targets.clear();
     this.undescribed = [];
     this.set({ sections: [], current: 0, following: true });
@@ -192,9 +198,13 @@ export class Classroom {
     const learner = await store.learner().catch(() => ({ hard: [] }));
     const hard = learner.hard.slice(-4).map((h) => h.what).join("; ");
     if (!this.lesson) return;
+    this.talksAbout = this.material ? null : this.opening;
     this.tutor = this.newTutor(language, hard ? `Found these questions hard before: ${hard}` : "");
     this.tutor.start(question);
   }
+
+  /** The file with which this lesson began. */
+  private talksAbout: { name: string; ready: Promise<boolean> } | null = null;
 
   private newTutor(language: Language, student: string): Tutor {
     const cost = costLimit(LIMIT);
@@ -209,7 +219,7 @@ export class Classroom {
     };
     if (this.material) this.useMaterial(this.material);
     return new Tutor({
-      route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, fromMaterial: !!this.material,
+      route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, fromMaterial: !!this.material, opening: this.talksAbout,
       onPhase: (phase) => { if (!this.state.replaying) this.set({ orb: ORB[phase] }); },
       onPlan: (plan) => {
         if (this.lesson) Object.assign(this.lesson, { plan, title: plan.title || this.lesson.title });
@@ -326,7 +336,16 @@ export class Classroom {
 
   // ---- material -----------------------------------------------------------
 
-  async addFile(file: File) {
+  addFile(file: File): Promise<boolean> {
+    const ready = this.readFile(file);
+    const opening = { name: file.name || "Picture", ready };
+    this.opening = opening;
+    void ready.finally(() => { if (this.opening === opening) this.opening = null; });
+    return ready;
+  }
+
+  /** Answers whether there is something in it to teach from. */
+  private async readFile(file: File): Promise<boolean> {
     this.reading?.abort();
     const abort = new AbortController();
     this.reading = abort;
@@ -336,8 +355,8 @@ export class Classroom {
     show(0, 0);
     try {
       const plain = /\.(txt|md|markdown|csv)$/i.test(file.name) || file.type.startsWith("text/");
-      if (!plain && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) return this.set({ notice: "file" });
-      if (!plain && !desktop && file.size > 4_300_000) return this.set({ notice: "large" });
+      if (!plain && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) return this.set({ notice: "file" }), false;
+      if (!plain && !desktop && file.size > 4_300_000) return this.set({ notice: "large" }), false;
       const language = this.state.language ?? this.tutor?.language ?? "en-IN";
       const image = !plain && !/\.pdf$/i.test(name) ? await fromFile(file).catch(() => null) : null;
       // A photo is put on the board, looked at, and read, if there is something to read.
@@ -345,28 +364,30 @@ export class Classroom {
         plain ? [{ page: 1, text: await file.text() }] : readDocument(settings.route(), file, name, language, abort.signal, show).catch((e) => { if (!image || (e instanceof SarvamError && e.kind !== "refused")) throw e; return []; }),
         image ? look(settings.route(), image.src, "", AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]), true).catch(() => "") : "",
       ]);
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted) return false;
       const pages = seen ? [...read, { page: 1, text: `What the picture shows: ${seen}` }] : read;
       if (image) {
         this.waiting.push({ ...image, name, seen });
         if (this.tutor) this.putPictures();
-        if (!pages.length) return;
+        if (!pages.length) return false;
       }
       const pieces = cut(pages, name);
-      if (!pieces.length) return this.set({ notice: "file" });
+      if (!pieces.length) return this.set({ notice: "file" }), false;
       // Without vectors the search by words still works.
       const vectors = await embed(settings.route(), pieces.map((p) => asDocument(p.text)), abort.signal).catch(() => []);
       pieces.forEach((p, i) => { const v = vectors[i]; if (v) p.vector = v; });
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted) return false;
       const material: Material = { id: crypto.randomUUID(), name, pages: read.length || 1, pieces, added: Date.now() };
       await store.saveMaterial(material).catch(() => this.set({ notice: "storage" }));
       this.useMaterial(material);
       if (this.lesson) this.lesson.material = material.id;
-      if (this.tutor) this.tutor.note(`nothing, but added the document "${name}" with ${read.length || 1} pages. Use @material to look into it`);
+      if (this.tutor && !this.talksAbout) this.tutor.note(`nothing, but added the document "${name}" with ${read.length || 1} pages. Use @material to look into it`);
+      return true;
     } catch (e) {
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted) return false;
       if (e instanceof SarvamError && e.status === 413) this.set({ notice: "large" });
       else this.trouble(e);
+      return false;
     } finally {
       if (this.reading === abort) this.set({ reading: null });
     }
@@ -377,17 +398,94 @@ export class Classroom {
     const { lesson, tutor } = this;
     if (!lesson || !tutor) return;
     for (const p of this.waiting.splice(0)) {
-      const id = `your_picture${Object.keys(lesson.pictures ?? {}).filter((k) => k.startsWith("your_picture")).length || ""}`;
-      const mark: Mark = { kind: "picture", id, query: "", text: "Your picture" };
+      const id = this.pictureName();
       this.keepPicture(id, p.src, { w: p.w, h: p.h, title: p.name, credit: "", url: "" });
-      const now = this.speaker.now() - this.lessonStart;
-      if (this.current) this.current.marks.push(mark);
-      else lesson.beats.push({ id: this.nextId(), say: "", marks: [mark], start: now, end: now, panel: this.state.current, by: "teacher" });
-      tutor.put(mark);
-      this.show(mark, this.speaker.now(), 1);
+      this.putMark({ kind: "picture", id, query: "", text: "Your picture" });
       tutor.note(`nothing, but put a picture on the board, with the name ${id}.${p.seen ? ` It shows: ${p.seen}` : ""}`);
     }
     this.saveSoon();
+  }
+
+  private pictureName() {
+    const { lesson } = this;
+    const taken = new Set([...Object.keys(lesson?.pictures ?? {}), ...Object.keys(lesson?.sketches ?? {}), ...(lesson?.beats.flatMap((b) => b.marks.map((m) => m.id)) ?? [])]);
+    let n = 1;
+    while (taken.has(`your_picture${n}`)) n++;
+    return `your_picture${n}`;
+  }
+
+  /** Something of the student becomes a part of the lesson. */
+  private putMark(mark: Mark) {
+    const { lesson, tutor } = this;
+    if (!lesson || !tutor) return;
+    const now = this.speaker.now() - this.lessonStart;
+    if (this.current) this.current.marks.push(mark);
+    else lesson.beats.push({ id: this.nextId(), say: "", marks: [mark], start: now, end: now, panel: this.state.current, by: "teacher" });
+    tutor.put(mark);
+    this.show(mark, this.speaker.now(), 1);
+  }
+
+  /** A picture that the student chose on the web. */
+  async takePicture(p: FoundPicture): Promise<boolean> {
+    const { lesson } = this;
+    this.stopReplay();
+    const image = await fromWeb(p.src, AbortSignal.timeout(20_000)).catch(() => null);
+    if (!image || !lesson || this.lesson !== lesson) return false;
+    const id = this.pictureName();
+    this.keepPicture(id, image.src, { w: image.w, h: image.h, title: p.title, credit: p.credit, url: p.url });
+    this.putMark({ kind: "picture", id, query: p.title, text: p.title.slice(0, 60) });
+    this.tutor?.note(`nothing, but put a picture from the web on the board, with the name ${id}: ${p.title}`);
+    this.set({ version: this.state.version + 1 });
+    this.saveSoon();
+    return true;
+  }
+
+  /** A picture that does not exist yet: a model draws it in ink, in the hand of the board. */
+  async makePicture(what: string): Promise<boolean> {
+    const { lesson, tutor } = this;
+    if (!lesson || !tutor) return false;
+    this.stopReplay();
+    const sketch = await illustrate(settings.route(), what, lesson.title, AbortSignal.timeout(120_000), () => {}).catch((e) => { this.trouble(e); return null; });
+    if (!sketch || this.lesson !== lesson) return false;
+    const id = this.pictureName();
+    lesson.sketches[id] = sketch;
+    this.putMark({ kind: "sketch", id, brief: what });
+    tutor.note(`nothing, but asked for a drawing on the board, with the name ${id}: ${what}`);
+    this.saveSoon();
+    return true;
+  }
+
+  // ---- moving pictures ----------------------------------------------------
+
+  movePicture(id: string, m: Move, last: boolean) {
+    this.view?.shift(id, m);
+    if (!last || !this.lesson) return;
+    (this.lesson.moves ??= {})[id] = m;
+    const from = this.view?.originOf(id);
+    if (from) this.layout?.shift(id, from, m);
+    this.saveSoon();
+  }
+
+  removePicture(id: string) {
+    const { lesson } = this;
+    this.view?.drop(id);
+    this.targets.delete(id);
+    if (!lesson) return;
+    for (const b of [...lesson.beats, ...(this.current ? [this.current] : [])]) b.marks = b.marks.filter((m) => m.id !== id);
+    delete lesson.sketches[id];
+    delete lesson.pictures?.[id];
+    delete lesson.moves?.[id];
+    this.images.delete(id);
+    this.tutor?.note(`nothing, but took the picture ${id} off the board`);
+    this.set({ version: this.state.version + 1 });
+    this.saveSoon();
+  }
+
+  /** It can be moved from now on. */
+  private loosen(id: string, box: Box) {
+    this.view?.loose(id, box);
+    const m = this.lesson?.moves?.[id];
+    if (m) this.layout?.shift(id, box, m);
   }
 
   /** Looks for a real picture while the lesson goes on. When there is none, it is drawn. */
@@ -423,7 +521,9 @@ export class Classroom {
   private drawPicture(id: string, seconds: number) {
     const [src, about] = [this.images.get(id), this.lesson?.pictures?.[id]];
     const drawing = src && about && this.layout?.picture(id, { src, w: about.w, h: about.h, credit: about.credit });
-    if (drawing) this.view?.add(drawing, this.speaker.now(), seconds, drawing.panel === this.layout!.panels - 1);
+    if (!drawing) return;
+    this.view?.add(drawing, this.speaker.now(), seconds, drawing.panel === this.layout!.panels - 1);
+    this.loosen(id, drawing.box);
   }
 
   /** Something from an earlier day, to be taught from again. */
@@ -487,7 +587,8 @@ export class Classroom {
     this.tutor = this.newTutor(lesson.language, "");
     this.tutor.resume(lesson.question, lesson.memory, lesson.beats.flatMap((b) => b.marks), lesson.plan, lesson.left);
     this.set({ complete: !lesson.left.length });
-    if (!this.view?.overview(0)) this.goTo(0);
+    // At a size that can be read; the other boards are to the right.
+    this.goTo(0);
     return true;
   }
 
@@ -543,6 +644,7 @@ export class Classroom {
     this.lesson = null;
     this.caption = null;
     this.images.clear();
+    this.talksAbout = null;
     this.dropMaterial();
     this.clearBoard();
     this.set({ ...EMPTY, language: this.state.language, microphone: this.state.microphone, orb: this.state.microphone ? "listening" : "idle", version: this.state.version + 1 });
@@ -659,12 +761,16 @@ export class Classroom {
 
   private drawSketch(id: string, sketch: Sketch, seconds: number) {
     const drawing = this.layout?.sketch(id, sketch);
-    if (drawing) this.view?.add(drawing, this.speaker.now(), seconds, drawing.panel === this.layout!.panels - 1);
+    if (!drawing) return;
+    this.view?.add(drawing, this.speaker.now(), seconds, drawing.panel === this.layout!.panels - 1);
+    this.loosen(id, drawing.box);
   }
 
   goTo(i: number) {
     const s = this.state.sections[i];
-    if (s && this.view) this.view.visit(Layout.panelBox(s.panel));
+    if (!s || !this.view) return;
+    this.view.visit(this.view.filled(s.panel));
+    if (!this.conductor.busy) this.set({ current: i });
   }
 }
 

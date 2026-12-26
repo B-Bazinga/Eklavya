@@ -1,7 +1,7 @@
 import { DIRECT, type Route } from "@eklavya/engine";
 
 /** What the Windows app offers to the page. The key itself never comes back. */
-type Desktop = { hasKey(): Promise<boolean>; setKey(key: string): Promise<boolean> };
+type Desktop = { hasKey(): Promise<boolean>; setKey(key: string): Promise<boolean>; /** Calls back when the talk key was pressed anywhere in Windows. */ onTalk?(f: () => void): () => void };
 declare global { interface Window { eklavya?: Desktop } }
 
 export const desktop = window.eklavya ?? null;

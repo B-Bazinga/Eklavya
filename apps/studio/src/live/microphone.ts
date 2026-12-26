@@ -1,3 +1,5 @@
+import { SILENT, bandsOf } from "./bands";
+
 const WORKLET = `registerProcessor("mic", class extends AudioWorkletProcessor {
   constructor() { super(); this.block = new Float32Array(1024); this.n = 0; }
   process([input]) {
@@ -15,6 +17,8 @@ export class Microphone {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private loud = 0;
+  private ear: AnalyserNode | null = null;
+  private tones = new Uint8Array(256);
 
   constructor(private onBlock: (samples: Float32Array) => void) {}
 
@@ -40,7 +44,13 @@ export class Microphone {
       this.loud = Math.min(1, Math.sqrt(sum / e.data.length) * 7);
       this.onBlock(e.data);
     };
-    ctx.createMediaStreamSource(stream).connect(node);
+    const source = ctx.createMediaStreamSource(stream);
+    source.connect(node);
+    const ear = ctx.createAnalyser();
+    ear.fftSize = 512;
+    ear.smoothingTimeConstant = 0.55;
+    source.connect(ear);
+    this.ear = ear;
   }
 
   close() {
@@ -48,8 +58,11 @@ export class Microphone {
     this.stream = null;
     void this.ctx?.close();
     this.ctx = null;
+    this.ear = null;
     this.loud = 0;
   }
+
+  bands = () => (this.ear ? bandsOf(this.ear, this.tones) : SILENT);
 
   /** Loudness right now, 0 to 1. */
   level = () => this.loud;

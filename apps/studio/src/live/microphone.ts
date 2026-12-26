@@ -1,0 +1,56 @@
+const WORKLET = `registerProcessor("mic", class extends AudioWorkletProcessor {
+  constructor() { super(); this.block = new Float32Array(1024); this.n = 0; }
+  process([input]) {
+    const samples = input[0];
+    if (samples) for (const s of samples) {
+      this.block[this.n++] = s;
+      if (this.n === this.block.length) { this.port.postMessage(this.block.slice()); this.n = 0; }
+    }
+    return true;
+  }
+});`;
+
+/** The student's voice in blocks of 64 ms at 16 kHz, without the teacher's voice in it. */
+export class Microphone {
+  private ctx: AudioContext | null = null;
+  private stream: MediaStream | null = null;
+  private loud = 0;
+
+  constructor(private onBlock: (samples: Float32Array) => void) {}
+
+  get on() {
+    return !!this.stream;
+  }
+
+  async open() {
+    if (this.stream) return;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+    this.stream = stream;
+    const ctx = new AudioContext({ sampleRate: 16000 });
+    this.ctx = ctx;
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
+    await ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+    if (this.stream !== stream) return;
+    const node = new AudioWorkletNode(ctx, "mic", { numberOfOutputs: 0 });
+    node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+      let sum = 0;
+      for (const s of e.data) sum += s * s;
+      this.loud = Math.min(1, Math.sqrt(sum / e.data.length) * 7);
+      this.onBlock(e.data);
+    };
+    ctx.createMediaStreamSource(stream).connect(node);
+  }
+
+  close() {
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+    void this.ctx?.close();
+    this.ctx = null;
+    this.loud = 0;
+  }
+
+  /** Loudness right now, 0 to 1. */
+  level = () => this.loud;
+}

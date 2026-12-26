@@ -212,7 +212,8 @@ export class BoardView {
 
   private room() {
     const r = this.svg.getBoundingClientRect();
-    const i = this.insets;
+    // On narrow screens there is no list of sections at the left.
+    const i = r.width < 768 ? { top: 76, right: 16, bottom: 190, left: 16 } : this.insets;
     return { x: i.left, y: i.top, w: Math.max(80, r.width - i.left - i.right), h: Math.max(80, r.height - i.top - i.bottom) };
   }
 

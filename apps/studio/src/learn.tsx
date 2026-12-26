@@ -1,25 +1,29 @@
-import { Attachment01Icon, TextIcon, Mic01Icon, MicOff01Icon, Moon02Icon, PencilEdit02Icon, Sun03Icon, Target02Icon } from "@hugeicons/core-free-icons";
+import { Mic01Icon, MicOff01Icon, Moon02Icon, Sun03Icon, Target02Icon, TextIcon } from "@hugeicons/core-free-icons";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { fontsReady } from "./board/measure";
-import sky from "./lessons/sky.chalk?raw";
-import { Classroom, silentVoice } from "./live/classroom";
+import { Classroom } from "./live/classroom";
 import { Orb } from "./orb/Orb";
 import "./styles.css";
 import { Caption } from "./ui/Caption";
 import { Icon, IconButton, Mark, pill } from "./ui/Icon";
+import { LanguageMenu } from "./ui/LanguageMenu";
+import { Notice } from "./ui/Notice";
+import { TypeBar } from "./ui/TypeBar";
 
 const travel = { type: "spring", stiffness: 260, damping: 30 } as const;
 const PROMPTS = [["What shall we learn?", "en"], ["आज क्या सीखें?", "hi"], ["இன்று என்ன கற்கலாம்?", "ta"], ["আজ কী শিখব?", "bn"], ["ఈరోజు ఏం నేర్చుకుందాం?", "te"], ["आज काय शिकायचं?", "mr"]] as const;
 
 function App() {
-  const room = useMemo(() => new Classroom(silentVoice), []);
+  const room = useMemo(() => new Classroom(), []);
+  if (import.meta.env.DEV) Object.assign(window, { room });
   const state = useSyncExternalStore(room.subscribe, room.snapshot);
   const svg = useRef<SVGSVGElement>(null);
   const [ready, setReady] = useState(false);
   const [ground, setGround] = useState(document.documentElement.dataset.ground);
-  const [typing, setTyping] = useState(false);
+  /** What is in the text field when it opens; null while it is closed. */
+  const [typing, setTyping] = useState<string | null>(null);
   const started = state.phase !== "start";
 
   useEffect(() => {
@@ -31,11 +35,21 @@ function App() {
     return () => stop();
   }, [room]);
 
-  const begin = (question: string) => {
-    void room.speaker.unlock();
-    room.begin(question);
-    room.hear(sky);
-    room.finish();
+  // Whoever starts typing wants the text field.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === " " || e.isComposing) return;
+      if ((e.target as HTMLElement).closest("input, textarea, [popover]")) return;
+      e.preventDefault();
+      setTyping((now) => now ?? e.key);
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+
+  const say = (text: string) => {
+    setTyping(null);
+    room.say(text);
   };
   const toggleGround = () => {
     const next = ground === "slate" ? "paper" : "slate";
@@ -45,8 +59,8 @@ function App() {
   };
 
   const orb = (size: number) => (
-    <motion.button layoutId="orb" transition={travel} type="button" aria-label="Teacher" style={{ width: size, height: size }} className="shrink-0 rounded-full">
-      <Orb state={state.orb} level={room.speaker.level} size={300} />
+    <motion.button layoutId="orb" transition={travel} type="button" aria-label={state.microphone ? "Turn the microphone off" : "Turn the microphone on"} onClick={() => void room.toggleMicrophone()} style={{ width: size, height: size }} className="shrink-0 rounded-full">
+      <Orb state={state.notice && state.orb !== "speaking" ? "trouble" : state.orb} level={room.level} size={300} />
     </motion.button>
   );
 
@@ -63,8 +77,7 @@ function App() {
           </div>
           <div className="flex items-center gap-1.5">
             <IconButton icon={ground === "slate" ? Sun03Icon : Moon02Icon} label={ground === "slate" ? "Paper" : "Slate"} onClick={toggleGround} />
-            <button type="button" className={pill}>हिन्दी + English</button>
-            <button type="button" className={pill}>{started ? "Study kit" : "My lessons"}</button>
+            <LanguageMenu value={state.language} onChange={(l) => room.setLanguage(l)} locked={started} />
           </div>
         </header>
 
@@ -75,10 +88,17 @@ function App() {
             <motion.section key="start" exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-14">
               {orb(Math.min(300, innerWidth * 0.62))}
               <Rotating />
-              <p className="mt-3 text-center text-[19px] text-ink-2">Just start talking. Or type, or drop a chapter here.</p>
+              <div className="mt-3 flex min-h-14 w-full flex-col items-center gap-3">
+                {typing !== null ? <TypeBar start={typing} onSend={say} onClose={() => setTyping(null)} /> : (
+                  <p className="text-center text-[19px] text-ink-2">
+                    {state.microphone ? "I am listening." : <><Plain onClick={() => void room.toggleMicrophone()}>Tap the orb and talk</Plain>, or <Plain onClick={() => setTyping("")}>type</Plain>.</>}
+                  </p>
+                )}
+                <Notice kind={state.notice} />
+              </div>
               <div className="absolute bottom-10 flex flex-wrap justify-center gap-x-11 gap-y-1 px-4 font-hand text-[24px] max-sm:text-[20px]">
-                {["Why is the sky blue?", "क्रेब्स चक्र समझाओ", "Walk me through this paper"].map((s) => (
-                  <button key={s} type="button" onClick={() => begin(s)} className="border-b-2 border-line px-1 py-1.5 text-ink-2 transition-colors duration-150 hover:border-peacock hover:text-ink">{s}</button>
+                {["Why is the sky blue?", "क्रेब्स चक्र समझाओ", "UPI எப்படி வேலை செய்கிறது?"].map((s) => (
+                  <button key={s} type="button" onClick={() => say(s)} className="border-b-2 border-line px-1 py-1.5 text-ink-2 transition-colors duration-150 hover:border-peacock hover:text-ink">{s}</button>
                 ))}
               </div>
             </motion.section>
@@ -87,13 +107,13 @@ function App() {
 
         {started && (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 [&>*]:pointer-events-auto">
+            <Notice kind={state.notice} />
             <Caption room={room} />
+            {typing !== null && <TypeBar start={typing} onSend={say} onClose={() => setTyping(null)} />}
             <div className="flex items-center gap-3 max-sm:gap-1">
-              <IconButton icon={state.orb === "muted" ? MicOff01Icon : Mic01Icon} label="Microphone" />
-              <IconButton icon={TextIcon} label="Type" pressed={typing} onClick={() => setTyping(!typing)} />
+              <IconButton icon={state.microphone ? Mic01Icon : MicOff01Icon} label={state.microphone ? "Turn the microphone off" : "Turn the microphone on"} pressed={state.microphone} onClick={() => void room.toggleMicrophone()} />
               {orb(innerWidth < 640 ? 76 : 100)}
-              <IconButton icon={PencilEdit02Icon} label="Draw" />
-              <IconButton icon={Attachment01Icon} label="Add material" />
+              <IconButton icon={TextIcon} label="Type" pressed={typing !== null} onClick={() => setTyping(typing === null ? "" : null)} />
             </div>
           </div>
         )}
@@ -105,6 +125,10 @@ function App() {
     </MotionConfig>
   );
 }
+
+const Plain = (p: { onClick: () => void; children: string }) => (
+  <button type="button" onClick={p.onClick} className="border-b-[1.5px] border-line text-ink transition-colors duration-150 hover:border-peacock">{p.children}</button>
+);
 
 function Rotating() {
   const [i, setI] = useState(0);

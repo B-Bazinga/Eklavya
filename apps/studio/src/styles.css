@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-latin/wdth.css";
+@import "@fontsource-variable/anek-devanagari";
+@import "@fontsource-variable/anek-bangla";
+@import "@fontsource-variable/anek-tamil";
+@import "@fontsource-variable/anek-telugu";
+@import "@fontsource-variable/anek-gujarati";
+@import "@fontsource-variable/anek-kannada";
+@import "@fontsource-variable/anek-malayalam";
+@import "@fontsource-variable/anek-gurmukhi";
+@import "@fontsource-variable/anek-odia";
+@import "@fontsource/kalam/400.css";
+@import "@fontsource/kalam/700.css";
+
+:root {
+  --ground: #fcfdfd; --raised: #ffffff; --ink: #14201d; --ink-2: #5b6965; --line: #e1e7e5;
+  --peacock: #0b6e86; --leaf: #2f7d4f; --turmeric: #a56b00; --sindoor: #c2412d; --jamun: #6b3fa0;
+  --indic: "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Tamil Variable", "Anek Telugu Variable", "Anek Gujarati Variable", "Anek Kannada Variable", "Anek Malayalam Variable", "Anek Gurmukhi Variable", "Anek Odia Variable";
+  --ui: "Anek Latin Variable", var(--indic), sans-serif;
+  --hand: "Kalam", var(--indic), cursive;
+  color-scheme: light;
+}
+[data-ground="slate"] {
+  --ground: #111917; --raised: #1a2421; --ink: #eef3f0; --ink-2: #9baba5; --line: #2a3733;
+  --peacock: #5cc6db; --leaf: #7ccb97; --turmeric: #ebbe58; --sindoor: #f08a75; --jamun: #b99ae6;
+  color-scheme: dark;
+}
+@theme inline {
+  --color-ground: var(--ground); --color-raised: var(--raised); --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-line: var(--line);
+  --color-peacock: var(--peacock); --color-leaf: var(--leaf); --color-turmeric: var(--turmeric); --color-sindoor: var(--sindoor); --color-jamun: var(--jamun);
+  --font-sans: var(--ui); --font-hand: var(--hand);
+}
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--ui); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--peacock); outline-offset: 3px; }
+::selection { background: color-mix(in srgb, var(--turmeric) 30%, transparent); }
+
+.board { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
+.board text { font-family: var(--hand); }
+.board .katex { font-size: 30px; color: inherit; white-space: nowrap; }
+.board pre { margin: 0; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }

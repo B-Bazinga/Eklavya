@@ -1,0 +1,57 @@
+import type { Output } from "@eklavya/engine";
+
+/** Sound through Web Audio. The audio clock is the clock of the whole lesson. */
+export class Speaker implements Output {
+  readonly ctx = new AudioContext({ latencyHint: "interactive" });
+  private gain = this.ctx.createGain();
+  private ear = this.ctx.createAnalyser();
+  private samples: Float32Array<ArrayBuffer>;
+  private playing = new Set<AudioBufferSourceNode>();
+
+  constructor(private rate: number) {
+    this.ear.fftSize = 512;
+    this.samples = new Float32Array(this.ear.fftSize);
+    this.gain.connect(this.ear).connect(this.ctx.destination);
+  }
+
+  /** Browsers allow sound only after a click or key press. */
+  unlock = () => this.ctx.resume();
+  now = () => this.ctx.currentTime;
+
+  play(samples: Float32Array, at: number) {
+    const buffer = this.ctx.createBuffer(1, Math.max(1, samples.length), this.rate);
+    buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+    const node = this.ctx.createBufferSource();
+    node.buffer = buffer;
+    node.connect(this.gain);
+    node.onended = () => this.playing.delete(node);
+    this.playing.add(node);
+    node.start(at);
+  }
+
+  pause() {
+    // The sound is cut first: stopping the clock takes a few milliseconds more.
+    this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.008);
+    void this.ctx.suspend();
+  }
+
+  resume() {
+    this.gain.gain.cancelScheduledValues(0);
+    this.gain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.02);
+    void this.ctx.resume();
+  }
+
+  cut() {
+    for (const node of this.playing) node.stop();
+    this.playing.clear();
+  }
+
+  /** Loudness right now, 0 to 1. */
+  level = () => {
+    if (this.ctx.state !== "running") return 0;
+    this.ear.getFloatTimeDomainData(this.samples);
+    let sum = 0;
+    for (const s of this.samples) sum += s * s;
+    return Math.min(1, Math.sqrt(sum / this.samples.length) * 4.2);
+  };
+}

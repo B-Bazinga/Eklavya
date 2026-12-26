@@ -1,0 +1,157 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { afterEach, expect, test, vi } from "vitest";
+import { startStandin, type Standin, type StandinOptions } from "../../../tools/standin/server.ts";
+import { BulbulVoice, Conductor, Ears, LANGUAGES, Tutor, languageOf, readSkill, saidPart, type Mark, type Phase } from "../src";
+
+vi.setConfig({ testTimeout: 20_000 });
+
+let standin: Standin | null = null;
+let stop: (() => void) | null = null;
+afterEach(async () => { stop?.(); await standin?.close(); standin = null; });
+
+/** A lesson at many times the real speed: sound takes time only on this clock. */
+async function room(o: StandinOptions = {}, speed = 25) {
+  standin = await startStandin({ delay: 0, ...o });
+  const route = { http: `http://127.0.0.1:${standin.port}`, ws: `ws://127.0.0.1:${standin.port}` };
+  let time = 0;
+  let paused = false;
+  let samples = 0;
+  const voice = new BulbulVoice(() => route);
+  const marks: Mark[] = [];
+  const said: string[] = [];
+  const phases: Phase[] = [];
+  const troubles: unknown[] = [];
+  let tutor!: Tutor;
+  const conductor = new Conductor(
+    { now: () => time, play: (s) => { samples += s.length; }, pause: () => { paused = true; }, resume: () => { paused = false; }, cut() {} },
+    voice,
+    {
+      beat: () => tutor.beatStarted(), mark: (m) => { marks.push(m); tutor.markDrawn(m); },
+      beatEnd: (b) => { if (b.say) said.push(b.say); tutor.beatEnded(b); }, done: () => tutor.allSaid(), voiceLost: (e) => troubles.push(e),
+    },
+  );
+  tutor = new Tutor({ route: () => route, conductor, language: "en-IN", onPhase: (p) => phases.push(p), onTrouble: (e) => troubles.push(e) });
+  let before = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    if (!paused) time += ((now - before) / 1000) * speed;
+    before = now;
+    conductor.tick();
+  }, 5);
+  stop = () => { clearInterval(timer); tutor.end(); voice.close(); };
+  const until = async (f: () => boolean, what: string) => {
+    for (const end = performance.now() + 12_000; performance.now() < end;) { if (f()) return; await new Promise((r) => setTimeout(r, 5)); }
+    throw new Error(`Never happened: ${what}. ${JSON.stringify({ phases, said: said.length, troubles: troubles.map(String) })}`);
+  };
+  const prompts = () => standin!.seen.filter((s) => s.path === "/v2/chat/completions").map((s) => s.body as { messages: { role: string; content: string }[]; response_format?: object }).filter((b) => !b.response_format);
+  return { tutor, conductor, marks, said, phases, troubles, until, prompts, get samples() { return samples; }, route };
+}
+
+test("a whole lesson is taught, section after section, and ends with a question", async () => {
+  const r = await room();
+  r.tutor.start("Why is the sky blue?");
+  await r.until(() => r.phases.at(-1) === "listening", "the question at the end");
+  expect(r.marks.filter((m) => m.kind === "panel")).toHaveLength(3);
+  expect(r.said.at(-1)).toContain("not violet");
+  expect(r.troubles).toEqual([]);
+  expect(r.samples).toBeGreaterThan(24000);
+  const roles = r.prompts().at(-1)!.messages.map((m) => m.role);
+  expect(roles).toEqual(["system", "user", "assistant", "user", "assistant", "user"]);
+
+  await r.tutor.hear("Because our eyes do not see violet so well?");
+  await r.until(() => r.marks.some((m) => m.kind === "panel" && m.text === "Why not violet?"), "the reaction to the answer");
+  expect(r.prompts().at(-1)!.messages.at(-1)!.content).toContain("0.90");
+});
+
+test("a question stops the voice, is answered, and the lesson comes back", async () => {
+  const r = await room();
+  r.tutor.start("Why is the sky blue?");
+  await r.until(() => r.marks.some((m) => m.kind === "panel" && m.text === "How strong is the effect?") && r.said.length > 5, "the second section");
+  r.tutor.speechStarted();
+  expect(r.phases.at(-1)).toBe("held");
+  const before = r.said.length;
+  await new Promise((f) => setTimeout(f, 60));
+  expect(r.said.length).toBe(before);
+  await r.tutor.hear("But does the light lose its colour then?");
+  await r.until(() => r.marks.some((m) => m.kind === "circle"), "the answer on the board");
+  const answer = r.prompts().find((p) => p.messages.at(-1)!.content.startsWith("The student interrupts"))!;
+  expect(answer.messages.at(-1)!.content).toContain("air (node");
+  await r.until(() => r.phases.at(-1) === "listening", "the end of the lesson");
+  expect(r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("Go back to the section"))).toBe(true);
+  expect(r.said.at(-1)).toContain("not violet");
+  expect(r.troubles).toEqual([]);
+});
+
+test("agreement and noise do not stop the lesson", async () => {
+  const r = await room();
+  r.tutor.start("Why is the sky blue?");
+  await r.until(() => r.said.length > 0, "the first sentence");
+  const asked = r.prompts().length;
+  r.tutor.speechStarted();
+  await r.tutor.hear("हाँ जी");
+  expect(r.phases.at(-1)).toBe("teaching");
+  r.tutor.speechStarted();
+  await r.tutor.hear("...");
+  expect(r.phases.at(-1)).toBe("teaching");
+  expect(r.prompts().length - asked).toBeLessThanOrEqual(1);
+  expect(r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("The student interrupts"))).toBe(false);
+});
+
+test("another subject starts a new lesson, stop is quiet", async () => {
+  const r = await room();
+  r.tutor.start("Why is the sky blue?");
+  await r.until(() => r.said.length > 0, "the first sentence");
+  await r.tutor.hear("teach me about rivers instead");
+  await r.until(() => r.prompts().filter((p) => p.messages.at(-1)!.content.startsWith("The student asks")).length === 2, "a new opening");
+  await r.until(() => r.conductor.busy, "sound");
+  await r.tutor.hear("रुको");
+  expect(r.phases.at(-1)).toBe("listening");
+  expect(r.conductor.busy).toBe(false);
+});
+
+test.each([[403, "key"], [402, "credit"], [503, "busy"]])("status %i is reported as %s and leaves the lesson usable", async (fail, kind) => {
+  const r = await room({ fail });
+  r.tutor.start("Why is the sky blue?");
+  await r.until(() => r.troubles.length > 0, "the trouble");
+  expect(r.troubles[0]).toMatchObject({ kind });
+  await r.until(() => r.phases.at(-1) === "listening", "being ready again");
+});
+
+test("hearing reports speech and the sentence", async () => {
+  const r = await room();
+  const got: string[] = [];
+  const ears = new Ears(() => r.route, { start: () => got.push("start"), end: () => got.push("end"), final: (t) => got.push(t) });
+  ears.open();
+  const block = (v: number) => new Float32Array(1024).map((_, i) => v * Math.sin(i / 4));
+  for (let i = 0; i < 8; i++) ears.hear(block(0.3));
+  for (let i = 0; i < 12; i++) ears.hear(block(0));
+  await r.until(() => got.length === 3, "a sentence");
+  expect(got).toEqual(["start", "end", "Why is the sky blue?"]);
+  ears.close();
+});
+
+test("only what was heard stays in the teacher's memory", () => {
+  const script = '@panel "A"\n> One.\n@note "n"\n> Two.\n@circle x\n@ask "Three?"';
+  expect(saidPart(script, 1)).toBe('@panel "A"\n> One.\n@note "n"');
+  expect(saidPart(script, 0)).toBe('@panel "A"');
+  expect(saidPart(script, 3)).toBe(script);
+});
+
+test("typed text shows its language", () => {
+  expect(languageOf("Why is the sky blue?")).toBe("en-IN");
+  expect(languageOf("क्रेब्स चक्र समझाओ")).toBe("hi-IN");
+  expect(languageOf("प्रकाश म्हणजे काय?")).toBe("mr-IN");
+  expect(languageOf("ஒளி என்றால் என்ன?")).toBe("ta-IN");
+  expect(languageOf("DNA replication ਕੀ ਹੈ?")).toBe("pa-IN");
+  expect(Object.keys(LANGUAGES)).toHaveLength(11);
+});
+
+test("every skill file can be read", () => {
+  const files = readdirSync("skills");
+  expect(files.length).toBeGreaterThan(5);
+  for (const f of files) {
+    const s = readSkill(readFileSync(`skills/${f}`, "utf8"));
+    expect(`${s.name}.md`).toBe(f);
+    expect(s.text.length).toBeGreaterThan(100);
+  }
+});

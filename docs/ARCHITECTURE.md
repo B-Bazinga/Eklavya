@@ -28,8 +28,8 @@ The harness is a TypeScript package with no server of its own. It runs inside th
 | | Desktop app | Website, own key | Website, free demo |
 |---|---|---|---|
 | Route to Sarvam | direct | direct | through our gateway on Vercel |
-| Who adds the key | Electron main process, to outgoing requests | the page | the gateway |
-| Where the key lives | encrypted by Windows (`safeStorage`); the page never sees it | this browser's storage | Vercel environment |
+| Who adds the key | the Rust part of the app | the page | the gateway |
+| Where the key lives | Windows Credential Manager; it never comes back into the page | this browser's storage | Vercel environment |
 | Extra network hop | none | none | one |
 
 **Why:** the usual design puts an agent server between student and models. Every sentence then crosses the network twice more, and the server has to hold one live session per student. Here the only thing on the network is the model itself.
@@ -178,14 +178,27 @@ One function on Vercel, `api/gateway.ts`, serves `/api/sarvam/*`: the allowed HT
 
 ## 11. The Windows app
 
-Electron loads the same built page from `app://eklavya`. The key is encrypted by Windows and stays in the main process, which adds it to requests to Sarvam. The page can only ask whether there is a key, or set a new one. The page runs without Node, in a sandbox, under a content policy that names every host it may talk to.
+A small Rust program (Tauri 2) shows the same built page in WebView2, the browser engine that belongs to Windows. All connections to Sarvam are made in Rust: `call`, `upload` and `socket` in `src/wire.rs` accept only known paths and add the key there. The key is kept in the Windows Credential Manager. The page can ask whether there is a key or set a new one, and cannot read it.
+
+**Why Rust:** Sarvam has official SDKs for Python and JavaScript, none for Rust or Go. None is needed in the shell, because the harness stays in TypeScript inside the page and the shell only carries bytes. Go (Wails) would use the same WebView2 and add a garbage-collected runtime. Bun (Electrobun) would bring a second JavaScript runtime.
+
+What it saved, measured on one computer with the same scenes (private memory of all processes):
+
+| | Electron, 0.4.0 | Rust, 0.5.0 |
+|---|---|---|
+| Installer | 120 MB | 7.8 MB |
+| First page | 175 MB | 130 MB |
+| Lesson, quiet | 242 MB | 177 MB |
+| Lesson, playing | 248 MB, 48% of a core | 178 MB, 23% of a core |
+
+The page itself is most of what remains: WebView2 is Chromium too. Changing the shell alone saved almost no memory. The rest came from letting the processor paint the page instead of the graphics card (`--disable-gpu-rasterization`), from painting 60 times a second on faster screens, and from looking up pen paths once.
 
 ## 12. Code layout
 
 ```
 packages/engine      harness, chalk script, conductor, Sarvam clients. No UI, runs in tests
 apps/studio          React app: landing page at /, docs at /docs, library and board at /learn
-apps/desktop         Electron shell
+apps/desktop         Windows shell in Rust (Tauri)
 api/                 the gateway for the free demo
 skills/              teaching skills in Markdown
 tools/site.ts        the built site with its gateway, on this computer

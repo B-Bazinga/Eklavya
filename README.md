@@ -46,7 +46,7 @@ pnpm dev
 
 Open the address it prints with `/learn` behind it, and add your key in the settings.
 
-For the Windows app from the code, `pnpm desktop` starts it and `pnpm installer` builds the installer.
+For the Windows app from the code, `pnpm desktop` starts it and `pnpm installer` builds the installer. Both need [Rust](https://rustup.rs) and the C++ build tools of Visual Studio.
 
 | Key | Does |
 |---|---|

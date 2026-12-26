@@ -71,6 +71,14 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 31 | Cards, quiz and podcast one wants to use | The same in the library, beside the board and on the landing page | Done, the model's own questions only against the stand-in |
 | 32 | A new logo | Reads at 16 pixels | Done |
 
+## Fifth look, 26 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 33 | Birds that talk to each other, a drawing beside the questions, the demo higher up | Holds at every width | Done |
+| 34 | Critical audit of requests, sound and painting | Every finding has a fix or a reason | Done, against the stand-in |
+| 35 | Windows app in Rust | A lesson, an upload and the key work in the real window | Done, the installer itself not yet run |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

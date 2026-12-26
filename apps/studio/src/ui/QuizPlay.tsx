@@ -26,8 +26,8 @@ function Clock({ all, left }: { all: number; left: number }) {
 }
 
 /** One question. It mixes its options, takes one answer and says why. */
-export function Question({ item, seed, timed, large, onDone, onNext, last, onDraw, onHear }: {
-  item: QuizItem; seed: number; timed: boolean; large?: boolean | undefined; onDone: (g: Given) => void; onNext: () => void; last: boolean;
+export function Question({ item, seed, timed, waits, large, onDone, onNext, last, onDraw, onHear }: {
+  item: QuizItem; seed: number; timed: boolean; /** The clock does not run yet. */ waits?: boolean; large?: boolean | undefined; onDone: (g: Given) => void; onNext: () => void; last: boolean;
   onDraw?: ((chose: number) => void) | undefined; onHear?: (() => void) | undefined;
 }) {
   const kind = kindOf(item);
@@ -54,14 +54,15 @@ export function Question({ item, seed, timed, large, onDone, onNext, last, onDra
   latest.current = { choose, check, answer, onNext, given, order };
 
   useEffect(() => {
-    if (!timed || given) return;
+    if (!timed || given || waits) return;
+    began.current = performance.now();
     const t = setInterval(() => {
       const rest = all - (performance.now() - began.current) / 1000;
       setLeft(Math.max(0, rest));
       if (rest <= 0) latest.current.answer(false, null);
     }, 100);
     return () => clearInterval(t);
-  }, [timed, given, all]);
+  }, [timed, given, all, waits]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.("input, select, textarea, dialog, [popover]") || e.ctrlKey || e.metaKey || e.altKey || !box.current?.closest("[data-sheet]")) return;

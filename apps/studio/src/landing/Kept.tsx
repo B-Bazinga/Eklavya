@@ -35,6 +35,9 @@ export function Kept() {
   const [asked, setAsked] = useState(0);
   const [quiz, quizSeen] = useSeen<HTMLElement>();
   const [started, setStarted] = useState(false);
+  /** The clock begins when somebody reaches for the quiz, not when it is scrolled past. */
+  const [touched, setTouched] = useState(false);
+  const touch = () => setTouched(true);
   useEffect(() => { if (quizSeen) setStarted(true); }, [quizSeen]);
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -44,7 +47,7 @@ export function Kept() {
         )} /></div>
       </Panel>
       <Panel box={quiz} name="Quiz" about="Against the clock if you like, and every wrong answer is explained." className="border-[1.5px] border-line bg-raised lg:col-span-7">
-        <div className="min-h-[40rem] px-9 pt-9 pb-9 max-sm:min-h-[44rem] max-sm:px-6">{started && <Question key={asked} item={questions[asked % questions.length]!} seed={asked + 3} timed onDone={() => {}} last={false} onNext={() => setAsked(asked + 1)} />}</div>
+        <div onPointerMove={touch} onPointerDown={touch} onFocus={touch} className="min-h-[40rem] px-9 pt-9 pb-9 max-sm:min-h-[44rem] max-sm:px-6">{started && <Question key={asked} item={questions[asked % questions.length]!} seed={asked + 3} timed waits={!touched} onDone={() => {}} last={false} onNext={() => setAsked(asked + 1)} />}</div>
       </Panel>
       <Listen />
       <Panel name="Notes" about="Ready when the lesson ends, with its drawings." className="border-[1.5px] border-line bg-raised lg:col-span-5">

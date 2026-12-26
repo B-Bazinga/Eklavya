@@ -195,7 +195,7 @@ function Decks({ lessons, onOpen }: Row) {
 }
 
 const tile = "group relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-[1.6rem] p-6 text-left transition-transform duration-200 hover:-translate-y-1";
-const big = "block font-display text-[clamp(24px,2.2vw,31px)] leading-[1.12] text-balance";
+const big = "line-clamp-2 pb-0.5 font-display text-[clamp(24px,2.2vw,31px)] leading-[1.12] text-balance";
 
 function Quizzes({ lessons, onOpen }: Row) {
   const have = lessons.filter((l) => l.kit.quiz?.length);
@@ -228,9 +228,9 @@ function Podcasts({ lessons, onOpen }: Row) {
       <ul className={grid}>{have.map((l) => (
         <li key={l.id}>
           <button type="button" lang={l.kit.podcast!.language} data-ground="land" onClick={() => onOpen(l.id, "Podcast")} aria-label={`Podcast of ${l.title}`} className={`${tile} bg-ground text-ink`}>
-            <span aria-hidden className="absolute top-4 right-5 flex w-[52%]"><Doodle name="bird" className="w-1/2 -scale-x-100" /><Doodle name="bird" className="w-1/2 text-[#ffd277]" /></span>
+            <span aria-hidden className="absolute top-4 right-5 flex w-[46%]"><Doodle name="bird" className="w-1/2 -scale-x-100" /><Doodle name="bird" className="w-1/2 text-[#ffd277]" /></span>
             <span className="text-[17px] tabular-nums">{minutes(l.kit.podcast!.seconds)}</span>
-            <span className={`${big} relative max-w-[78%]`}>{l.title}</span>
+            <span className={`${big} relative`}>{l.title}</span>
           </button>
           <p className="mt-3 text-[15px] text-ink-2">{LANGUAGES[l.kit.podcast!.language].name}</p>
         </li>

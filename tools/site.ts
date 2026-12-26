@@ -21,7 +21,7 @@ const gate = createGateway({ key: key || "stand-in", secret: "local", ...(standi
 const server = http.createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
   if (path.startsWith("/api/")) return void gate.emit("request", req, res);
-  const wanted = normalize(join(dist, path));
+  const wanted = normalize(join(dist, /^\/docs\/[\w-]*$/.test(path) ? "/docs" : path));
   const file = [wanted, `${wanted}.html`, join(wanted, "index.html")].find((f) => existsSync(f) && statSync(f).isFile());
   if (!file || !file.startsWith(dist + sep)) return void res.writeHead(404).end("Not found");
   res.writeHead(200, { ...headers, "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));

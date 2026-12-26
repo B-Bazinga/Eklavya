@@ -6,7 +6,7 @@
   "outputDirectory": "apps/studio/dist",
   "cleanUrls": true,
   "functions": { "api/gateway.ts": { "maxDuration": 300 } },
-  "rewrites": [{ "source": "/api/sarvam/:path*", "destination": "/api/gateway?path=:path*" }],
+  "rewrites": [{ "source": "/docs/:page", "destination": "/docs" }, { "source": "/api/sarvam/:path*", "destination": "/api/gateway?path=:path*" }],
   "headers": [
     {
       "source": "/(.*)",

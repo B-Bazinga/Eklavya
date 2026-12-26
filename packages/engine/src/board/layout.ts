@@ -13,7 +13,11 @@ export type Item =
   | { t: "area"; points: Point[]; pen: Pen }
   | { t: "marker"; from: Point; to: Point; pen: Pen }
   | { t: "math"; box: Box; tex: string; pen: Pen; scale: number }
-  | { t: "code"; box: Box; text: string; size: number };
+  | { t: "code"; box: Box; text: string; size: number }
+  | { t: "image"; box: Box; src: string; text: string };
+
+/** A picture that was found. `w` and `h` are its own size, `credit` says who made it. */
+export type Picture = { src: string; w: number; h: number; credit: string };
 
 export type Drawing = { id: string; panel: number; box: Box; items: Item[] };
 
@@ -124,10 +128,31 @@ export class Layout {
     return { id: mark.id, ...out };
   }
 
+  /** Puts a picture into its place, with album corners, a caption by hand and its maker. */
+  picture(id: string, p: Picture): Drawing | null {
+    const kept = this.placed.get(id);
+    if (kept?.mark.kind !== "picture" || !(p.w > 0 && p.h > 0)) return null;
+    const { box, mark } = kept;
+    const caption = this.fit(mark.text, box.w, 34, [SIZE.label, SIZE.small, 17]);
+    const below = 36 + (p.credit ? 22 : 0);
+    const k = Math.min((box.w - 16) / p.w, (box.h - below - 16) / p.h);
+    const [w, h] = [p.w * k, p.h * k];
+    const at = { x: box.x + (box.w - w) / 2, y: box.y + 8 + (box.h - below - 16 - h) / 2, w, h };
+    const corner = (x: number, y: number, dx: number, dy: number): Item => ({ t: "line", points: [[x + dx * 26, y], [x, y], [x, y + dy * 26]], pen: "turmeric", width: 2.6 });
+    const [l, t, r, b] = [at.x - 7, at.y - 7, at.x + w + 7, at.y + h + 7];
+    const items: Item[] = [
+      { t: "image", box: at, src: p.src, text: mark.text }, corner(l, t, 1, 1), corner(r, t, -1, 1), corner(r, b, -1, -1), corner(l, b, 1, -1),
+      ...this.lines(caption.lines, at.x + w / 2, b + 6, caption.size, "ink", "middle"),
+    ];
+    if (p.credit) items.push({ t: "text", x: at.x + w / 2, y: b + 6 + 34 + 13, size: 14, text: this.fit(p.credit, box.w, 20, [14]).lines[0]!, pen: "ink", anchor: "middle", quiet: true });
+    return { id, panel: kept.panel, box, items };
+  }
+
   /** Fills the place that was kept for a sketch. */
   sketch(id: string, sketch: Sketch): Drawing | null {
     const p = this.placed.get(id);
-    if (p?.mark.kind !== "sketch") return null;
+    // A picture that was not found is drawn instead.
+    if (p?.mark.kind !== "sketch" && p?.mark.kind !== "picture") return null;
     return { id, panel: p.panel, box: p.box, items: sketchItems(sketch, p.box, (t, s) => this.measure.text(t, s)) };
   }
 
@@ -365,9 +390,11 @@ export class Layout {
       }
       case "plot":
         return this.plot(mark);
-      case "sketch": {
-        const box = this.reserve("right", 400);
-        return done(box, []);
+      case "sketch":
+      case "picture": {
+        // Rather a little smaller than away from what it belongs to.
+        const left = PANEL.h - this.y.right;
+        return done(this.reserve("right", left >= 240 ? Math.min(400, left) : 400), []);
       }
       case "circle":
       case "underline":

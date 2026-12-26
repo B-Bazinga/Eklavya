@@ -58,8 +58,13 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
         { text: p.text, layout_tag: "paragraph", reading_order: 2 }, { text: p.title, layout_tag: "section-title", reading_order: 1 }, { text: "Journal 12", layout_tag: "header", reading_order: 0 },
       ] })) }] });
     if (path !== "/v2/chat/completions") return void res.writeHead(404).end("{}");
-    const last: string = body.messages.at(-1).content;
+    const said = body.messages.at(-1).content;
+    const last: string = typeof said === "string" ? said : said[0].text;
     const usage = { prompt_tokens: 1200, completion_tokens: 300 };
+    if (typeof said !== "string") {
+      await sleep(500 * delay);
+      return json({ choices: [{ message: { role: "assistant", content: last.includes("Which one shows it") ? "1" : "A photograph of light in the evening sky above the sea." } }], usage });
+    }
     if (body.response_format) {
       await sleep(1500 * delay);
       return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(SHAPES[body.response_format.json_schema.name]) } }], usage });

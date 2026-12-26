@@ -125,7 +125,9 @@ export function createGateway({ key, secret, target = "https://api.sarvam.ai", a
     if (!price) return "Unknown model";
     job.max_tokens = Math.min(Number(job.max_tokens) || 1500, 8000);
     delete job.n;
-    const input = job.model === "glm5.3-flash" ? 2000 : tokens(job.messages);
+    // A picture is counted by itself, not by the letters it is sent in.
+    const pictures = JSON.stringify(job.messages ?? "").split('"image_url":{').length - 1;
+    const input = job.model === "glm5.3-flash" ? 500 + 1500 * Math.max(1, pictures) : tokens(job.messages);
     return { job, rupees: (input * price[0] + job.max_tokens * 0.35 * price[1]) / 1e6 };
   }
 

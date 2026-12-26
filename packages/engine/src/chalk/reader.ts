@@ -329,6 +329,10 @@ export class ChalkReader {
       }
       case "sketch":
         return loose ? this.put({ kind: "sketch", id: this.newId(texts.length ? words[0] : undefined, "sketch"), brief: loose }) : this.drop(line, "sketch without a description");
+      case "picture":
+      case "photo":
+      case "image":
+        return loose ? this.put({ kind: "picture", id: this.newId(texts.length ? words[0] : undefined, "picture"), query: loose, text: texts[1] ?? loose }) : this.drop(line, "picture without a description");
       case "circle":
       case "underline":
       case "highlight":

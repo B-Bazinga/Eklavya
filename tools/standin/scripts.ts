@@ -34,6 +34,7 @@ export const SECTIONS = [
 @row Sunset | about 38 times longer | mostly red
 > By the time it reaches you, the blue has been scattered away to somebody else's sky.
 @note "At sunset the blue is lost on the way"
+@picture evening "sunset" "Evening light: mostly red is left"
 @ask "Violet has an even shorter wave than blue. So why is the sky not violet?"
 `,
 ];

@@ -28,6 +28,8 @@ export type TutorOptions = {
   /** The student uploaded something, so the lesson is taught from it. */
   fromMaterial?: boolean;
   onSketch?(id: string, sketch: Sketch): void;
+  /** A picture is wanted. Whoever cannot find one calls `drawInstead`. */
+  onPicture?(id: string, query: string, caption: string): void;
   onSources?(sources: Source[]): void;
   /** The student explained something well (1) or not at all (0). */
   /** These words of the student became part of the lesson; "hmm" and the like do not. */
@@ -454,6 +456,10 @@ export class Tutor {
           this.o.conductor.add({ ...e.beat, marks: [...e.beat.marks] });
         } else {
           if (e.mark.kind === "sketch") this.sketch(e.mark.id, e.mark.brief);
+          if (e.mark.kind === "picture") {
+            if (this.o.onPicture) this.o.onPicture(e.mark.id, e.mark.query, e.mark.text);
+            else this.sketch(e.mark.id, e.mark.query);
+          }
           this.o.conductor.mark(e.beat, e.mark);
         }
       }
@@ -463,6 +469,17 @@ export class Tutor {
       }
     }
     return null;
+  }
+
+  /** No picture was found, so somebody draws it. */
+  drawInstead(id: string, brief: string) {
+    this.sketch(id, brief);
+  }
+
+  /** Something the student put on the board. The teacher can point at it. */
+  put(mark: Mark) {
+    this.drawn.push(mark);
+    this.reader.restore([mark]);
   }
 
   /** Starts as soon as the line is written, long before the pen gets there. */

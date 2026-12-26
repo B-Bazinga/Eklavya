@@ -65,6 +65,7 @@ export function handTime(mark: Mark): number {
     case "edge": case "arrow": return 0.45 + (mark.text ? 0.3 : 0);
     case "row": case "table": return 0.8;
     case "plot": return 1.8;
+    case "picture": return 0.05;
     case "diagram": case "cycle": case "sketch": return "text" in mark && mark.text ? 0.4 : 0.05;
     case "timeline": return 0.7;
     case "divider": return 0.25;

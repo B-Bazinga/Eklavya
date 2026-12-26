@@ -32,7 +32,7 @@ export async function plan(route: Route, question: string, language: Language, s
         content: `You plan short lessons for a teacher who talks and draws on a board. The teacher has already begun with an opening that gives the main idea. Plan what comes AFTER it: 2 to 4 sections, each about one minute, each building on the one before, the last one tying it together with an example or a use.
 title: at most 5 words, in ${LANGUAGES[language].english}.
 goal: what the student can explain after the section, one sentence.
-draw: the one visual that helps most: a flow diagram, cycle, timeline, table, graph of a function, formula, or code.
+draw: the one visual that helps most: a flow diagram, cycle, timeline, table, graph of a function, formula, code, or a real picture of something that must be seen.
 misunderstanding: what students most often get wrong here.
 skill: the name of the way of teaching that fits best, or "" if none does:
 ${skills.map((s) => `- ${s.name}: ${s.description}`).join("\n")}

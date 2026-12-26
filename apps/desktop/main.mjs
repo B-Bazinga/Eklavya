@@ -9,7 +9,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const pages = app.isPackaged ? join(process.resourcesPath, "studio") : join(here, "../studio/dist");
 const POLICY = [
   "default-src 'self'", "script-src 'self' blob:", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", "media-src 'self' blob:",
-  "connect-src 'self' data: https://api.sarvam.ai wss://api.sarvam.ai https://mcp.exa.ai https://*.wikipedia.org", "base-uri 'self'", "form-action 'self'",
+  "connect-src 'self' data: https://api.sarvam.ai wss://api.sarvam.ai https://mcp.exa.ai https://*.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org", "base-uri 'self'", "form-action 'self'",
 ].join("; ");
 
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);

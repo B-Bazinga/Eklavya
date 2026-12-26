@@ -6,6 +6,7 @@ const COLORS: Record<Pen, string> = { ink: "#14201d", peacock: "#0b6e86", leaf: 
 /** The board as an Excalidraw file, every part of it editable. */
 export function toExcalidraw(drawings: Drawing[]): string {
   let n = 0;
+  const files: Record<string, object> = {};
   const base = (type: string, pen: Pen, x: number, y: number, width: number, height: number, group: string, more: object) => ({
     id: `e${++n}`, type, x, y, width, height, angle: 0, strokeColor: COLORS[pen], backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid",
     roughness: 1, opacity: 100, groupIds: [group], frameId: null, roundness: null, seed: n * 7919, version: 1, versionNonce: n, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, ...more,
@@ -34,10 +35,15 @@ export function toExcalidraw(drawings: Drawing[]): string {
       case "marker": return line([i.from, i.to], i.pen, group, { strokeWidth: 24, opacity: 26, roughness: 0 });
       case "math": return text(i.tex, i.box.x, i.box.y, 24, i.pen, "left", group);
       case "code": return text(i.text, i.box.x + 24, i.box.y + 18, i.size, "ink", "left", group, 8);
+      case "image": {
+        const id = `f${n}`;
+        files[id] = { id, mimeType: /^data:([^;,]+)/.exec(i.src)?.[1] ?? "image/jpeg", dataURL: i.src, created: 1 };
+        return base("image", "ink", i.box.x, i.box.y, i.box.w, i.box.h, group, { fileId: id, status: "saved", scale: [1, 1] });
+      }
       case "shape": return base(i.shape === "circle" ? "ellipse" : i.shape === "diamond" ? "diamond" : "rectangle", i.pen, i.box.x, i.box.y, i.box.w, i.box.h, group, {
         backgroundColor: `${COLORS[i.pen]}1a`, ...((i.shape === "round" || i.shape === "cloud") && { roundness: { type: 3 } }),
       });
     }
   };
-  return JSON.stringify({ type: "excalidraw", version: 2, source: "eklavya", elements: drawings.flatMap((d) => d.items.map((i) => one(i, d.id))), appState: { viewBackgroundColor: "#fcfdfd", gridSize: null }, files: {} }, null, 1);
+  return JSON.stringify({ type: "excalidraw", version: 2, source: "eklavya", elements: drawings.flatMap((d) => d.items.map((i) => one(i, d.id))), appState: { viewBackgroundColor: "#fcfdfd", gridSize: null }, files }, null, 1);
 }

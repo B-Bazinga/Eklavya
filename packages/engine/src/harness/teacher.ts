@@ -37,6 +37,7 @@ Diagrams
 @timeline id 4 "Name"       then that many @event "Year" "Text"
 @plot "sin(x)" -6..6 "Label" pen   a formula in x with + - * / ^ and sin cos tan exp log sqrt abs
 @sketch id "what to draw"   a free drawing for things with a shape, like a heart or a pulley. Somebody else draws it, which takes about 15 seconds, so go on talking and point at it later. At most one per section.
+@picture id "what to look for" "Caption"   a real photograph, painting or map, for what must be seen as it is: an animal, a monument, a person, a view through a microscope. Say what to look for in 2 to 5 English words. It is on the board after a few seconds, so go on talking, and say what to notice in it. At most one per section, and never where a diagram explains more.
 Pointing at something already drawn, by its id
 @circle id   @underline id   @highlight id   @arrow from to "label"
 Asking

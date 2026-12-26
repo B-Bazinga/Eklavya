@@ -27,6 +27,8 @@ export type Mark =
   | { kind: "event"; id: string; timeline: string; when: string; text: string; index: number; pen: Pen }
   | { kind: "plot"; id: string; fn: string; from: number; to: number; text: string; pen: Pen }
   | { kind: "sketch"; id: string; brief: string }
+  /** A real picture. `query` is what to look for; it is empty when the student brought it. */
+  | { kind: "picture"; id: string; query: string; text: string }
   | { kind: "circle"; id: string; target: string; pen: Pen }
   | { kind: "underline"; id: string; target: string; pen: Pen }
   | { kind: "highlight"; id: string; target: string; pen: Pen }

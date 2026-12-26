@@ -215,3 +215,12 @@ test("every skill file can be read", () => {
     expect(s.text.length).toBeGreaterThan(100);
   }
 });
+
+test("a picture that cannot be found is drawn instead", async () => {
+  const wanted: string[] = [];
+  const drawn: string[] = [];
+  const r = await room({}, 25, { onPicture: (id, query) => { wanted.push(query); r.tutor.drawInstead(id, query); }, onSketch: (id) => drawn.push(id) });
+  r.tutor.start("Why is the sky blue?");
+  await r.until(() => drawn.includes("evening"), "the drawing in place of the picture");
+  expect(wanted).toEqual(["sunset"]);
+});

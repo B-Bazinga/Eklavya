@@ -30,7 +30,7 @@ export function Surface({ svg, room, pen }: { svg: RefObject<SVGSVGElement | nul
     else room.view?.undoStroke();
   };
   return (
-    <svg ref={svg} className={`board ${pen ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`} role="img" aria-label="Board"
+    <svg ref={svg} className={`board ${pen ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`} role="group" aria-label="Board"
       onPointerDown={(e) => {
         if (room.state.phase === "start") return;
         e.currentTarget.setPointerCapture(e.pointerId);

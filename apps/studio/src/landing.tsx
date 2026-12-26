@@ -37,7 +37,7 @@ function Board({ script, sketches, children, crop = 0 }: { script: string; sketc
   }, [script, sketches, crop]);
   return (
     <div>
-      <div className="relative h-[min(48vw,540px)] max-md:h-[92vw] max-md:max-h-[540px]"><svg ref={svg} className="board !touch-pan-y" role="img" aria-label="A lesson that draws itself" /></div>
+      <div className="relative h-[min(48vw,540px)] max-md:h-[92vw] max-md:max-h-[540px]"><svg ref={svg} className="board !touch-pan-y" role="group" aria-label="A lesson that draws itself" /></div>
       {stage && <Under stage={stage}>{children}</Under>}
     </div>
   );
@@ -90,7 +90,7 @@ function Languages() {
   return (
     <div ref={box} className="mt-14 max-sm:mt-9">
       {LANGUAGES.map(([lang, text, pen, size, shift]) => (
-        <p key={lang} lang={lang} className="w-fit font-hand leading-[1.55]" style={{ color: `var(--${pen})`, fontSize: `clamp(${Math.round(size * 0.52)}px, ${size / 12.4}vw, ${size}px)`, marginLeft: `min(${shift}%, ${shift * 0.9}vw)` }}>{text}</p>
+        <p key={lang} lang={lang} className="w-fit font-hand leading-[1.55]" style={{ color: `var(--${pen})`, fontSize: `clamp(${Math.round(size * 0.42)}px, ${size / 12.4}vw, ${size}px)`, marginLeft: `min(${shift}%, ${shift * 0.9}vw)` }}>{text}</p>
       ))}
     </div>
   );

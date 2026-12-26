@@ -283,7 +283,8 @@ export class BoardView {
     const r = this.svg.getBoundingClientRect();
     // On narrow screens there is no list of sections at the left.
     const i = r.width < 768 ? { top: 76, right: 16, bottom: 190, left: 16 } : this.insets;
-    return { x: i.left, y: i.top, w: Math.max(80, r.width - i.left - i.right), h: Math.max(80, r.height - i.top - i.bottom) };
+    const [top, bottom] = [Math.min(i.top, r.height * 0.15), Math.min(i.bottom, r.height * 0.38)];
+    return { x: i.left, y: top, w: Math.max(80, r.width - i.left - i.right), h: Math.max(80, r.height - top - bottom) };
   }
 
   private follow(d: Drawing, seconds: number) {
@@ -294,7 +295,7 @@ export class BoardView {
     if (Math.min(room.w / PANEL.w, room.h / PANEL.h) >= 0.5) return this.look(panel, seconds);
     const right = d.box.x - panel.x > 500;
     const column = d.box.w > 700 ? panel : { x: panel.x + (right ? 530 : 0), y: 0, w: right ? 590 : 540, h: 0 };
-    const k = room.w / column.w;
+    const k = Math.min(0.85, room.w / column.w);
     const h = room.h / k;
     this.look({ ...column, y: Math.max(0, Math.min(PANEL.h - h * 0.6, d.box.y + d.box.h - h * 0.7)), h }, seconds);
   }

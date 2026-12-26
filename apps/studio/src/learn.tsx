@@ -39,7 +39,7 @@ function App() {
   const [pen, setPen] = useState<PenStroke["pen"] | null>(null);
   const [numbers, setNumbers] = useState(false);
   const [dropping, setDropping] = useState(false);
-  const [phone, setPhone] = useState(() => matchMedia("(max-width: 767px)").matches);
+  const [phone, setPhone] = useState(() => matchMedia("(max-width: 899px)").matches);
   const started = state.phase !== "start";
   const close = useCallback(() => setDrawer(null), []);
 
@@ -49,7 +49,7 @@ function App() {
       stop = room.attach(svg.current!);
       setReady(true);
     });
-    const q = matchMedia("(max-width: 767px)");
+    const q = matchMedia("(max-width: 899px)");
     const change = () => setPhone(q.matches);
     q.addEventListener("change", change);
     return () => { stop(); q.removeEventListener("change", change); };
@@ -164,7 +164,7 @@ function App() {
                 <div className="mt-3 flex min-h-14 w-full flex-col items-center gap-3">
                   {type || (
                     <p className="text-center text-[19px] text-ink-2 text-balance">
-                      {state.microphone ? "I am listening." : <><Plain onClick={() => void room.toggleMicrophone()}>Tap the orb and talk</Plain>, <Plain onClick={() => setTyping("")}>type</Plain>, or <Plain onClick={() => files.current?.click()}>bring a book</Plain>.</>}
+                      {state.microphone ? "I am listening." : <><span className="whitespace-nowrap"><Plain onClick={() => void room.toggleMicrophone()}>Tap the orb and talk</Plain>,</span> <span className="whitespace-nowrap"><Plain onClick={() => setTyping("")}>type</Plain>,</span> or <Plain onClick={() => files.current?.click()}>bring a book</Plain>.</>}
                     </p>
                   )}
                   <Notice kind={state.notice} onKey={() => setDrawer("settings")} />
@@ -203,7 +203,7 @@ function App() {
               <div className="flex items-center gap-3 max-sm:gap-1">
                 <IconButton icon={state.microphone ? Mic01Icon : MicOff01Icon} label={state.microphone ? "Turn the microphone off" : "Turn the microphone on"} pressed={state.microphone} onClick={() => void room.toggleMicrophone()} />
                 <IconButton icon={PencilEdit02Icon} label="Draw" pressed={!!pen} onClick={() => setPen(pen ? null : "ink")} />
-                {orb(phone ? 76 : 100)}
+                {orb(phone || innerHeight < 560 ? 76 : 100)}
                 <IconButton icon={TextIcon} label="Type" pressed={typing !== null} onClick={() => setTyping(typing === null ? "" : null)} />
                 <IconButton icon={Book02Icon} label="Study kit" pressed={drawer === "kit"} onClick={() => setDrawer(drawer === "kit" ? null : "kit")} />
               </div>

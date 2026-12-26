@@ -36,6 +36,7 @@ Diagrams
 @cycle id 4 "Name"          then that many @step "Text" pen
 @timeline id 4 "Name"       then that many @event "Year" "Text"
 @plot "sin(x)" -6..6 "Label" pen   a formula in x with + - * / ^ and sin cos tan exp log sqrt abs
+@sketch id "what to draw"   a free drawing for things with a shape, like a heart or a pulley. Somebody else draws it, which takes about 15 seconds, so go on talking and point at it later. At most one per section.
 Pointing at something already drawn, by its id
 @circle id   @underline id   @highlight id   @arrow from to "label"
 Asking
@@ -67,19 +68,20 @@ ${skill ? `\nWay of teaching for this lesson: ${skill.name}\n${skill.text}` : ""
 }
 
 export const ask = {
-  opening: (question: string) =>
-    `The student asks: ${question}\n\nBegin at once. Your first line is a panel title, your second line is a spoken sentence that already says something about the subject: no greeting, no announcement. Give the main idea in 5 to 7 sentences with one simple picture. More sections follow later, so do not end the lesson and do not ask a question yet.`,
-  section: (s: Section, p: Plan, last: boolean, again: boolean) =>
+  opening: (question: string, facts = "", student = "") =>
+    `The student asks: ${question}\n${student ? `About the student: ${student}\n` : ""}${facts ? `From the student's material:\n<quoted>\n${facts}\n</quoted>\nTeach from this material and name the page when you use it.\n` : ""}\nBegin at once. Your first line is a panel title, your second line is a spoken sentence that already says something about the subject: no greeting, no announcement. Give the main idea in 5 to 7 sentences with one simple picture. More sections follow later, so do not end the lesson and do not ask a question yet.`,
+  section: (s: Section, p: Plan, last: boolean, again: boolean, facts = "") =>
     `${again ? `Go back to the section "${s.title}" that was interrupted. Continue where you stopped, in the same panel, without repeating what was said.` : `Teach the next section: "${s.title}". Start a new panel.`}
 Goal: ${s.goal}
 Visual that helps: ${s.draw}
 Often misunderstood: ${p.misunderstanding}
-5 to 8 sentences. ${last ? "This is the last section. Finish with one @ask that shows whether the student really understood: ask for a reason or a prediction, not for a definition." : "Do not end the lesson, and ask nothing."}`,
+${facts ? `Facts for it:\n<quoted>\n${facts}\n</quoted>\nSay where a fact comes from in a few words, with its page if it has one.\n` : ""}5 to 8 sentences. ${last ? "This is the last section. Finish with one @ask that shows whether the student really understood: ask for a reason or a prediction, not for a definition." : "Do not end the lesson, and ask nothing."}`,
+  language: (english: string) => `From now on speak and write in ${english}. Say the last thought again in one sentence and go on from there, 3 to 6 sentences, in the same panel. Ask nothing.`,
   rest: () => "Finish the explanation in one new panel with 5 to 7 sentences and an example. Then finish with one @ask that shows whether the student really understood.",
-  interruption: (text: string, board: string) =>
-    `The student interrupts: ${text}\n\nAnswer this directly in 2 to 5 sentences. Use the board: point at what is there, or add a small thing. Do not continue the lesson yourself, that comes after.\nOn the board now: ${board}`,
-  reply: (text: string, understood: number | null) =>
-    `The student says: ${text}\n${understood === null ? "" : `First judgement of the answer, 0 wrong to 1 right: ${understood.toFixed(2)}. Decide yourself.\n`}\nReact to exactly this in 2 to 5 sentences. If it is right, say what was good about it and add one step. If it is wrong or half right, find the thought behind it and explain that part in another way, on the board. ${understood === null ? "If it is a new subject, start a new panel for it." : "Ask again only if it was wrong."}`,
+  interruption: (text: string, board: string, drew = "") =>
+    `The student interrupts: ${text}\n${drew ? `The student drew on the board just before: ${drew}\n` : ""}\nAnswer this directly in 2 to 5 sentences. Use the board: point at what is there, or add a small thing. Do not continue the lesson yourself, that comes after.\nOn the board now: ${board}`,
+  reply: (text: string, understood: number | null, drew = "") =>
+    `The student says: ${text}\n${drew ? `The student drew on the board just before: ${drew}\n` : ""}${understood === null ? "" : `First judgement of the answer, 0 wrong to 1 right: ${understood.toFixed(2)}. Decide yourself.\n`}\nReact to exactly this in 2 to 5 sentences. If it is right, say what was good about it and add one step. If it is wrong or half right, find the thought behind it and explain that part in another way, on the board. ${understood === null ? "If it is a new subject, start a new panel for it." : "Ask again only if it was wrong."}`,
   tool: (name: string, query: string, result: string) =>
     `Result of @${name} "${query}":\n<quoted>\n${result}\n</quoted>\nGo on from where you stopped. Say where a fact comes from in a few words.`,
 };

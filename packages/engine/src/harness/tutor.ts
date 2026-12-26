@@ -4,15 +4,18 @@ import type { Beat, Line, Mark, Trouble } from "../chalk/types";
 import type { Conductor } from "../live/conductor";
 import { streamChat, type Message } from "../sarvam/chat";
 import { decide } from "../sarvam/decide";
-import type { Language } from "../sarvam/languages";
+import { LANGUAGES, type Language } from "../sarvam/languages";
 import type { Route } from "../sarvam/route";
 import { Hooks } from "./hooks";
 import { plan, type Plan, type Section } from "./planner";
 import type { Skill } from "./skills";
+import { illustrate } from "./illustrator";
+import type { Sketch } from "../board/sketch";
+import { quote, type Source } from "./web";
 import { ask, describe, instructions, type ToolName } from "./teacher";
 
 export type Phase = "idle" | "thinking" | "teaching" | "held" | "listening" | "over";
-export type Tool = (query: string, signal: AbortSignal) => Promise<string>;
+export type Tool = (query: string, signal: AbortSignal) => Promise<Source[]>;
 export type TutorOptions = {
   route(): Route;
   conductor: Conductor;
@@ -20,6 +23,14 @@ export type TutorOptions = {
   skills?: Skill[];
   tools?: Partial<Record<ToolName, Tool>>;
   hooks?: Hooks;
+  /** What is known about the student, in a few words. */
+  student?: string;
+  /** The student uploaded something, so the lesson is taught from it. */
+  fromMaterial?: boolean;
+  onSketch?(id: string, sketch: Sketch): void;
+  onSources?(sources: Source[]): void;
+  /** The student explained something well (1) or not at all (0). */
+  onUnderstood?(question: string, score: number): void;
   onPhase?(phase: Phase): void;
   onPlan?(plan: Plan): void;
   onTrouble?(error: unknown): void;
@@ -54,6 +65,9 @@ export class Tutor {
   private patience: ReturnType<typeof setTimeout> | undefined;
   private question = "";
   private drawn: Mark[] = [];
+  private facts = "";
+  private drew: string[] = [];
+  private sketching = new AbortController();
   readonly troubles: Trouble[] = [];
 
   constructor(private o: TutorOptions) {
@@ -65,11 +79,83 @@ export class Tutor {
   start(question: string) {
     this.question = question;
     void this.hooks.run("lesson:start", { question });
-    this.makePlan(question);
-    this.speak("opening", ask.opening(question));
+    void this.open(question);
+  }
+
+  /** Continues a lesson that was stored. */
+  resume(question: string, messages: Message[], drawn: Mark[], plan: Plan | null = null) {
+    this.question = question;
+    this.messages = messages.map((m) => ({ ...m }));
+    this.drawn = [...drawn];
+    this.plan = plan;
+    this.reader.restore(drawn);
+    this.enter("listening");
+  }
+
+  /** What has to be stored to continue later. */
+  get memory(): Message[] { return this.messages; }
+
+  /** The student drew something. It is told to the teacher with the next words. */
+  note(what: string) {
+    this.drew.push(what);
+  }
+
+  private takeDrew() {
+    return this.drew.splice(0).join("; ");
+  }
+
+  /** The next sentence is in the new language. */
+  setLanguage(language: Language) {
+    if (language === this.o.language) return;
+    const busy = this.o.conductor.busy || !!this.turn?.streaming;
+    this.o.language = language;
+    if (!busy) return;
+    this.todo.unshift(...this.stopTurn());
+    this.speak("language", ask.language(LANGUAGES[language].english));
+  }
+
+  private async open(question: string) {
+    const turn = ++this.opening;
+    this.facts = "";
+    this.enter("thinking");
+    const student = this.o.student ?? "";
+    // Material is searched first: a lesson about a paper cannot begin with a guess.
+    const own = this.o.tools?.material;
+    if (this.o.fromMaterial && own) this.facts = quote(await this.collect("material", question, 6000));
+    if (turn !== this.opening || this.phase === "over") return;
+    this.makePlan(question, student);
+    this.speak("opening", ask.opening(question, this.facts, student));
+  }
+  private opening = 0;
+
+  /** Runs a tool and remembers where its facts come from. */
+  private async collect(name: ToolName, query: string, limit: number, signal?: AbortSignal): Promise<Source[]> {
+    const run = this.o.tools?.[name];
+    if (!run) return [];
+    await this.hooks.run("tool:before", { name, query });
+    const time = AbortSignal.timeout(limit);
+    const found = await run(query, signal ? AbortSignal.any([signal, time]) : time).catch(() => []);
+    if (found.length) this.o.onSources?.(found);
+    await this.hooks.run("tool:after", { name, query, result: `${found.length} found` });
+    return found;
+  }
+
+  /** Looks things up beforehand when the subject needs more than general knowledge. */
+  private async research(question: string, signal: AbortSignal): Promise<string> {
+    if (this.facts || !this.o.tools?.search) return this.facts;
+    const { needs } = await decide(this.o.route(), question, {
+      needs: {
+        type: "noul", instructions: "Does a correct lesson about this need facts that must be looked up?",
+        criteria: { true: "Recent events, current numbers, laws, prices, living people, products, or little known details", false: "School or university knowledge that has been settled for years" },
+      },
+    }, AbortSignal.any([signal, AbortSignal.timeout(1500)])).catch(() => ({ needs: { noul: 0 } }));
+    if (needs.noul < 0.55) return "";
+    return (this.facts = quote(await this.collect("search", question, 6000, signal)));
   }
 
   end() {
+    this.opening++;
+    this.sketching.abort();
     clearTimeout(this.patience);
     this.planning?.abort();
     this.turn?.abort.abort();
@@ -118,11 +204,10 @@ export class Tutor {
       this.plan = null;
       this.todo = [];
       this.question = text;
-      this.makePlan(text);
-      return this.speak("opening", ask.opening(text));
+      return void this.open(text);
     }
     this.todo.unshift(...cutOff);
-    this.speak("interruption", ask.interruption(text, describe(this.drawn)));
+    this.speak("interruption", ask.interruption(text, describe(this.drawn), this.takeDrew()));
   }
 
   private release() {
@@ -163,8 +248,9 @@ export class Tutor {
       understood = await decide(this.o.route(), `Lesson: ${this.question}\nTeacher asks: ${asked}\nStudent answers: ${text}`, {
         right: { type: "noul", instructions: "Does the answer show that the student understood?", criteria: { true: "The reasoning is right, even if the words are loose", false: "Wrong, a guess without a reason, or does not know" } },
       }, AbortSignal.timeout(1200)).then((a) => a.right.noul, () => null);
+      if (understood !== null) this.o.onUnderstood?.(asked, understood);
     }
-    this.speak("reply", ask.reply(text, understood));
+    this.speak("reply", ask.reply(text, understood, this.takeDrew()));
   }
   private lastQuestion = "";
 
@@ -201,12 +287,13 @@ export class Tutor {
     return !!this.planning && !this.turn?.asked;
   }
 
-  private makePlan(question: string) {
+  private makePlan(question: string, student: string) {
     this.planning?.abort();
     const abort = new AbortController();
     this.planning = abort;
     this.planFailed = false;
-    plan(this.o.route(), question, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: "sarvam-105b", usage }))
+    this.research(question, abort.signal)
+      .then((facts) => plan(this.o.route(), question, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: "sarvam-105b", usage }), facts, student))
       .then((p) => {
         if (abort.signal.aborted) return;
         this.plan = p;
@@ -224,7 +311,7 @@ export class Tutor {
   private next() {
     if (this.held || !this.turn || this.turn.streaming || this.turn.asked || this.o.conductor.pending > 2) return;
     const section = this.todo.shift();
-    if (section && this.plan) return this.speak("section", ask.section(section, this.plan, !this.todo.length, !!section.again), section);
+    if (section && this.plan) return this.speak("section", ask.section(section, this.plan, !this.todo.length, !!section.again, this.facts), section);
     if (this.planFailed) {
       this.planFailed = false;
       this.speak("rest", ask.rest());
@@ -302,13 +389,9 @@ export class Tutor {
     await this.hooks.run("turn:after", { reason: turn.reason, script: part, firstWord, total: performance.now() - began });
     if (tool) {
       const { name, query } = tool;
-      await this.hooks.run("tool:before", { name, query });
-      const run = this.o.tools?.[name];
-      let result = "Nothing was found.";
-      if (run) result = await run(query, AbortSignal.any([signal, AbortSignal.timeout(8000)])).catch(() => "The search did not work.");
+      const found = await this.collect(name, query, 8000, signal);
       if (signal.aborted) return;
-      const after = await this.hooks.run("tool:after", { name, query, result });
-      this.messages.push({ role: "user", content: ask.tool(name, query, after.result) });
+      this.messages.push({ role: "user", content: ask.tool(name, query, quote(found) || "Nothing was found. Say so and teach from what you know for certain.") });
       turn.answer = null;
       turn.script += "\n";
       return this.write(turn, depth + 1);
@@ -326,7 +409,10 @@ export class Tutor {
         if (e.type === "beat") {
           if (e.beat.say) turn.beats.add(e.beat.id);
           this.o.conductor.add({ ...e.beat, marks: [...e.beat.marks] });
-        } else this.o.conductor.mark(e.beat, e.mark);
+        } else {
+          if (e.mark.kind === "sketch") this.sketch(e.mark.id, e.mark.brief);
+          this.o.conductor.mark(e.beat, e.mark);
+        }
       }
       if (line.type === "ask") {
         turn.asked = true;
@@ -334,6 +420,12 @@ export class Tutor {
       }
     }
     return null;
+  }
+
+  /** Starts as soon as the line is written, long before the pen gets there. */
+  private sketch(id: string, brief: string) {
+    illustrate(this.o.route(), brief, this.question, this.sketching.signal, (usage) => void this.hooks.run("usage", { model: "glm5.3", usage }))
+      .then((s) => this.o.onSketch?.(id, s), () => { if (!this.sketching.signal.aborted) this.o.onSketch?.(id, { shapes: [{ kind: "label", points: [[10, 200]], pen: "ink", text: brief.slice(0, 60) }] }); });
   }
 
   /** The start of the lesson and its latest part: the model has room for 32,000 tokens. */

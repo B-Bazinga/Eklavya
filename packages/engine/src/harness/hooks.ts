@@ -30,7 +30,7 @@ export class Hooks {
 }
 
 /** Rupees per million tokens, from Sarvam's price list on 26 December 2026. */
-const PRICES: Record<string, [number, number]> = { "sarvam-105b": [10, 25], "sarvam-105b-conversations": [10, 25] };
+const PRICES: Record<string, [number, number]> = { "sarvam-105b": [10, 25], "sarvam-105b-conversations": [10, 25], "glm5.3": [126, 390], "glm5.3-flash": [13.5, 45] };
 
 /** Counts what a lesson costs in text and stops it at a limit. */
 export function costLimit(rupees: number) {

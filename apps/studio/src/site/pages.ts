@@ -23,7 +23,7 @@ export const PAGES: Page[] = [
     parts: [
       { title: "Your first lesson", blocks: [
         steps("Open [Eklavya](/learn).", "Write what you want to understand, or press the feather and say it.", "Listen and watch. The teacher talks and draws at the same time.", "Interrupt whenever something is unclear. That is what it is for."),
-        image("home", "The first page: ask on the left, go on with your last lesson on the right, your library below."),
+        image("home", "The first page: ask here, scroll down for your library."),
       ] },
       { title: "Free lessons and your own key", blocks: [
         p("On the website you have a few free lessons a day. For more, use a key of your own from [Sarvam](https://indus.sarvam.ai), the company in Bengaluru whose models do the hearing, thinking and speaking. A new account there comes with some free credit."),
@@ -37,8 +37,12 @@ export const PAGES: Page[] = [
     slug: "talking", title: "Talk and interrupt", group: "Learn", intro: "You can speak, type, or do both in the same lesson.",
     parts: [
       { title: "Ways to ask", blocks: [
-        table(["Press the feather", "The microphone stays on, and you can talk at any time."], ["Hold space", "You are heard only while you hold the key."], ["Just type", "The text field opens with your first letter."]),
+        table(["Press the feather", "The microphone stays on, and you can talk at any time."], ["Tap space", "The same, from the keyboard."], ["Hold space", "You are heard only while you hold the key."], ["Ctrl + Shift + E", "In the Windows app: brings the teacher up from any other program, listening."], ["Just type", "The text field opens with your first letter."]),
+        p("While you speak, the feather grows and moves with your voice, so you can see that you are heard."),
         p("The first time, your browser asks whether Eklavya may use the microphone."),
+      ] },
+      { title: "How a lesson begins", blocks: [
+        p("Not with a lecture. You get the heart of the matter in a few sentences, and then a question about what you need: the why, the how, or only what the exam wants. Your answer decides what comes next."),
       ] },
       { title: "Interrupting", blocks: [
         p("Say something while the teacher talks. The voice stops in the middle of the word and the pen in the middle of the line. You get your answer on the same board, and the lesson goes on from where it was."),
@@ -63,8 +67,13 @@ export const PAGES: Page[] = [
         p("Some things have to be seen as they are. Then the teacher looks for a free picture on Wikipedia and Wikimedia Commons. A model looks at what was found and takes the one that fits, or none. If none fits, the thing is drawn instead."),
         p("Who made a picture stands below it, and with a link under **Sources** in the study kit. If you prefer drawings only, choose **Only draw** in **Settings**, under **Teacher**."),
       ] },
-      { title: "Your own picture", blocks: [
-        p("Drop a photo on the board, paste it with Ctrl + V, or use the paper clip in the text field. It is put on the board, and the teacher looks at it and can answer questions about it."),
+      { title: "Add a picture yourself", blocks: [
+        p("Press the picture button beside the feather. There are three ways:"),
+        table(["From the web", "Write what you want to see and choose one of the free pictures that were found."], ["Draw it for me", "The thing you describe is drawn on the board in ink."], ["From your device", "A photo or a screenshot. You can also drop it on the board or paste it."]),
+        p("The teacher knows what you added, and you can ask about it."),
+      ] },
+      { title: "Move, resize, remove", blocks: [
+        p("Click a picture or a drawing. Drag it to where you want it, pull its corner to make it larger or smaller, or press **Remove**. It stays that way in your notes and when you open the lesson again."),
       ] },
       { title: "Draw yourself", blocks: [
         p("Press the pencil and draw. Circle a part and ask \"What is this?\", or draw your answer and ask whether it is right. Ctrl + Z takes back your last line."),
@@ -75,7 +84,7 @@ export const PAGES: Page[] = [
     slug: "books", title: "Learn from your own book", group: "Learn", intro: "Bring the chapter you are stuck on, and be taught from it.",
     parts: [
       { title: "Bring it in", blocks: [
-        steps("Drop the file anywhere on the page, or press the paper clip.", "Wait until its pages have been read.", "Ask what you want to know from it."),
+        steps("Drop the file anywhere on the page, or press the paper clip.", "Write what you want from it, or just **Teach me this**, and send it. You don't have to wait.", "While the pages are being read, the teacher asks what you need it for.", "Then you get the core of it, and go on from there together."),
         p("PDFs, scans, photos of pages and text files all work."),
         note("On the website a file can have 4 MB. For larger ones use the Windows app, or bring only the chapter."),
       ] },
@@ -122,18 +131,18 @@ export const PAGES: Page[] = [
     slug: "windows", title: "The Windows app", group: "Use it", intro: "The same teacher in a window of its own.",
     parts: [
       { title: "Install it", blocks: [steps(`Download the newest version from [the releases page](${RELEASES}).`, "Open the file and follow it.", "Paste your Sarvam key when the settings open."), note("Windows may warn you, because the app is new and not signed. Press **More info**, then **Run anyway**, if you downloaded it from the page above.")] },
-      { title: "What is different", blocks: [list("It needs a key of your own. There are no free lessons in the app.", "Windows keeps the key encrypted.", "Large books can be read.", "Lessons in the app and in your browser are kept apart.")] },
+      { title: "What is different", blocks: [list("It needs a key of your own. There are no free lessons in the app.", "Windows keeps the key encrypted.", "Ctrl + Shift + E brings it up from any other program, listening.", "Large books can be read.", "Lessons in the app and in your browser are kept apart.")] },
     ],
   },
   {
     slug: "keys", title: "Keyboard", group: "Use it", intro: "You can do nearly everything without the mouse.",
-    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Space, held", "Talk while you hold it"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card"], ["Ctrl + .", "Show delays and cost"])] }],
+    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Space", "Tap it to turn the microphone on or off, or talk while you hold it"], ["Ctrl + Shift + E", "Windows app: talk to the teacher from any program"], ["Delete", "Remove the chosen picture"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card"], ["Ctrl + .", "Show delays and cost"])] }],
   },
   {
     slug: "your-data", title: "Your data", group: "Use it", intro: "What stays with you, and what has to leave.",
     parts: [
       { title: "What stays on your device", blocks: [p("Lessons, voices, notes, cards, books, pictures and your key. There are no accounts, no tracking and no advertising.")] },
-      { title: "What is sent", blocks: [table(["To Sarvam", "What you say, type, draw and upload, so that it can be answered."], ["To Exa and Wikipedia", "Search words, when the teacher looks something up."], ["To Wikipedia and Wikimedia", "Words for a picture, when one is wanted."]), p("With the free lessons, these calls go through the server of this website. It counts what you used today and does not keep what you say.")] },
+      { title: "What is sent", blocks: [table(["To Sarvam", "What you say, type, draw and upload, so that it can be answered."], ["To Exa and Wikipedia", "Search words, when the teacher looks something up."], ["To Wikipedia and Wikimedia", "Words for a picture, when you or the teacher want one."]), p("With the free lessons, these calls go through the server of this website. It counts what you used today and does not keep what you say.")] },
       { title: "What the teacher remembers", blocks: [p("Questions that were hard for you, so that they are explained with more care. You can read and remove them in **Settings**, under **Your data**. There you can also delete everything on this device.")] },
       { title: "If you clear your browser", blocks: [p("Then your lessons are gone too, because they exist only there. Export what you want to keep.")] },
     ],
@@ -165,6 +174,7 @@ export const PAGES: Page[] = [
   {
     slug: "whats-new", title: "What is new", group: "Behind it", intro: "Every version and what it brought.",
     parts: [
+      { title: "0.3.0", blocks: [p("26 December 2026"), list("**Lessons begin as a conversation**: the core first, then what you need.", "**Teach me this** starts at once, while your file is still being read.", "**Add pictures** from the web, have them drawn, and move or resize them on the board.", "**Better drawings**: brush lines, soft colour and eighty small ink pictures instead of boxes.", "The feather grows and moves with your voice. Tap space to talk, or press Ctrl + Shift + E in the Windows app.", "A new first page beside a lotus lake, with your library below it.", "A new landing page, with a lesson you can watch and interrupt.")] },
       { title: "0.2.0", blocks: [p("26 December 2026"), list("**A library** on the first page, with every lesson, note, card, quiz, podcast, drawing and book.", "**Real pictures** on the board, and your own when you drop or paste them.", "**Practise** goes through the waiting cards of all lessons.", "Notes, cards and quizzes open on a page of their own.", "A new look: drawings in one ink, lettering by hand, and the peacock feather as the logo.", "**Day and night**, which follow your computer until you choose one.", "Settings open in a window of their own, with the speed of the voice and the look.", "Three example lessons to look around in.", "These docs.")] },
       { title: "0.1.0", blocks: [p("26 December 2026"), list("The first version: a teacher that talks, draws, listens and stops when you interrupt.", "Eleven languages.", "Lessons from your own books, and web search with sources.", "Notes, cards, a podcast and a quiz from every lesson.", "The Windows app.")] },
     ],

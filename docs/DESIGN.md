@@ -21,7 +21,6 @@ Two grounds, one set of pens.
 
 | Token | Day | Night | Use |
 |---|---|---|---|
-| `pen` | `#0A5A78` | `#6FD0E2` | Lettering |
 | `ground` | `#FCFDFD` | `#111917` | Canvas |
 | `raised` | `#FFFFFF` | `#1A2421` | Drawers, menus |
 | `ink` | `#14201D` | `#EEF3F0` | Text, main pen |
@@ -41,6 +40,8 @@ Buttons are ink, not coloured. Colour in the interface only ever comes from the 
 
 ## 3. Type
 
+**Rozha One** by Indian Type Foundry for headlines: a fat, sharp display face drawn for Latin and Devanagari together. Noto Serif stands in for the other scripts.
+
 **Anek** by Ek Type in Mumbai, for the whole interface. It is one family drawn for Latin and all ten Indian scripts we speak, so Tamil and English sit together as equals and not as a fallback. Variable weight and width: wide and light for large lines, normal for text.
 
 **The teacher's hand:** Kalam for Latin and Devanagari, by Indian Type Foundry, drawn from real handwriting. For the other scripts, the closest open handwriting face; where none is good enough, Anek at a light weight. Formulas in KaTeX, code in a monospaced face.
@@ -50,14 +51,16 @@ Interface sizes: 13, 15, 18, 24, 40, 72. Line height 1.5 for reading, 1.0 for di
 ## 4. The three moments
 
 ### Before
-The first page is a place, not an empty sheet. On top a drawn land: a boy under a banyan, the orb as the sun. In its sky one handwritten line, "What shall we learn?", which changes language every few seconds, the question field, and three suggestions. Below follows the library. Anything can be dropped anywhere.
+The first page is a place, not an empty sheet: a lotus lake with cranes and a peacock, drawn in ink. The orb floats above it, with one question, "What shall we learn?", the field, and three suggestions. The library lies below, one scroll away. Anything can be dropped anywhere.
 
-- **Somebody new** finds Eklavya and his teacher of clay under the land, with an offer to put three example lessons there.
-- **Somebody who comes back** finds the last lesson and the waiting cards right under the grass.
+- **Somebody new** finds a weaver bird building its nest where the library will be, with an offer to put three example lessons there.
+- **Somebody who comes back** finds the last lesson and the waiting cards first.
 - **The library** has seven shelves: Lessons, Notes, Cards, Quizzes, Podcasts, Drawings, Books. Each kind looks like what it is: a lesson is a small board, notes are a sheet, cards are a stack. The pictures of boards are drawn from the stored lesson, never from screenshots. One search field looks through everything.
 
 ### During
-The orb moves down to the edge and becomes 84 px: the same object travelling, not a new one. Above it, the current sentence as a caption, spoken words in ink and coming words in grey. To its sides four quiet buttons: microphone, type, pen, add material. Top left the mark and the lesson's name. Top right language and study kit. On the left edge short ticks for the sections of the lesson, with names on hover. After three seconds without the mouse everything but orb and caption fades to 0.
+**A conversation, not a lecture.** The teacher gives the core in a few sentences and asks what is needed. The answer changes the plan. With a file, the talk begins while the pages are still being read.
+
+The orb moves down to the edge and becomes 84 px: the same object travelling, not a new one. Above it, the current sentence as a caption, spoken words in ink and coming words in grey. To its sides quiet buttons: microphone, pen, picture, type, add material, study kit. While the student speaks, the orb grows and its outline follows three bands of the voice. Top left the mark and the lesson's name. Top right language and study kit. On the left edge short ticks for the sections of the lesson, with names on hover. After three seconds without the mouse everything but orb and caption fades to 0.
 
 ### After
 The view moves out until the whole board is visible. The orb says one sentence. The study kit slides in from the right with notes and cards already there.
@@ -74,17 +77,20 @@ The view moves out until the whole board is visible. The orb says one sentence. 
 | Muted | Colour drains to ink | Microphone off |
 | Trouble | One ring breaks, with a sentence that says what happened | Error |
 
-Hold space: talk (for noisy rooms). Escape: stop the teacher; pressed again, it closes the drawer. The microphone has its own button beside the orb. Ctrl and the full stop show the measured delays and the cost of the lesson.
+Tap space: microphone on or off. Hold space: talk (for noisy rooms). Ctrl, Shift and E in the Windows app: up from any program, listening. Escape: stop the teacher; pressed again, it closes the drawer. The microphone has its own button beside the orb. Ctrl and the full stop show the measured delays and the cost of the lesson.
 
 ## 6. The board
 
 - Panels sit side by side, 1120 x 720 board units, like a long blackboard. Two columns, 56 units of air between blocks.
 - Titles 44, text 26, labels 22 board units. Nothing smaller than 18, so everything is readable at normal zoom.
 - One main idea per panel. A new idea gets a new panel.
-- Lines are slightly rough (roughness 0.8 to 1.2). Enough to feel drawn, not enough to look messy.
-- Fills are light hatching or a flat tint at 10 %.
+- **A drawing makes a point.** Its form follows the thought: a cycle for what returns, a balance for what weighs, a path for what travels. Boxes in a row are the last choice.
+- **Things look like themselves.** Eighty small ink drawings (sun, eye, cell, coins ...) stand where a box with a word would stand.
+- Lines are brush strokes: they swell, thin out and never quite close. Nodes sit a little off the grid and arrows swoop.
+- Colour is a loose wash that does not meet its outline. Shadows are hatched.
 - The pen tip is visible while it writes: a small dot in the pen's colour. No drawn hand.
-- Pictures hang between four turmeric corners, like in an album, with a caption by hand and their maker in small type. They appear like a print in its bath, from faint to clear.
+- Pictures have no frame. A caption by hand and their maker in small type stand below. They appear like a print in its bath, from faint to clear.
+- The student can add pictures from the web or the device, or have one drawn, and move, resize and remove any of them.
 - What is being talked about gets a highlighter stroke that fades after the sentence.
 
 ## 7. Study kit
@@ -121,30 +127,22 @@ Short, warm, no exclamation marks. The teacher is "the teacher", never "AI assis
 
 ## 10. Landing page
 
-**Teach yourself anything.** The story is that Eklavya taught himself, not that he was turned away. One page, one ink:
+One idea: show the teacher at work, once and properly.
 
-- **Lettering and drawings** hold only shape and take the colour of the page. Words are brush lettering, drawings are pen hatching, both traced into vector shapes. People are cut out of paper, so that a face stays a face at night and stands in front of the letters.
-- **One word per part**, very large, beside one short paragraph. Nothing else competes with it.
-- **The feather is the only thing in full colour**: the logo, and the orb.
+1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL). Only the peacock has colour, the leaves move a little, and a feather's eye of colour follows the pointer. "Powered by Sarvam" stands under the buttons.
+2. **A teacher that draws while it talks**: the application itself in a window, with four short scenes: ask, interrupt, see the real thing, bring your page. In the second the visitor can interrupt too.
+3. **No question is too small to ask**: the sentence changes its script, letter by letter, through eleven languages.
+4. **What stays**: the real library, with three lessons to open.
+5. **Questions**, answered in a line or two.
+6. **The land**: every page ends in a sky with the links in it, and a banyan below. The sun turns the whole page to night when it is pressed, the moon turns it back.
 
-1. **Teach yourself anything**: the archer in front of the words. Two buttons.
-2. **He taught himself**: Eklavya and the teacher of clay.
-3. **Ask**: a real lesson draws itself. It says that it is an example without sound.
-4. **Interrupt**: a lesson that can be stopped with one of three questions.
-5. **Look**: a real picture on the board, and a page of a book that becomes a drawing.
-6. **It speaks the language you think in**: one sentence in eleven scripts.
-7. **Practise**: an arrow flies along the line of the one before. Notes, cards, podcast, quiz.
-8. **Keep**: the real library, with three lessons to open. It stands in front of the word.
-9. **Yours**: which Sarvam model does what, and six short answers.
-10. **The land**: every page ends in a sky with the links in it, and the banyan below. The sun turns the whole page to night when it is pressed, the moon turns it back.
-
-The app begins in the same land. The orb is its sun, the question stands in its sky, the library lies under its grass.
+The artwork is nature in ink, in the manner of old natural history plates: birds, trees, water, no people in the main scenes.
 
 **Day and night** follow the computer until one is chosen. The change grows in a circle out of what was pressed.
 
 **Docs** live at `/docs`: contents on the left with a search field ("/" jumps there), one page in the middle, "On this page" on the right, "Next" at the end. They are for people who learn, not for programmers. The last page lists what is new in each version.
 
-Artwork is generated with Gemini from the prompts in `design/assets/PROMPTS.md` and traced with `tools/ink.mjs`. The lessons on this page are written in advance and silent.
+Artwork is generated with Gemini from the prompts in `design/assets/PROMPTS.md` and traced with `tools/ink.mjs`, `tools/doodles.mjs` and `tools/sentences.mjs`. The lessons on this page are written in advance and silent.
 
 ## 11. Sizes and access
 

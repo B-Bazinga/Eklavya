@@ -53,6 +53,16 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 23 | Settings as a pop-up | Works by keyboard and on phones | Done |
 | 24 | Longer landing page, footer, docs | Every link leads somewhere | Done |
 
+## Third look, 26 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 25 | Landing page around one live demo, printed painting, changing scripts | Holds at every width, day and night | Done |
+| 26 | Conversation before lesson, talk while a file is read | The teacher asks before it explains at length | Done against the stand-in |
+| 27 | Drawings by brush, with pictograms and washes | No boxes where a thing could be shown | Done, quality of the model's own drawings open |
+| 28 | Pictures from the web, drawn, or from the device, free to arrange | Kept after a restart | Done |
+| 29 | Orb that follows the voice, shortcuts | Tap and hold space, Ctrl + Shift + E | Done, not tried with a real microphone |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

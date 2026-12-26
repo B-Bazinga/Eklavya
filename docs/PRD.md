@@ -48,6 +48,9 @@ Reference points: NotebookLM has excellent secondary material but no teacher at 
 | R12 | Landing page and docs | Explain the product by showing it, on any screen size |
 | R13 | First page with a library: every lesson and everything made from it, each reachable directly | Notes, cards, quiz, podcast and drawings open with one click; search finds words that were said |
 | R14 | Real pictures on the board, and the student's own | A fitting free picture appears with its maker, or a drawing if there is none |
+| R15 | The student adds pictures from the web or the device, or has one drawn, and arranges them | Placed, moved, resized and removed; still so after a restart |
+| R16 | A lesson begins as a conversation | The core and one question come before any longer explanation |
+| R17 | "Teach me this" with a file starts at once | The teacher speaks before the file has been read |
 
 ### Later
 

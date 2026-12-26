@@ -71,6 +71,12 @@ export class ChalkReader {
     return this.code ? [...out, ...this.closeCode()] : out;
   }
 
+  /** Forgets a line that was begun but is not wanted any more. */
+  discard() {
+    this.buffer = "";
+    this.code = null;
+  }
+
   /** Everything on the board, for telling the teacher what it can point at. */
   marks(): Mark[] {
     return [...this.known.values()];

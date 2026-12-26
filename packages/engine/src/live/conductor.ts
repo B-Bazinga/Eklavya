@@ -89,6 +89,11 @@ export class Conductor {
     return this.queue.length > 0;
   }
 
+  /** Sentences that are not finished yet. */
+  get pending() {
+    return this.queue.length;
+  }
+
   add(beat: Beat) {
     this.queue.push({
       beat, marks: [...beat.marks], pieces: [], scheduled: 0, sound: 0, complete: !beat.say, requested: !beat.say,

@@ -25,6 +25,11 @@ export class BeatMaker {
     return this.open(line.text, line.type === "ask");
   }
 
+  /** Marks that come now belong to a new beat. */
+  close() {
+    this.current = null;
+  }
+
   private open(say: string, ask = false): BeatEvent[] {
     this.current = ask ? { id: this.nextId++, say, marks: [], ask } : { id: this.nextId++, say, marks: [] };
     return [{ type: "beat", beat: this.current }];

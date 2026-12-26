@@ -12,12 +12,14 @@
     "types": "tsc --noEmit -p .",
     "check": "tsc --noEmit -p . && vitest run && vite build apps/studio"
   },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2",
-    "ws": "^8.23.4"
+    "vitest": "^5.1.2"
   }
 }

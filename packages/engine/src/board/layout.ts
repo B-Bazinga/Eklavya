@@ -322,10 +322,10 @@ export class Layout {
         const [cx, cy] = mid(c.box);
         const at = (i: number): Point => {
           const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-          return [cx + 212 * Math.cos(angle), cy + 172 * Math.sin(angle)];
+          return [cx + (290 - w / 2) * Math.cos(angle), cy + (215 - h / 2) * Math.sin(angle)];
         };
-        const f = this.fit(mark.text, 134, 60, [23, 20, 18, 16]);
-        const [w, h] = [150, 70];
+        const [w, h] = n > 4 ? [142, 58] : [150, 70];
+        const f = this.fit(mark.text, w - 14, h - 8, [23, 20, 18, 16]);
         const cell = (i: number): Box => ({ x: at(i)[0] - w / 2, y: at(i)[1] - h / 2, w, h });
         const box = cell(mark.index);
         const items: Item[] = [
@@ -333,12 +333,14 @@ export class Layout {
           ...this.lines(f.lines, box.x + w / 2, box.y + (h - f.lines.length * f.size * LEAD) / 2 + f.size * 0.13, f.size, "ink", "middle"),
         ];
         const link = (from: number, to: number) => {
-          const [p, q] = [cell(from), cell(to)];
-          const points = bend(border(p, mid(q), 8), border(q, mid(p), 10), n === 2 ? -60 : -16);
+          // Along the circle, from where it leaves one box to where it meets the next.
+          const outside = ([x, y]: Point, b: Box, air: number) => x < b.x - air || x > b.x + b.w + air || y < b.y - air || y > b.y + b.h + air;
+          const way = Array.from({ length: 61 }, (_, i) => at(from + i / 60)).filter((p) => outside(p, cell(from), 6) && outside(p, cell(to), 9));
+          const points = [0, 0.33, 0.67, 1].map((k) => way[Math.round(k * (way.length - 1))]!);
           items.push({ t: "line", points, pen: "peacock", width: 2.2, curved: true }, head(points, "peacock"));
         };
         if (mark.index > 0) link(mark.index - 1, mark.index);
-        if (mark.index === n - 1) link(n - 1, 0);
+        if (mark.index === n - 1) link(n - 1, n);
         return done(box, items, c.panel);
       }
       case "timeline": {

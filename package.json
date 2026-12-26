@@ -1,0 +1,21 @@
+{
+  "name": "eklavya",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "pnpm --filter @eklavya/studio dev",
+    "build": "pnpm --filter @eklavya/studio build",
+    "test": "vitest run",
+    "types": "tsc --noEmit -p .",
+    "check": "pnpm types && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

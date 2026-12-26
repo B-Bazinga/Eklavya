@@ -28,6 +28,9 @@ export type View = { x: number; y: number; k: number };
 
 const seedOf = (id: string) => [...id].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % 2 ** 30 + 1;
 
+/** Names of clip paths count for the whole page, on which there can be several boards. */
+let clips = 0;
+
 export class BoardView {
   private root: SVGGElement;
   private under: SVGGElement;
@@ -36,7 +39,6 @@ export class BoardView {
   private tip: SVGCircleElement;
   private defs: SVGDefsElement;
   private active: Active[] = [];
-  private clip = 0;
   private boxes: Box[] = [];
   /** Everything on the board, for exports. */
   readonly drawings: Drawing[] = [];
@@ -146,7 +148,7 @@ export class BoardView {
       const p = Math.min(1, Math.max(0, (now - a.start) / a.duration));
       let done = p * a.total;
       for (const s of a.strokes) {
-        const part = Math.min(1, Math.max(0, done / s.weight));
+        const part = p === 1 ? 1 : Math.min(1, Math.max(0, done / s.weight));
         s.show(part);
         if (part > 0 && part < 1) [tip, pen] = [s.tip?.(part) ?? tip, a.pen];
         done -= s.weight;
@@ -251,7 +253,7 @@ export class BoardView {
     el.textContent = item.text;
     let box: DOMRect | null = null;
     let rect: SVGRectElement | null = null;
-    const id = `w${++this.clip}`;
+    const id = `w${++clips}`;
     return {
       weight: item.text.length * item.size * 0.8,
       show: (p) => {

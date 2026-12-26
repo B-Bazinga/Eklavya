@@ -2,7 +2,7 @@
  * The way to Sarvam. With a key the page talks to Sarvam directly; without one
  * something in between adds it (the desktop app, the demo gateway, the dev server).
  */
-export type Route = { http: string; ws: string; key?: string };
+export type Route = { http: string; ws: string; key?: string; /** Way to Document AI, where it is another one. */ files?: string };
 
 export const DIRECT = { http: "https://api.sarvam.ai", ws: "wss://api.sarvam.ai" } as const;
 

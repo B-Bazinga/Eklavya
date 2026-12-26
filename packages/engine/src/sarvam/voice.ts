@@ -12,6 +12,8 @@ export class BulbulVoice implements Voice {
   readonly rate = 24000;
   language: Language = "en-IN";
   pace = 0.95;
+  /** Another speaker than the teacher of this language. */
+  speaker: string | null = null;
   private ws: WebSocket | null = null;
   private opened: Promise<WebSocket> | null = null;
   private configured = "";
@@ -65,7 +67,7 @@ export class BulbulVoice implements Voice {
 
   private configure(ws: WebSocket) {
     const data = {
-      language_code: this.language, speaker: LANGUAGES[this.language].voice, speech_sample_rate: String(this.rate),
+      language_code: this.language, speaker: this.speaker ?? LANGUAGES[this.language].voice, speech_sample_rate: String(this.rate),
       output_audio_codec: "linear16", pace: this.pace, min_buffer_size: 30, max_chunk_length: 200,
     };
     const next = JSON.stringify({ type: "config", data });

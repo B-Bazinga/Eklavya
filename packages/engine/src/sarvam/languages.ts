@@ -1,16 +1,16 @@
-/** Languages the teacher can speak, with a voice that suits teaching. */
+/** Languages the teacher can speak, with a voice that suits teaching and a second one for the podcast. */
 export const LANGUAGES = {
-  "en-IN": { name: "English", english: "English", voice: "simran_en_edtech" },
-  "hi-IN": { name: "हिन्दी", english: "Hindi", voice: "ritu_hi_edtech" },
-  "bn-IN": { name: "বাংলা", english: "Bengali", voice: "roopa_bn_conversational" },
-  "ta-IN": { name: "தமிழ்", english: "Tamil", voice: "meenakshi_ta_narration" },
-  "te-IN": { name: "తెలుగు", english: "Telugu", voice: "kavitha_te_narration" },
-  "mr-IN": { name: "मराठी", english: "Marathi", voice: "mrunal_mr_narration" },
-  "gu-IN": { name: "ગુજરાતી", english: "Gujarati", voice: "pooja_gu_conversational" },
-  "kn-IN": { name: "ಕನ್ನಡ", english: "Kannada", voice: "chaitra_kn_narration" },
-  "ml-IN": { name: "മലയാളം", english: "Malayalam", voice: "anagha_ml_companion" },
-  "pa-IN": { name: "ਪੰਜਾਬੀ", english: "Punjabi", voice: "harpreet_pa_narration" },
-  "od-IN": { name: "ଓଡ଼ିଆ", english: "Odia", voice: "jyotirmayee_or_edtech" },
+  "en-IN": { name: "English", english: "English", voice: "simran_en_edtech", second: "dev_en_conversational" },
+  "hi-IN": { name: "हिन्दी", english: "Hindi", voice: "ritu_hi_edtech", second: "kabir_hi_conversational" },
+  "bn-IN": { name: "বাংলা", english: "Bengali", voice: "roopa_bn_conversational", second: "arnab_bn_conversation" },
+  "ta-IN": { name: "தமிழ்", english: "Tamil", voice: "meenakshi_ta_narration", second: "vijay_ta_narration" },
+  "te-IN": { name: "తెలుగు", english: "Telugu", voice: "kavitha_te_narration", second: "raviteja_te_narration" },
+  "mr-IN": { name: "मराठी", english: "Marathi", voice: "mrunal_mr_narration", second: "soham_mr_narration" },
+  "gu-IN": { name: "ગુજરાતી", english: "Gujarati", voice: "pooja_gu_conversational", second: "bhavik_gu_conversation" },
+  "kn-IN": { name: "ಕನ್ನಡ", english: "Kannada", voice: "chaitra_kn_narration", second: "prajwal_kn_narration" },
+  "ml-IN": { name: "മലയാളം", english: "Malayalam", voice: "anagha_ml_companion", second: "midhun_ml_companion" },
+  "pa-IN": { name: "ਪੰਜਾਬੀ", english: "Punjabi", voice: "harpreet_pa_narration", second: "anand_pa_conversation" },
+  "od-IN": { name: "ଓଡ଼ିଆ", english: "Odia", voice: "jyotirmayee_or_edtech", second: "debasish_or_narration" },
 } as const;
 export type Language = keyof typeof LANGUAGES;
 

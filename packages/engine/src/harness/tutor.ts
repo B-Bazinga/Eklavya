@@ -27,6 +27,8 @@ export type TutorOptions = {
   student?: string;
   /** The student uploaded something, so the lesson is taught from it. */
   fromMaterial?: boolean;
+  /** Something that is still being read. The talk begins meanwhile. `ready` answers whether it could be read. */
+  opening?: { name: string; ready: Promise<boolean> } | null;
   onSketch?(id: string, sketch: Sketch): void;
   /** A picture is wanted. Whoever cannot find one calls `drawInstead`. */
   onPicture?(id: string, query: string, caption: string): void;
@@ -44,6 +46,8 @@ export type TutorOptions = {
 
 type Turn = { abort: AbortController; reason: string; section: (Section & { again?: boolean }) | null; script: string; spoken: number; beats: Set<number>; streaming: boolean; asked: boolean; from: number; answer: Message | null };
 
+/** Turns that end with a question which is no test. */
+const CHAT = new Set(["meet", "opening", "crux"]);
 const TEACHER = "sarvam-105b-conversations";
 /** Words that mean "go on". Known ones need no model. */
 const AGREE = /^(h+m+|m+h*m*|uh ?huh|ok(ay)?|yes|yeah|right|got it|i see|go on|continue|carry on|haan?( ji)?|ji( haan)?|achh?a|theek hai|sahi|samajh gay[ai]|हम्म*|हाँ( जी)?|हां( जी)?|जी( हाँ| हां)?|अच्छा|ठीक( है)?|सही( है)?|ओके|समझ गय[ाी]|होय|हो|बरं|சரி|ஆமா|ஆம்|ఓకే|సరే|అవును|হ্যাঁ|আচ্ছা|ঠিক আছে|ಸರಿ|ಹೌದು|ശരി|അതെ|હા|બરાબર|ਹਾਂ|ਠੀਕ ਹੈ|ହଁ|ଠିକ ଅଛି)[\s.!,।]*$/iu;
@@ -152,8 +156,16 @@ export class Tutor {
     const turn = ++this.opening;
     this.complete = false;
     this.facts = "";
+    this.wish = "";
+    this.book = null;
     this.enter("thinking");
     const student = this.o.student ?? "";
+    const { opening } = this.o;
+    if (opening) {
+      this.o.opening = null;
+      this.o.fromMaterial = true;
+      return this.meet(question, opening.name, opening.ready);
+    }
     // Material is searched first: a lesson about a paper cannot begin with a guess.
     const own = this.o.tools?.material;
     if (this.o.fromMaterial && own) this.facts = quote(await this.collect("material", question, 6000));
@@ -162,6 +174,43 @@ export class Tutor {
     this.speak("opening", ask.opening(question, this.facts, student));
   }
   private opening = 0;
+  /** What the student said they need. */
+  private wish = "";
+  /** Material that is being read, or was read and has not been talked about. */
+  private book: "reading" | "read" | null = null;
+
+  /** The student brought something that takes a while to read. Nobody waits in silence. */
+  private async meet(question: string, name: string, ready: Promise<boolean>) {
+    const turn = this.opening;
+    this.book = "reading";
+    this.speak("meet", ask.meet(question, name, this.o.student));
+    const there = await ready;
+    if (turn !== this.opening || this.phase === "over") return;
+    const own = there && this.o.tools?.material;
+    if (!own) {
+      // It could not be read. The person was told why, and the talk goes on without it.
+      this.book = null;
+      this.makePlan(question, this.o.student ?? "");
+      return;
+    }
+    this.facts = quote(await this.collect("material", this.wish ? `${question} ${this.wish}` : question, 6000));
+    if (turn !== this.opening) return;
+    this.book = "read";
+    this.makePlan(question, this.o.student ?? "");
+    this.tellSoon();
+  }
+
+  /** Comes to the point as soon as nobody is talking. */
+  private tellSoon(wait = 1800) {
+    clearTimeout(this.telling);
+    this.telling = setTimeout(() => {
+      if (this.book !== "read" || this.held || this.phase === "over") return;
+      if (this.o.conductor.busy || this.turn?.streaming) return this.tellSoon(400);
+      this.book = null;
+      this.speak("crux", ask.crux(this.question, this.facts, this.wish));
+    }, wait);
+  }
+  private telling: ReturnType<typeof setTimeout> | undefined;
   private complete = false;
 
   /** Runs a tool and remembers where its facts come from. */
@@ -193,6 +242,7 @@ export class Tutor {
     this.opening++;
     this.sketching.abort();
     clearTimeout(this.patience);
+    clearTimeout(this.telling);
     this.planning?.abort();
     this.turn?.abort.abort();
     this.turn = null;
@@ -207,6 +257,7 @@ export class Tutor {
   /** Somebody makes a sound: be quiet first, find out later what it was. */
   speechStarted() {
     clearTimeout(this.patience);
+    clearTimeout(this.telling);
     this.heard = false;
     if (this.o.conductor.busy && !this.held) {
       this.held = true;
@@ -280,6 +331,21 @@ export class Tutor {
   }
 
   private async reply(text: string) {
+    if (this.chatting) {
+      this.chatting = false;
+      // "Yes, go on" needs no words in between.
+      const agrees = AGREE.test(text);
+      if (!agrees) this.wish = [this.wish, text].filter(Boolean).join(" ");
+      if (this.book === "read") {
+        if (!agrees) this.replan();
+        this.book = null;
+        return this.speak("crux", ask.crux(this.question, this.facts, this.wish));
+      }
+      if (this.book) return this.speak("meanwhile", ask.meanwhile(text));
+      if (agrees && this.plan && this.todo.length) return this.goOn();
+      if (!agrees) this.replan();
+      return this.speak("steer", ask.steer(text, this.takeDrew()));
+    }
     let understood: number | null = null;
     const asked = this.lastQuestion;
     if (asked) {
@@ -293,6 +359,14 @@ export class Tutor {
     this.speak("reply", ask.reply(text, understood, this.takeDrew()));
   }
   private lastQuestion = "";
+  /** The teacher asked something that is not a test: what is needed, or what is known already. */
+  private chatting = false;
+
+  /** What was planned did not know yet what the student wants. */
+  private replan() {
+    this.todo = [];
+    this.makePlan(this.question, this.o.student ?? "");
+  }
 
   // ---- the conductor ------------------------------------------------------
 
@@ -308,7 +382,10 @@ export class Tutor {
   beatEnded(beat: Beat) {
     for (const t of [this.previous, this.turn]) if (beat.say && t?.beats.delete(beat.id)) t.spoken++;
     if (!this.previous?.beats.size) this.previous = null;
-    if (beat.ask) this.lastQuestion = beat.say;
+    if (beat.ask) {
+      if (CHAT.has(this.turn?.reason ?? "")) this.chatting = true;
+      else this.lastQuestion = beat.say;
+    }
     void this.hooks.run("beat:spoken", { beat });
     this.next();
   }
@@ -318,7 +395,8 @@ export class Tutor {
     if (this.turn?.streaming) return this.enter("thinking");
     this.next();
     if (this.turn?.streaming) return;
-    if (!this.complete && this.turn?.asked && !this.todo.length && !this.planning) {
+    if (this.book === "read") this.tellSoon();
+    if (!this.complete && this.turn?.asked && !CHAT.has(this.turn.reason) && !this.book && !this.todo.length && !this.planning) {
       this.complete = true;
       void this.hooks.run("lesson:end", { title: this.plan?.title ?? this.question });
       this.o.onComplete?.();
@@ -338,7 +416,7 @@ export class Tutor {
     this.planning = abort;
     this.planFailed = false;
     this.research(question, abort.signal)
-      .then((facts) => plan(this.o.route(), question, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: "sarvam-105b", usage }), facts, student))
+      .then((facts) => plan(this.o.route(), question, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: "sarvam-105b", usage }), facts, student, this.wish))
       .then((p) => {
         if (abort.signal.aborted) return;
         this.plan = p;
@@ -354,7 +432,7 @@ export class Tutor {
 
   /** Asks for the next part while the last sentences of this one are still heard. */
   private next() {
-    if (this.held || !this.turn || this.turn.streaming || this.turn.asked || this.o.conductor.pending > 2) return;
+    if (this.book || this.held || !this.turn || this.turn.streaming || this.turn.asked || this.o.conductor.pending > 2) return;
     const section = this.todo.shift();
     if (section && this.plan) return this.speak("section", ask.section(section, this.plan, !this.todo.length, !!section.again, this.facts), section);
     if (this.planFailed) {
@@ -395,6 +473,7 @@ export class Tutor {
     if (this.turn?.streaming) this.stopTurn();
     const from = this.messages.length;
     this.messages.push({ role: "user", content });
+    this.chatting = false;
     if (this.turn?.beats.size) this.previous = this.turn;
     const turn: Turn = { abort: new AbortController(), reason, section, script: "", spoken: 0, beats: new Set(), streaming: true, asked: false, from, answer: null };
     this.turn = turn;

@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
-import { INTERRUPTION, OPENING, PAGES, PLAN, REPLY, SECTIONS, SHAPES } from "./scripts.ts";
+import { INTERRUPTION, MEANWHILE, MEET, OPENING, PAGES, PLAN, REPLY, SECTIONS, SHAPES, STEER } from "./scripts.ts";
 
 export type Standin = { port: number; seen: { path: string; body: unknown }[]; close(): Promise<void> };
 export type StandinOptions = {
@@ -69,7 +69,9 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
       await sleep(1500 * delay);
       return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(SHAPES[body.response_format.json_schema.name]) } }], usage });
     }
-    const script = last.startsWith("The student asks") ? OPENING
+    const script = last.startsWith("The student asks") || last.startsWith("Now you have read it") ? OPENING
+      : last.startsWith("The student brought") ? MEET
+      : last.startsWith("The student answers") ? (last.includes("still reading") ? MEANWHILE : STEER)
       : last.startsWith("The student interrupts") ? INTERRUPTION
       : last.startsWith("From now on speak") ? "> So the light changes its direction, not its colour.\n"
       : last.startsWith("The student says") ? REPLY

@@ -74,6 +74,6 @@ test("marks go around the image, not around the place that was kept for it", () 
   const { layout } = board('@panel "How blood moves"\n@picture heart "human heart" "The heart"');
   const image = layout.picture("heart", { ...photo, w: 400, h: 900 })!.items.find((i) => i.t === "image")!;
   const ring = layout.place({ kind: "circle", id: "c", target: "heart", pen: "sindoor" })!;
-  expect(ring.box.x).toBeCloseTo(image.box.x - 23, 0);
-  expect(ring.box.w).toBeCloseTo(image.box.w + 46, 0);
+  expect(ring.box.x).toBeCloseTo(image.box.x - 16, 0);
+  expect(ring.box.w).toBeCloseTo(image.box.w + 32, 0);
 });

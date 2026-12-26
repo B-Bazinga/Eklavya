@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { startStandin, type Standin, type StandinOptions } from "../../../tools/standin/server.ts";
-import { BulbulVoice, Conductor, Ears, LANGUAGES, Tutor, languageOf, readSkill, saidPart, type Mark, type Phase, type Source, type TutorOptions } from "../src";
+import { BulbulVoice, Conductor, Ears, DOODLE_NAMES, LANGUAGES, Tutor, doodleOf, languageOf, readSkill, saidPart, type Mark, type Phase, type Source, type TutorOptions } from "../src";
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -44,12 +44,18 @@ async function room(o: StandinOptions = {}, speed = 25, more: Partial<TutorOptio
     throw new Error(`Never happened: ${what}. ${JSON.stringify({ phases, said: said.length, troubles: troubles.map(String) })}`);
   };
   const prompts = () => standin!.seen.filter((s) => s.path === "/v2/chat/completions").map((s) => s.body as { messages: { role: string; content: string }[]; response_format?: object }).filter((b) => !b.response_format);
-  return { tutor, conductor, marks, said, phases, troubles, until, prompts, get samples() { return samples; }, route };
+  /** The opening ends with a question about what the student needs. */
+  const begin = async (answer = "yes") => {
+    tutor.start("Why is the sky blue?");
+    await until(() => phases.at(-1) === "listening", "the end of the opening");
+    await tutor.hear(answer);
+  };
+  return { begin, tutor, conductor, marks, said, phases, troubles, until, prompts, get samples() { return samples; }, route };
 }
 
 test("a whole lesson is taught, section after section, and ends with a question", async () => {
   const r = await room();
-  r.tutor.start("Why is the sky blue?");
+  await r.begin();
   await r.until(() => r.phases.at(-1) === "listening", "the question at the end");
   expect(r.marks.filter((m) => m.kind === "panel")).toHaveLength(3);
   expect(r.said.at(-1)).toContain("not violet");
@@ -65,7 +71,7 @@ test("a whole lesson is taught, section after section, and ends with a question"
 
 test("a question stops the voice, is answered, and the lesson comes back", async () => {
   const r = await room();
-  r.tutor.start("Why is the sky blue?");
+  await r.begin();
   await r.until(() => r.marks.some((m) => m.kind === "panel" && m.text === "How strong is the effect?") && r.said.length > 5, "the second section");
   r.tutor.speechStarted();
   expect(r.phases.at(-1)).toBe("held");
@@ -86,7 +92,7 @@ test("a question stops the voice, is answered, and the lesson comes back", async
 test("a sketch is drawn in the background while the lesson goes on", async () => {
   const sketches: string[] = [];
   const r = await room({}, 25, { onSketch: (id, s) => sketches.push(`${id} ${s.shapes.length}`) });
-  r.tutor.start("Why is the sky blue?");
+  await r.begin();
   await r.until(() => sketches.length === 1, "the sketch");
   expect(sketches).toEqual(["prism 8"]);
 });
@@ -132,10 +138,10 @@ test("a stored lesson can be continued, and drawings are told to the teacher", a
 
 test("a section that was only prepared is still taught after an interruption", async () => {
   const r = await room();
-  r.tutor.start("Why is the sky blue?");
-  // The next section is asked for while the last sentences of the opening are heard.
-  await r.until(() => r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("Teach the next section")), "the preparation");
-  expect(r.marks.filter((m) => m.kind === "panel")).toHaveLength(1);
+  await r.begin();
+  // The last section is asked for while the one before is still heard.
+  await r.until(() => r.prompts().some((p) => p.messages.at(-1)!.content.startsWith('Teach the next section: "Then why')), "the preparation");
+  expect(r.marks.filter((m) => m.kind === "panel")).toHaveLength(2);
   r.tutor.speechStarted();
   await r.tutor.hear("But does the light lose its colour then?");
   await r.until(() => r.phases.at(-1) === "listening", "the end of the lesson");
@@ -220,7 +226,60 @@ test("a picture that cannot be found is drawn instead", async () => {
   const wanted: string[] = [];
   const drawn: string[] = [];
   const r = await room({}, 25, { onPicture: (id, query) => { wanted.push(query); r.tutor.drawInstead(id, query); }, onSketch: (id) => drawn.push(id) });
-  r.tutor.start("Why is the sky blue?");
+  await r.begin();
   await r.until(() => drawn.includes("evening"), "the drawing in place of the picture");
   expect(wanted).toEqual(["sunset"]);
+});
+
+test("what the student needs changes the plan, and is not judged like an answer", async () => {
+  const judged: number[] = [];
+  const r = await room({}, 25, { onUnderstood: (_, n) => judged.push(n) });
+  await r.begin("I know what light is, I need it for my physics exam");
+  await r.until(() => r.marks.filter((m) => m.kind === "panel").length > 1, "the next part");
+  const prompts = r.prompts().map((p) => p.messages.at(-1)!.content);
+  expect(prompts[1]).toContain("The student answers: I know what light is");
+  expect(prompts[2]).toContain("Teach the next section");
+  expect(judged).toEqual([]);
+  const plans = standin!.seen.map((s) => s.body as { response_format?: object; messages?: { content: string }[] }).filter((b) => b.response_format);
+  expect(plans.map((b) => b.messages!.at(-1)!.content).join("\n")).toContain("Leave out what they know already");
+});
+
+const paper = async () => [{ title: "paper.pdf", url: "", page: 2, text: "The intensity was 9.4 times higher." }];
+test("the talk begins while a paper is still being read, and comes to the point afterwards", async () => {
+  let ready!: (there: boolean) => void;
+  const r = await room({}, 25, { opening: { name: "paper.pdf", ready: new Promise((f) => { ready = f; }) }, tools: { material: paper } });
+  r.tutor.start("Teach me this");
+  await r.until(() => r.phases.at(-1) === "listening", "the question about what is needed");
+  expect(r.marks).toEqual([]);
+  await r.tutor.hear("For my exam");
+  await r.until(() => r.said.some((t) => t.includes("look for the parts")), "a short answer");
+  expect(r.prompts().at(-1)!.messages.at(-1)!.content).toContain("You are still reading");
+  ready(true);
+  await r.until(() => r.marks.some((m) => m.kind === "panel"), "the crux");
+  const crux = r.prompts().find((p) => p.messages.at(-1)!.content.startsWith("Now you have read it"))!.messages.at(-1)!.content;
+  expect(crux).toContain("And said: For my exam");
+  expect(crux).toContain("9.4 times");
+  await r.until(() => r.phases.at(-1) === "listening", "the question which part");
+  await r.tutor.hear("yes");
+  await r.until(() => r.marks.filter((m) => m.kind === "panel").length > 1, "the next part");
+  expect(r.troubles).toEqual([]);
+});
+
+test("a paper that cannot be read does not leave the student alone", async () => {
+  const r = await room({}, 25, { opening: { name: "broken.pdf", ready: Promise.resolve(false) } });
+  r.tutor.start("Teach me about light");
+  await r.until(() => r.phases.at(-1) === "listening", "the first question");
+  await r.tutor.hear("yes");
+  await r.until(() => r.marks.some((m) => m.kind === "panel"), "a lesson without it");
+});
+
+test("a name gets its pictogram, but only a sure one", () => {
+  const of = (id: string, text: string, icon?: string) => doodleOf({ id, text, ...(icon && { icon }) });
+  expect(DOODLE_NAMES).toHaveLength(80);
+  expect(new Set(DOODLE_NAMES).size).toBe(80);
+  expect(of("sun", "सूरज")).toBe("sun");
+  expect(of("n1", "Leaf cell")).toBe("cell");
+  expect(of("n1", "Carbon dioxide leaves")).toBeNull();
+  expect(of("x", "Anything", "battery")).toBe("battery");
+  expect(of("sun", "Sun", "none")).toBeNull();
 });

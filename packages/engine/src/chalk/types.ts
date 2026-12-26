@@ -19,10 +19,10 @@ export type Mark =
   | { kind: "table"; id: string; head: string[] }
   | { kind: "row"; id: string; table: string; cells: string[] }
   | { kind: "diagram"; id: string; cols: number; rows: number; text: string }
-  | { kind: "node"; id: string; diagram: string; text: string; cell: Cell; shape: Shape; pen: Pen }
+  | { kind: "node"; id: string; diagram: string; text: string; cell: Cell; shape: Shape; pen: Pen; /** A pictogram, or "none". */ icon?: string; /** The one that matters most. */ big?: true }
   | { kind: "edge"; id: string; diagram: string; from: string; to: string; text: string; pen: Pen; dashed: boolean }
   | { kind: "cycle"; id: string; text: string; steps: number }
-  | { kind: "step"; id: string; cycle: string; text: string; index: number; pen: Pen }
+  | { kind: "step"; id: string; cycle: string; text: string; index: number; pen: Pen; icon?: string }
   | { kind: "timeline"; id: string; text: string; events: number }
   | { kind: "event"; id: string; timeline: string; when: string; text: string; index: number; pen: Pen }
   | { kind: "plot"; id: string; fn: string; from: number; to: number; text: string; pen: Pen }

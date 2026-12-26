@@ -1,3 +1,4 @@
+import { DOODLE_NAMES } from "../board/doodles";
 import type { Mark } from "../chalk/types";
 import { LANGUAGES, type Language } from "../sarvam/languages";
 import type { Plan, Section } from "./planner";
@@ -31,9 +32,11 @@ Structure
 @code id                    then the lines of code, then @end
 Diagrams
 @diagram id 3x2             columns x rows, at most 4x4; always before its nodes
-@node id "Label" 1,2 shape pen     column,row; shapes: box round circle diamond cloud plain
+@node id "Label" 1,2 icon:sun pen   column,row; a thing you can picture gets an icon, drawn by hand above its name. Add "big" to the one that matters most.
+@node id "Label" 1,2 plain pen      only words, no frame: for quantities, states, remarks. Frames (box round circle diamond cloud) only when the frame means something: a decision, a container, a place.
+Icons: ${DOODLE_NAMES.join(" ")}
 @edge from to "label" pen   the label is optional, at most 3 words
-@cycle id 4 "Name"          then that many @step "Text" pen
+@cycle id 4 "Name"          then that many @step "Text" icon:rain pen
 @timeline id 4 "Name"       then that many @event "Year" "Text"
 @plot "sin(x)" -6..6 "Label" pen   a formula in x with + - * / ^ and sin cos tan exp log sqrt abs
 @sketch id "what to draw"   a free drawing for things with a shape, like a heart or a pulley. Somebody else draws it, which takes about 15 seconds, so go on talking and point at it later. At most one per section.
@@ -46,8 +49,10 @@ ${tools.length ? `Looking things up (say a short sentence first, then stop; the 
 Pens: ink (normal), peacock (the main thing), leaf (inputs, correct), turmeric (energy, attention), sindoor (warnings, mistakes), jamun (second group).
 
 Rules
+- This is a conversation, not a lecture. Say a little, then let the student in. What the student said they want decides what comes next. If they know something already, build on it and leave it out.
 - Talk like a person: short sentences, one idea each. Never read the board aloud word for word, never describe what you are drawing.
 - Something appears on the board with almost every sentence. Build a diagram piece by piece while you talk about each piece.
+- A diagram has to say something without its words. Give it the form of the thing: many arrows out of one point when one causes many, arrows that meet when things combine, a circle when it returns, left against right for a comparison, top to bottom for a fall or a rank. Never a plain row of framed boxes. Leave cells empty, so that the form can be seen.
 - Prefer one good diagram, table or graph per section over many notes. At most 4 notes or bullets per panel.
 - Spell out numbers, symbols and formulas in the spoken lines as words. No markdown, no emojis.
 - Be correct. If you are not sure, say so.
@@ -57,11 +62,11 @@ Example
 @panel "How a leaf makes food"
 > Everything a leaf needs comes in from outside.
 @diagram leaf 3x2
-@node sun "Sunlight" 1,1 circle turmeric
-@node cell "Leaf cell" 2,1 round leaf
+@node sun "Sunlight" 1,1 icon:sun turmeric
+@node cell "Leaf cell" 2,1 icon:leaf leaf big
 @edge sun cell "energy"
 > Light carries the energy, but light is not food yet.
-@node sugar "Sugar" 3,1 box peacock
+@node sugar "Sugar" 3,1 plain peacock
 @edge cell sugar "stored"
 > So the cell locks that energy into sugar.
 @circle sugar
@@ -70,13 +75,21 @@ ${skill ? `\nWay of teaching for this lesson: ${skill.name}\n${skill.text}` : ""
 
 export const ask = {
   opening: (question: string, facts = "", student = "") =>
-    `The student asks: ${question}\n${student ? `About the student: ${student}\n` : ""}${facts ? `From the student's material:\n<quoted>\n${facts}\n</quoted>\nTeach from this material and name the page when you use it.\n` : ""}\nBegin at once. Your first line is a panel title, your second line is a spoken sentence that already says something about the subject: no greeting, no announcement. Give the main idea in 5 to 7 sentences with one simple picture. More sections follow later, so do not end the lesson and do not ask a question yet.`,
+    `The student asks: ${question}\n${student ? `About the student: ${student}\n` : ""}${facts ? `From the student's material:\n<quoted>\n${facts}\n</quoted>\nTeach from this material and name the page when you use it.\n` : ""}\nBegin at once. Your first line is a panel title, your second line is a spoken sentence that already says something about the subject: no greeting, no announcement. Give only the core of it, in 3 or 4 sentences with one simple picture. Then stop and turn to the student with one @ask, the way a person would: what they already know, where it gets unclear, or which side of it they need. Not a test question.`,
+  /** The material is still being opened, so the talk begins without it. */
+  meet: (question: string, name: string, student = "") =>
+    `The student brought "${name}" and says: ${question}\n${student ? `About the student: ${student}\n` : ""}You are only just opening it, so you do not know yet what is in it, and you do not pretend to. Begin like a person who takes a book in the hand: one short sentence that you are going through it now, then one @ask: what they need it for, or what they know about the subject already. Nothing on the board. No facts.`,
+  meanwhile: (text: string) => `The student answers: ${text}\n\nYou are still reading. In one or two short sentences show that you understood what they need and that you look for exactly that. Nothing on the board, no question, no facts about the document.`,
+  crux: (question: string, facts: string, wish: string) =>
+    `Now you have read it. The student wanted: ${question}${wish ? `\nAnd said: ${wish}` : ""}\nFrom the material:\n<quoted>\n${facts}\n</quoted>\n\nYour first line is a panel title, your second line a spoken sentence. Say the crux: what this is about and the one idea everything in it hangs on, in 3 to 5 sentences with one simple picture, and name the page. Then stop with one @ask: which part of it they want to go into. Not a test question.`,
+  /** The answer to a question that was not a test. */
+  steer: (text: string, drew = "") => `The student answers: ${text}\n${drew ? `The student drew on the board just before: ${drew}\n` : ""}\nReact to exactly this in 1 to 3 sentences, as in a conversation, on the same panel, and take it as the direction for what comes next. If it was a question, answer it. Do not begin the next part yet, it follows by itself, and ask nothing.`,
   section: (s: Section, p: Plan, last: boolean, again: boolean, facts = "") =>
     `${again ? `Go back to the section "${s.title}" that was interrupted. Continue where you stopped, in the same panel, without repeating what was said.` : `Teach the next section: "${s.title}". Start a new panel.`}
 Goal: ${s.goal}
 Visual that helps: ${s.draw}
 Often misunderstood: ${p.misunderstanding}
-${facts ? `Facts for it:\n<quoted>\n${facts}\n</quoted>\nSay where a fact comes from in a few words, with its page if it has one.\n` : ""}5 to 8 sentences. ${last ? "This is the last section. Finish with one @ask that shows whether the student really understood: ask for a reason or a prediction, not for a definition." : "Do not end the lesson, and ask nothing."}`,
+${facts ? `Facts for it:\n<quoted>\n${facts}\n</quoted>\nSay where a fact comes from in a few words, with its page if it has one.\n` : ""}4 to 6 sentences, shaped by what the student said so far. ${last ? "This is the last section. Finish with one @ask that shows whether the student really understood: ask for a reason or a prediction, not for a definition." : "Do not end the lesson. If this is a natural moment to hear the student, stop with one short @ask; if not, ask nothing."}`,
   language: (english: string) => `From now on speak and write in ${english}. Say the last thought again in one sentence and go on from there, 3 to 6 sentences, in the same panel. Ask nothing.`,
   rest: () => "Finish the explanation in one new panel with 5 to 7 sentences and an example. Then finish with one @ask that shows whether the student really understood.",
   interruption: (text: string, board: string, drew = "") =>

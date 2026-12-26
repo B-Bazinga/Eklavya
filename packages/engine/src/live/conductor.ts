@@ -1,3 +1,4 @@
+import { doodleOf } from "../board/doodles";
 import type { Beat, Mark } from "../chalk/types";
 
 /** Plays sound. Its clock stands still while paused, and everything follows it. */
@@ -61,7 +62,8 @@ export function handTime(mark: Mark): number {
     case "panel": case "heading": case "note": case "bullet": return Math.min(2.6, words(mark.text));
     case "math": return Math.min(2.4, 0.4 + mark.tex.length * 0.03);
     case "code": return Math.min(3.5, 0.4 + mark.text.length * 0.014);
-    case "node": case "step": case "event": return 0.55 + Math.min(0.7, mark.text.length * 0.025);
+    case "node": case "step": return (doodleOf(mark) ? 1.05 : 0.6) + Math.min(0.7, mark.text.length * 0.025);
+    case "event": return 0.55 + Math.min(0.7, mark.text.length * 0.025);
     case "edge": case "arrow": return 0.45 + (mark.text ? 0.3 : 0);
     case "row": case "table": return 0.8;
     case "plot": return 1.8;

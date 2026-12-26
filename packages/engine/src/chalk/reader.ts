@@ -39,6 +39,12 @@ function distance(a: string, b: string): number {
   return prev[b.length]!;
 }
 
+/** `icon:sun` */
+const icon = (words: string[]) => {
+  const found = words.map((w) => /^icon[:=](\w+)$/i.exec(w)?.[1]).find(Boolean);
+  return found ? { icon: found.toLowerCase() } : {};
+};
+
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
 
 /**
@@ -277,7 +283,7 @@ export class ChalkReader {
         if (!cell) return this.drop(line, "diagram is full");
         if (!wanted || cell.col !== wanted.col || cell.row !== wanted.row) this.fix(line, "node moved to a free cell");
         const looks = words.slice(first ? 1 : 0);
-        return this.put({ kind: "node", id, diagram, text: label, cell, shape: this.shape(looks), pen: this.pen(looks) });
+        return this.put({ kind: "node", id, diagram, text: label, cell, shape: this.shape(looks), pen: this.pen(looks), ...icon(looks), ...(looks.some((w) => /^(big|main)$/i.test(w)) && { big: true as const }) });
       }
       case "edge":
       case "arrow": {
@@ -315,7 +321,7 @@ export class ChalkReader {
         if (name === "step") {
           const label = text || words.join(" ");
           if (!label) return this.drop(line, "step without text");
-          return this.put({ kind: "step", id: this.newId(texts.length ? words[0] : undefined, label), cycle: parent, text: label, index, pen: this.pen(words, "peacock") });
+          return this.put({ kind: "step", id: this.newId(texts.length ? words.find((w) => !/^icon:/i.test(w) && !(PENS as readonly string[]).includes(w.toLowerCase())) : undefined, label), cycle: parent, text: label, index, pen: this.pen(words, "peacock"), ...icon(words) });
         }
         const [when, what] = texts.length > 1 ? [texts[0]!, texts[1]!] : [words[0] ?? "", text];
         if (!what) return this.drop(line, "event without text");

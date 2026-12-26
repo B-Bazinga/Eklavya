@@ -41,17 +41,17 @@ async function fromArticles(query: string, signal: AbortSignal): Promise<FoundPi
   return readPictures(found.sort((a, b) => place(a) - place(b)));
 }
 
-async function fromCommons(query: string, signal: AbortSignal): Promise<FoundPicture[]> {
-  return readPictures(await ask("commons.wikimedia.org", { generator: "search", gsrnamespace: "6", gsrsearch: `${query} filetype:bitmap`, gsrlimit: "5", ...INFO }, signal));
+async function fromCommons(query: string, signal: AbortSignal, most: number): Promise<FoundPicture[]> {
+  return readPictures(await ask("commons.wikimedia.org", { generator: "search", gsrnamespace: "6", gsrsearch: `${query} filetype:bitmap`, gsrlimit: String(most), ...INFO }, signal));
 }
 
 /** Free pictures from Wikipedia and Wikimedia Commons. Needs no key. */
-export async function findPictures(query: string, signal: AbortSignal): Promise<FoundPicture[]> {
+export async function findPictures(query: string, signal: AbortSignal, most = 4): Promise<FoundPicture[]> {
   const time = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
-  const [articles, commons] = await Promise.all([fromArticles(query, time).catch(() => []), fromCommons(query, time).catch(() => [])]);
+  const [articles, commons] = await Promise.all([fromArticles(query, time).catch(() => []), fromCommons(query, time, Math.max(5, most * 2)).catch(() => [])]);
   // The best of both first.
   const mixed = [articles[0], commons[0], articles[1], commons[1], ...articles.slice(2), ...commons.slice(2)].filter((p) => !!p);
-  return mixed.filter((p, i) => mixed.findIndex((q) => q.src === p.src) === i).slice(0, 4);
+  return mixed.filter((p, i) => mixed.findIndex((q) => q.src === p.src || (q.title === p.title && Math.abs(q.w / q.h - p.w / p.h) < 0.03)) === i).slice(0, most);
 }
 
 /** A model with eyes takes the picture that fits, or none. A search alone would show wrong or unsuitable ones. */

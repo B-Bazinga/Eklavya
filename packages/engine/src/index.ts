@@ -1,8 +1,9 @@
 export * from "./chalk/types";
 export { ChalkReader } from "./chalk/reader";
 export { BeatMaker, type BeatEvent } from "./chalk/beats";
+export { DOODLES, DOODLE_NAMES, doodleOf } from "./board/doodles";
 export { compile } from "./board/formula";
-export { Layout, PANEL, overlaps, type Box, type Drawing, type Item, type Measure, type Picture, type Point } from "./board/layout";
+export { Layout, PANEL, overlaps, type Box, type Drawing, type Item, type Measure, type Move, type Picture, type Point, moved } from "./board/layout";
 export { Conductor, guess, handTime, type ConductorEvents, type Output, type Voice } from "./live/conductor";
 export { DIRECT, SarvamError, type Route } from "./sarvam/route";
 export { askJson, events, streamChat, type Message } from "./sarvam/chat";
@@ -22,5 +23,6 @@ export * from "./harness/kit";
 export * from "./harness/cards";
 export { readStroke, textOf, type Target } from "./board/stroke";
 export { toExcalidraw } from "./board/excalidraw";
+export { illustrate } from "./harness/illustrator";
 export { look } from "./harness/look";
 export { choosePicture, findPictures, readPictures, type FoundPicture } from "./harness/pictures";

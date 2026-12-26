@@ -1,4 +1,5 @@
 import type { Mark, Pen, Shape } from "../chalk/types";
+import { doodleOf } from "./doodles";
 import { compile } from "./formula";
 import { sketchItems, type Sketch } from "./sketch";
 
@@ -8,9 +9,11 @@ export type Box = { x: number; y: number; w: number; h: number };
 /** What the renderer has to draw. All numbers are board units. */
 export type Item =
   | { t: "text"; x: number; y: number; size: number; text: string; pen: Pen; anchor: "start" | "middle" | "end"; bold?: boolean; quiet?: boolean }
-  | { t: "line"; points: Point[]; pen: Pen; width: number; curved?: boolean; dashed?: boolean; quiet?: boolean; clean?: boolean }
+  | { t: "line"; points: Point[]; pen: Pen; width: number; curved?: boolean; dashed?: boolean; quiet?: boolean; clean?: boolean; /** One quick stroke of many. */ light?: boolean }
   | { t: "shape"; shape: Exclude<Shape, "plain">; box: Box; pen: Pen }
-  | { t: "area"; points: Point[]; pen: Pen }
+  | { t: "area"; points: Point[]; pen: Pen; /** Filled with ink. */ full?: boolean }
+  /** A pictogram, by its name. */
+  | { t: "doodle"; name: string; box: Box; pen: Pen }
   | { t: "marker"; from: Point; to: Point; pen: Pen }
   | { t: "math"; box: Box; tex: string; pen: Pen; scale: number }
   | { t: "code"; box: Box; text: string; size: number }
@@ -18,6 +21,10 @@ export type Item =
 
 /** A picture that was found. `w` and `h` are its own size, `credit` says who made it. */
 export type Picture = { src: string; w: number; h: number; credit: string };
+
+/** How far something was moved from where it was drawn, and how much larger it was made. */
+export type Move = { dx: number; dy: number; k: number };
+export const moved = (b: Box, m: Move, from: Box = b): Box => ({ x: from.x + m.dx + (b.x - from.x) * m.k, y: from.y + m.dy + (b.y - from.y) * m.k, w: b.w * m.k, h: b.h * m.k });
 
 export type Drawing = { id: string; panel: number; box: Box; items: Item[] };
 
@@ -63,6 +70,9 @@ function crosses(a: Point, b: Point, box: Box): boolean {
   return false;
 }
 
+/** A number from -1 to 1 that is always the same for a name. */
+const chance = (name: string, n = 0) => (([...name].reduce((h, c) => (h * 33 + c.codePointAt(0)!) >>> 0, 5381 + n * 977) % 2001) / 1000) - 1;
+
 /** Points on a line that is bent sideways by `bow`. */
 function bend(a: Point, b: Point, bow: number): Point[] {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -99,7 +109,7 @@ export class Layout {
 
   boxOf(id: string): (Box & { panel: number }) | null {
     const p = this.placed.get(id);
-    return p ? { ...p.box, panel: p.panel } : null;
+    return p ? { ...(p.seen ?? p.box), panel: p.panel } : null;
   }
 
   static panelBox(i: number): Box {
@@ -128,7 +138,7 @@ export class Layout {
     return { id: mark.id, ...out };
   }
 
-  /** Puts a picture into its place, with album corners, a caption by hand and its maker. */
+  /** Puts a picture into its place, with a caption by hand and its maker. */
   picture(id: string, p: Picture): Drawing | null {
     const kept = this.placed.get(id);
     if (kept?.mark.kind !== "picture" || !(p.w > 0 && p.h > 0)) return null;
@@ -138,15 +148,20 @@ export class Layout {
     const k = Math.min((box.w - 16) / p.w, (box.h - below - 16) / p.h);
     const [w, h] = [p.w * k, p.h * k];
     const at = { x: box.x + (box.w - w) / 2, y: box.y + 8 + (box.h - below - 16 - h) / 2, w, h };
-    const corner = (x: number, y: number, dx: number, dy: number): Item => ({ t: "line", points: [[x + dx * 26, y], [x, y], [x, y + dy * 26]], pen: "turmeric", width: 2.6 });
-    const [l, t, r, b] = [at.x - 7, at.y - 7, at.x + w + 7, at.y + h + 7];
-    kept.seen = { x: l, y: t, w: r - l, h: b - t };
+    const b = at.y + h + 4;
+    kept.seen = at;
     const items: Item[] = [
-      { t: "image", box: at, src: p.src, text: mark.text }, corner(l, t, 1, 1), corner(r, t, -1, 1), corner(r, b, -1, -1), corner(l, b, 1, -1),
+      { t: "image", box: at, src: p.src, text: mark.text },
       ...this.lines(caption.lines, at.x + w / 2, b + 6, caption.size, "ink", "middle"),
     ];
     if (p.credit) items.push({ t: "text", x: at.x + w / 2, y: b + 6 + 34 + 13, size: 14, text: this.fit(p.credit, box.w, 20, [14]).lines[0]!, pen: "ink", anchor: "middle", quiet: true });
-    return { id, panel: kept.panel, box, items };
+    return { id, panel: kept.panel, box: { ...at, h: Math.min(h + 4 + below, box.y + box.h - at.y) }, items };
+  }
+
+  /** The student moved something. `from` is where it was drawn. Rings and arrows find it at its new place. */
+  shift(id: string, from: Box, m: Move) {
+    const p = this.placed.get(id);
+    if (p) p.seen = moved(from, m);
   }
 
   /** Fills the place that was kept for a sketch. */
@@ -288,7 +303,7 @@ export class Layout {
       case "diagram": {
         const wide = mark.cols > 3;
         const title = mark.text ? 40 : 0;
-        const row = Math.min(150, (PANEL.h - TOP - title) / mark.rows);
+        const row = Math.min(186, (PANEL.h - TOP - title) / mark.rows);
         const box = this.reserve(wide ? "full" : "right", title + row * mark.rows);
         return done(box, title ? this.lines([mark.text], box.x, box.y, SIZE.label, "ink", "start", true) : []);
       }
@@ -298,13 +313,25 @@ export class Layout {
         const title = d.mark.text ? 40 : 0;
         const cw = d.box.w / d.mark.cols;
         const ch = (d.box.h - title) / d.mark.rows;
-        const max = { w: Math.min(210, cw * (d.mark.cols === 1 ? 0.8 : 0.66)), h: Math.min(84, ch * 0.6) };
+        // Nobody draws on an exact grid.
+        const [cx, cy] = [d.box.x + (mark.cell.col - 0.5) * cw + chance(mark.id) * cw * 0.045, d.box.y + title + (mark.cell.row - 0.5) * ch + chance(mark.id, 1) * ch * 0.05];
+        const art = doodleOf(mark);
+        if (art) {
+          const size = Math.min(mark.big ? 134 : 108, ch * 0.6, cw * 0.64);
+          const f = this.fit(mark.text, cw * 0.84, Math.min(54, ch * 0.86 - size - 4), [24, 21, 18, 16]);
+          const w = Math.max(size, ...f.lines.map((l) => this.measure.text(l, f.size)));
+          const h = size + 4 + f.lines.length * f.size * LEAD;
+          const box = { x: cx - w / 2, y: cy - h / 2, w, h };
+          return done(box, [{ t: "doodle", name: art, box: { x: cx - size / 2, y: box.y, w: size, h: size }, pen: mark.pen }, ...this.lines(f.lines, cx, box.y + size + 4, f.size, "ink", "middle")], d.panel);
+        }
+        const more = mark.big ? 1.2 : 1;
+        const max = { w: Math.min(210 * more, cw * (d.mark.cols === 1 ? 0.8 : 0.66 * more)), h: Math.min(84 * more, ch * 0.6 * more) };
         const pad = mark.shape === "circle" || mark.shape === "diamond" ? 0.74 : 0.86;
-        const f = this.fit(mark.text, max.w * pad, max.h * (pad - 0.04), [25, 22, 19, 17, 15]);
+        const f = this.fit(mark.text, max.w * pad, max.h * (pad - 0.04), [...(mark.big ? [30] : []), 25, 22, 19, 17, 15]);
         const widest = Math.max(...f.lines.map((l) => this.measure.text(l, f.size)));
         const w = Math.min(max.w, Math.max(96, widest / pad + 8));
         const h = Math.min(max.h, Math.max(54, (f.lines.length * f.size * LEAD) / (pad - 0.04)));
-        const box = { x: d.box.x + (mark.cell.col - 0.5) * cw - w / 2, y: d.box.y + title + (mark.cell.row - 0.5) * ch - h / 2, w, h };
+        const box = { x: cx - w / 2, y: cy - h / 2, w, h };
         const text = this.lines(f.lines, box.x + w / 2, box.y + (h - f.lines.length * f.size * LEAD) / 2 + f.size * 0.13, f.size, mark.shape === "plain" ? mark.pen : "ink", "middle", mark.shape === "plain");
         return done(box, mark.shape === "plain" ? text : [{ t: "shape", shape: mark.shape, box, pen: mark.pen }, ...text], d.panel);
       }
@@ -322,7 +349,7 @@ export class Layout {
             const pts = bend(straight[0], straight[1], n);
             return !blocks.some((k) => pts.slice(1).some((p, i) => crosses(pts[i]!, p, k)));
           }) ?? 90;
-        const points = bend(straight[0], straight[1], bow || (a.box.x === b.box.x || a.box.y === b.box.y ? 3 : 8));
+        const points = bend(straight[0], straight[1], bow || -Math.min(20, 5 + Math.hypot(straight[1][0] - straight[0][0], straight[1][1] - straight[0][1]) * 0.1));
         const dashed = mark.kind === "edge" && mark.dashed;
         const items: Item[] = [{ t: "line", points, pen: mark.pen, width: 2.2, curved: true, ...(dashed ? { dashed } : {}) }, head(points, mark.pen)];
         const boxes: Box[] = [around(points.map(([x, y]) => ({ x, y, w: 1, h: 1 })))];
@@ -350,13 +377,15 @@ export class Layout {
           const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
           return [cx + (290 - w / 2) * Math.cos(angle), cy + (215 - h / 2) * Math.sin(angle)];
         };
-        const [w, h] = n > 4 ? [142, 58] : [150, 70];
-        const f = this.fit(mark.text, w - 14, h - 8, [23, 20, 18, 16]);
+        const [w, h] = n > 4 ? [142, 76] : [156, 96];
+        const art = doodleOf(mark);
+        const size = art ? h * 0.6 : 0;
+        const f = this.fit(mark.text, w - 14, art ? h - size : h - 26, art ? [21, 18, 16, 14] : [23, 20, 18, 16]);
         const cell = (i: number): Box => ({ x: at(i)[0] - w / 2, y: at(i)[1] - h / 2, w, h });
         const box = cell(mark.index);
         const items: Item[] = [
-          { t: "shape", shape: "round", box, pen: mark.pen },
-          ...this.lines(f.lines, box.x + w / 2, box.y + (h - f.lines.length * f.size * LEAD) / 2 + f.size * 0.13, f.size, "ink", "middle"),
+          art ? { t: "doodle", name: art, box: { x: box.x + (w - size) / 2, y: box.y, w: size, h: size }, pen: mark.pen } : { t: "shape", shape: "round", box: { ...box, y: box.y + 8, h: h - 16 }, pen: mark.pen },
+          ...this.lines(f.lines, box.x + w / 2, art ? box.y + size : box.y + (h - f.lines.length * f.size * LEAD) / 2 + f.size * 0.13, f.size, "ink", "middle"),
         ];
         const link = (from: number, to: number) => {
           // Along the circle, from where it leaves one box to where it meets the next.
@@ -444,6 +473,8 @@ export class Layout {
           const [p, q] = [points[at - 1]!, points[at + 1]!];
           const flat = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]);
           const box = flat ? { x: x - w / 2, y: side > 0 ? y - h - 7 : y + 9, w, h } : { x: side > 0 ? x + 12 : x - w - 12, y: y - h / 2, w, h };
+          const page = Layout.panelBox(panel);
+          if (box.x < page.x || box.x + w > page.x + page.w || box.y < 0 || box.y + h > page.h) continue;
           if (taken.some((b) => overlaps(b, box, 2))) continue;
           if (points.slice(1).some((e, i) => crosses(points[i]!, e, box))) continue;
           this.labels.push({ panel, box });

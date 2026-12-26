@@ -4,9 +4,9 @@ export const OPENING = `@panel "Why the sky is blue"
 @note "Sunlight: all colours mixed"
 > On its way to your eye it has to get through the air.
 @diagram way 3x2
-@node sun "Sun" 1,1 circle turmeric
-@node air "Air molecules" 2,1 round peacock
-@node eye "Your eye" 3,2 circle ink
+@node sun "Sun" 1,1 icon:sun turmeric
+@node air "Air molecules" 2,1 cloud peacock
+@node eye "Your eye" 3,2 icon:eye ink
 @edge sun air "white light"
 > Air is made of tiny molecules, and they push light sideways. We call that scattering.
 @heading "Scattering" peacock
@@ -15,6 +15,15 @@ export const OPENING = `@panel "Why the sky is blue"
 @edge air eye "blue, from everywhere" peacock
 @bullet "Blue: short wave, scattered a lot" peacock
 @bullet "Red: long wave, goes nearly straight" sindoor
+@ask "Is it the why that interests you, or how strong the effect is?"
+`;
+
+export const MEET = `> Good, let me go through it.
+@ask "While I read: do you need it for an exam, or are you curious?"
+`;
+export const MEANWHILE = `> Then I will look for the parts that matter for that.
+`;
+export const STEER = `> Good, then we go one step deeper.
 `;
 
 export const SECTIONS = [

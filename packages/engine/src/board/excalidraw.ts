@@ -4,7 +4,7 @@ import type { Drawing, Item, Point } from "./layout";
 const COLORS: Record<Pen, string> = { ink: "#14201d", peacock: "#0b6e86", leaf: "#2f7d4f", turmeric: "#a56b00", sindoor: "#c2412d", jamun: "#6b3fa0" };
 
 /** The board as an Excalidraw file, every part of it editable. */
-export function toExcalidraw(drawings: Drawing[]): string {
+export function toExcalidraw(drawings: Drawing[], /** A pictogram as a data address. */ art?: (name: string) => string | null): string {
   let n = 0;
   const files: Record<string, object> = {};
   const base = (type: string, pen: Pen, x: number, y: number, width: number, height: number, group: string, more: object) => ({
@@ -27,7 +27,7 @@ export function toExcalidraw(drawings: Drawing[]): string {
       text: value, originalText: value, fontSize: size, fontFamily: family, textAlign: align, verticalAlign: "top", containerId: null, lineHeight: 1.25, autoResize: true,
     });
   };
-  const one = (i: Item, group: string): object => {
+  const one = (i: Item, group: string): object | [] => {
     switch (i.t) {
       case "text": return text(i.text, i.x, i.y - i.size * 0.95, i.size, i.pen, { start: "left", middle: "center", end: "right" }[i.anchor], group);
       case "line": return line(i.points, i.pen, group, { strokeWidth: i.width, strokeStyle: i.dashed ? "dashed" : "solid", opacity: i.quiet ? 30 : 100, ...(i.curved && { roundness: { type: 2 } }) });
@@ -35,6 +35,12 @@ export function toExcalidraw(drawings: Drawing[]): string {
       case "marker": return line([i.from, i.to], i.pen, group, { strokeWidth: 24, opacity: 26, roughness: 0 });
       case "math": return text(i.tex, i.box.x, i.box.y, 24, i.pen, "left", group);
       case "code": return text(i.text, i.box.x + 24, i.box.y + 18, i.size, "ink", "left", group, 8);
+      case "doodle": {
+        const src = art?.(i.name);
+        if (!src) return [];
+        files[i.name] = { id: i.name, mimeType: "image/svg+xml", dataURL: src, created: 1 };
+        return base("image", "ink", i.box.x, i.box.y, i.box.w, i.box.h, group, { fileId: i.name, status: "saved", scale: [1, 1] });
+      }
       case "image": {
         const id = `f${n}`;
         files[id] = { id, mimeType: /^data:([^;,]+)/.exec(i.src)?.[1] ?? "image/jpeg", dataURL: i.src, created: 1 };
@@ -45,5 +51,5 @@ export function toExcalidraw(drawings: Drawing[]): string {
       });
     }
   };
-  return JSON.stringify({ type: "excalidraw", version: 2, source: "eklavya", elements: drawings.flatMap((d) => d.items.map((i) => one(i, d.id))), appState: { viewBackgroundColor: "#fcfdfd", gridSize: null }, files }, null, 1);
+  return JSON.stringify({ type: "excalidraw", version: 2, source: "eklavya", elements: drawings.flatMap((d) => d.items.flatMap((i) => one(i, d.id))), appState: { viewBackgroundColor: "#fcfdfd", gridSize: null }, files }, null, 1);
 }

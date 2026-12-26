@@ -170,7 +170,7 @@ function Play({ lesson, seen, press, onStage, onEnd }: { lesson: Lesson; seen: b
           <motion.div key="ask" exit={{ opacity: 0, scale: 1.03 }} transition={{ duration: 0.35 }} className="absolute inset-0 overflow-hidden bg-ground">
             <Ink name="lake" className="!absolute bottom-0 left-1/2 w-[max(100%,58rem)] -translate-x-1/2 max-sm:-translate-x-[24%]" />
             <div className="relative mx-auto flex h-full max-w-[40rem] flex-col items-center px-5 pt-[clamp(3rem,8%,5rem)]">
-              <span className="size-[clamp(7rem,21cqh,10rem)] shrink-0"><Orb state="idle" level={still} size={340} /></span>
+              <span className="size-[clamp(7rem,21cqh,10rem)] shrink-0"><Orb state="idle" level={still} /></span>
               <p className="mt-2 text-center font-display text-[clamp(30px,3.8vw,50px)] leading-[1.3]">What shall we learn?</p>
               <div className="mt-3 w-full">
                 {page === "in" && <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mb-1.5 pl-5 text-[16px] font-medium">{lesson.file}</motion.p>}
@@ -233,7 +233,7 @@ function Under({ stage, lesson, onEnd }: { stage: Stage; lesson: Lesson; onEnd: 
         <p ref={words} className={`max-w-[40rem] rounded-2xl bg-ground/90 px-4 py-1 text-center leading-[1.4] text-balance ${state.by === "student" ? "font-hand text-[25px] max-sm:text-[20px]" : "text-[19px] max-sm:text-[16px]"}`}>
           {state.text.split(" ").map((w, i) => <span key={`${state.start}${i}`} className="transition-colors duration-150">{w} </span>)}
         </p>
-        <Tools><motion.div animate={{ width: large ? 190 : 88, height: large ? 190 : 88 }} transition={{ type: "spring", stiffness: 240, damping: 24 }}><Orb state={state.orb} level={stage.level} bands={stage.bands} size={300} /></motion.div></Tools>
+        <Tools><motion.div animate={{ width: large ? 190 : 88, height: large ? 190 : 88 }} transition={{ type: "spring", stiffness: 240, damping: 24 }}><Orb state={state.orb} level={stage.level} bands={stage.bands} /></motion.div></Tools>
       </div>
     </>
   );
@@ -274,7 +274,7 @@ function Keep({ seen, press, onEnd }: { seen: boolean; press: Press; onEnd: () =
       <header className="absolute inset-x-0 top-0 flex h-15 items-center gap-2 px-5"><Mark size={29} /><span className="text-[19px] leading-none font-semibold [font-stretch:112%]">Eklavya</span><span className="ml-1.5 truncate text-[16px] text-ink-2 max-sm:hidden">{lesson.title}</span></header>
       <motion.div initial={false} animate={{ right: open ? 440 : 0 }} transition={{ type: "spring", stiffness: 200, damping: 30 }} className="absolute inset-y-0 left-0 max-md:!right-0">
         <div className="absolute inset-x-[7%] top-[12%] bottom-[25%]"><Cover lesson={lesson} /></div>
-        <div className="absolute inset-x-0 bottom-3 flex justify-center"><Tools><span className="size-22"><Orb state="idle" level={still} size={260} /></span></Tools></div>
+        <div className="absolute inset-x-0 bottom-3 flex justify-center"><Tools><span className="size-22"><Orb state="idle" level={still} /></span></Tools></div>
       </motion.div>
       <AnimatePresence>
         {open && (

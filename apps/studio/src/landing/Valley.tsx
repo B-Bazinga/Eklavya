@@ -1,3 +1,4 @@
+import { frames } from "../ui/frames";
 import { useEffect, useRef, type RefObject } from "react";
 import { useNight } from "../ui/ground";
 
@@ -63,7 +64,7 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
     const at = (n: string) => gl.getUniformLocation(program, n);
     const u = { R: at("R"), S: at("S"), c: at("c"), t: at("t"), a: at("a"), m: at("m"), q: at("q"), ink: at("ink"), near: at("near"), px: at("px") };
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let ready = false, seen = true, began = 0, frame = 0;
+    let ready = false, seen = true, began = 0;
     let pointer: [number, number] | null = null;
     const eye = { x: 0, y: 0, near: 0 };
 
@@ -103,7 +104,7 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    const loop = (now: number) => { frame = requestAnimationFrame(loop); if (seen) paint(now); };
+    let stop = () => {};
     const still = () => paint(performance.now() + 6000);
     if (calm) repaint.current = still;
 
@@ -114,7 +115,7 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
       for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
       ready = true;
       began = performance.now();
-      if (calm) still(); else frame = requestAnimationFrame(loop);
+      if (calm) still(); else stop = frames((now) => { if (seen) paint(now); });
     };
     image.src = "/ink/valley.webp";
     const see = new IntersectionObserver(([e]) => { seen = !!e?.isIntersecting; });
@@ -127,7 +128,7 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
       pointer = e.clientY < r.bottom && e.clientY > r.top ? [e.clientX - r.left, e.clientY - r.top] : null;
     };
     addEventListener("pointermove", move);
-    return () => { cancelAnimationFrame(frame); see.disconnect(); size.disconnect(); removeEventListener("pointermove", move); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
+    return () => { stop(); see.disconnect(); size.disconnect(); removeEventListener("pointermove", move); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
   }, [clear]);
   return <canvas ref={ref} role="img" aria-label="A peacock on a rock under a banyan tree, beside a river with lotus flowers, printed in dots of ink" className="absolute inset-0 size-full" />;
 }

@@ -1,6 +1,6 @@
 import { ArrowDown01Icon, ArrowTurnBackwardIcon, Attachment01Icon, Book02Icon, Delete02Icon, Home01Icon, ImageAdd02Icon, Mic01Icon, MicOff01Icon, Moon02Icon, PencilEdit02Icon, Settings01Icon, Sun03Icon, Target02Icon, TextIcon } from "@hugeicons/core-free-icons";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { fontsReady } from "./board/measure";
 import { Classroom } from "./live/classroom";
@@ -86,11 +86,11 @@ function App() {
 
   useEffect(() => { if (!started) { setPen(null); setDrawer(false); setAdding(false); } setChosen(null); }, [started, state.id, state.replaying]);
   // From anywhere in Windows: the window comes forward and listens.
-  useEffect(() => desktop?.onTalk?.(() => void room.toggleMicrophone()), [room]);
+  useEffect(() => desktop?.onTalk(() => void room.toggleMicrophone()), [room]);
   // The address decides what is open, so that "back" and reloading work.
   useEffect(() => {
     if (!ready) return;
-    if (!place.lesson) { if (room.lesson) room.leave(); return; }
+    if (!place.lesson) { room.dontOpen(); if (room.lesson) room.leave(); return; }
     if (place.lesson !== room.lesson?.id) {
       const id = place.lesson;
       // The site links to the examples, which may not be here yet.
@@ -189,7 +189,7 @@ function App() {
   const heard = state.microphone && (state.orb === "listening" || state.orb === "held");
   const orb = (size: number) => (
     <motion.button layoutId="orb" transition={travel} type="button" aria-label={orbLabel} title={orbLabel} onClick={() => (stops && started ? room.hush() : void room.toggleMicrophone())} style={{ width: size, height: size }} className="shrink-0 rounded-full">
-      <Orb state={state.notice && state.orb !== "speaking" ? "trouble" : state.orb} level={room.level} bands={room.bands} size={420} />
+      <Orb state={state.notice && state.orb !== "speaking" ? "trouble" : state.orb} level={room.level} bands={room.bands} />
     </motion.button>
   );
   const typeBar = <TypeBar key={typing === null ? "waits" : "on"} waits={typing === null} start={typing ?? ""} material={state.material} reading={state.reading} onSend={say} onClose={() => setTyping(null)} onFile={() => files.current?.click()} onDrop={() => room.dropMaterial()} />;
@@ -350,4 +350,20 @@ function Sections({ sections, current, onGo }: { sections: { title: string }[]; 
   );
 }
 
-void settings.load().finally(() => createRoot(document.getElementById("root")!).render(<App />));
+/** If the page itself breaks there is still a way on, instead of an empty window. */
+class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
+  override state = { broken: false };
+  static getDerivedStateFromError() { return { broken: true }; }
+  override render() {
+    if (!this.state.broken) return this.props.children;
+    return (
+      <main className="grid h-full place-items-center px-6 text-center"><div>
+        <h1 className="font-display text-[clamp(34px,4vw,52px)] leading-[1.08]">Something broke</h1>
+        <p className="mt-4 text-[19px] text-ink-2">Your lessons are safe on this device.</p>
+        <button type="button" className={`${pill} mt-7`} onClick={() => { history.replaceState(null, "", location.pathname); location.reload(); }}>Start again</button>
+      </div></main>
+    );
+  }
+}
+
+void settings.load().finally(() => createRoot(document.getElementById("root")!).render(<Safe><App /></Safe>));

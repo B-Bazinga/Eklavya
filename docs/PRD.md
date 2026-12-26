@@ -4,7 +4,7 @@ Version 1, 26 December 2026. Sarvam Year-End Hackathon, track "Learn a New Skill
 
 ## 1. Why this exists
 
-In the Mahabharata, Eklavya is refused by the great teacher Drona. He shapes a statue of Drona from clay, practises in front of it every day, and becomes one of the finest archers of his age. He had the will. He did not have a teacher.
+In the Mahabharata, Eklavya teaches himself. He shapes a teacher out of clay, practises in front of it every day, and becomes one of the finest archers of his age. The wish to learn was enough. What he could not do was ask his teacher a question.
 
 Most students in India are in the same place. A good teacher does something no video, chatbot or textbook does: stands at a board, draws while talking, notices the confused face, goes back, and says it again in your language. That is expensive, and it does not scale. Eklavya is that teacher for anyone with a laptop.
 

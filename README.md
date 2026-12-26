@@ -1,6 +1,6 @@
 # Eklavya
 
-**A teacher for everyone who was turned away.**
+**Teach yourself anything.**
 
 Say what you want to understand. Eklavya talks, draws on the board as it talks, and stops the moment you interrupt. In eleven languages.
 
@@ -72,6 +72,6 @@ More: [what it should do](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [d
 
 ## The name
 
-In the Mahabharata, the great Drona refused to teach Eklavya. So Eklavya made a statue of him from clay and practised before it every day, until few archers could match him. This project is for people who have the will and not the teacher.
+Eklavya, in the Mahabharata, wanted to master the bow. So he shaped a teacher out of clay, stood it in the forest and practised in front of it every day, until few archers could match him. This project is for everyone who learns like that. Only this teacher answers.
 
 Built for the Sarvam Year-End Hackathon. [MIT license](LICENSE).

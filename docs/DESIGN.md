@@ -5,7 +5,7 @@ What it looks like, how it moves, how you use it. Screens were drawn in Doop fir
 | Start | Lesson |
 |---|---|
 | ![Start](screens/app-start.webp) | ![Lesson](screens/app-lesson.webp) |
-| ![Stopped in the middle](screens/app-stopped.webp) | ![Study kit](screens/app-study-kit.webp) |
+| ![The first page at night](screens/app-night.webp) | ![Study kit](screens/app-study-kit.webp) |
 
 ## 1. The idea
 
@@ -19,15 +19,16 @@ We avoid: glowing gradient balls, purple AI haze, glass cards on everything, spa
 
 Two grounds, one set of pens.
 
-| Token | Paper | Slate | Use |
+| Token | Day | Night | Use |
 |---|---|---|---|
+| `pen` | `#0A5A78` | `#6FD0E2` | Lettering |
 | `ground` | `#FCFDFD` | `#111917` | Canvas |
 | `raised` | `#FFFFFF` | `#1A2421` | Drawers, menus |
 | `ink` | `#14201D` | `#EEF3F0` | Text, main pen |
 | `ink-2` | `#5B6965` | `#9BABA5` | Secondary text |
 | `line` | `#E1E7E5` | `#2A3733` | Hairlines, dot grid |
 
-| Pen | Paper | Slate | Meaning on the board |
+| Pen | Day | Night | Meaning on the board |
 |---|---|---|---|
 | `ink` | `#14201D` | `#EEF3F0` | The main statement |
 | `peacock` | `#0B6E86` | `#5CC6DB` | Things and names |
@@ -49,10 +50,10 @@ Interface sizes: 13, 15, 18, 24, 40, 72. Line height 1.5 for reading, 1.0 for di
 ## 4. The three moments
 
 ### Before
-The first page is a place, not an empty sheet. On top the canvas with its faint dot grid and the orb. Under it one line, "What shall we learn?", which changes language every few seconds, the question field, and three handwritten suggestions. Below follows the library. Anything can be dropped anywhere.
+The first page is a place, not an empty sheet. On top a drawn land: a boy under a banyan, the orb as the sun. In its sky one handwritten line, "What shall we learn?", which changes language every few seconds, the question field, and three suggestions. Below follows the library. Anything can be dropped anywhere.
 
-- **Somebody new** sees the orb large and in the middle, and below it an empty shelf, painted, with an offer to put three example lessons there.
-- **Somebody who comes back** sees the orb and the question on the left, and the last lesson with its board on the right. Under them one line with what is waiting: cards to practise, a question that was hard.
+- **Somebody new** finds Eklavya and his teacher of clay under the land, with an offer to put three example lessons there.
+- **Somebody who comes back** finds the last lesson and the waiting cards right under the grass.
 - **The library** has seven shelves: Lessons, Notes, Cards, Quizzes, Podcasts, Drawings, Books. Each kind looks like what it is: a lesson is a small board, notes are a sheet, cards are a stack. The pictures of boards are drawn from the stored lesson, never from screenshots. One search field looks through everything.
 
 ### During
@@ -120,25 +121,30 @@ Short, warm, no exclamation marks. The teacher is "the teacher", never "AI assis
 
 ## 10. Landing page
 
-One page that behaves like the product.
+**Teach yourself anything.** The story is that Eklavya taught himself, not that he was turned away. One page, one ink:
 
-1. **First screen**: the canvas. A real lesson draws itself as soon as the page opens. Headline: **"A teacher for everyone who was turned away."** One button: Download for Windows.
-2. **Interrupt it**: a lesson running in the page; pressing one of three questions stops it and gets an answer on the same board.
-3. **Eleven languages**: the same sentence written in each script by hand, one after another.
-4. **At night**: a painting over the full width, a young woman on a roof with her notebook. "Ask it five times. Nobody sighs."
-5. **Bring your own book**: a page goes in, its figure is redrawn on the board.
-6. **The library**: not a picture of it but the real one, with three lessons to open.
-7. **What stays**: notes, cards, podcast, quiz.
-8. **The story of Eklavya**: one large illustration, five sentences.
-9. **Made in India**: which Sarvam model does which part.
-10. **Before you ask**: six short answers.
-11. One last question to the visitor above a banyan tree with people of every age learning under it, then a dark footer: Learn, Docs, Help, Eklavya, and the name in very large letters.
+- **Lettering and drawings** hold only shape and take the colour of the page. Words are brush lettering, drawings are pen hatching, both traced into vector shapes. People are cut out of paper, so that a face stays a face at night and stands in front of the letters.
+- **One word per part**, very large, beside one short paragraph. Nothing else competes with it.
+- **The feather is the only thing in full colour**: the logo, and the orb.
 
-Between 2 and 3 a feather hangs on the board and shows that pictures work too.
+1. **Teach yourself anything**: the archer in front of the words. Two buttons.
+2. **He taught himself**: Eklavya and the teacher of clay.
+3. **Ask**: a real lesson draws itself. It says that it is an example without sound.
+4. **Interrupt**: a lesson that can be stopped with one of three questions.
+5. **Look**: a real picture on the board, and a page of a book that becomes a drawing.
+6. **It speaks the language you think in**: one sentence in eleven scripts.
+7. **Practise**: an arrow flies along the line of the one before. Notes, cards, podcast, quiz.
+8. **Keep**: the real library, with three lessons to open. It stands in front of the word.
+9. **Yours**: which Sarvam model does what, and six short answers.
+10. **The land**: every page ends in a sky with the links in it, and the banyan below. The sun turns the whole page to night when it is pressed, the moon turns it back.
+
+The app begins in the same land. The orb is its sun, the question stands in its sky, the library lies under its grass.
+
+**Day and night** follow the computer until one is chosen. The change grows in a circle out of what was pressed.
 
 **Docs** live at `/docs`: contents on the left with a search field ("/" jumps there), one page in the middle, "On this page" on the right, "Next" at the end. They are for people who learn, not for programmers. The last page lists what is new in each version.
 
-Artwork is generated with Gemini and listed in `design/assets/PROMPTS.md`. The lessons on this page are written in advance and silent, and the first one says that it is an example.
+Artwork is generated with Gemini from the prompts in `design/assets/PROMPTS.md` and traced with `tools/ink.mjs`. The lessons on this page are written in advance and silent.
 
 ## 11. Sizes and access
 

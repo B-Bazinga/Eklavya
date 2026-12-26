@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Icon, pill } from "./Icon";
 
 /** The language of the teacher. By itself it follows the student. */
-export function LanguageMenu({ value, onChange, locked }: { value: Language | null; onChange: (l: Language | null) => void; locked: boolean }) {
+export function LanguageMenu({ value, onChange }: { value: Language | null; onChange: (l: Language | null) => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const choose = (l: Language | null) => { onChange(l); menu.current?.hidePopover(); };
   const row = (l: Language | null, name: string, note: string) => (
@@ -17,12 +17,11 @@ export function LanguageMenu({ value, onChange, locked }: { value: Language | nu
   );
   return (
     <>
-      <button type="button" popoverTarget="languages" className={pill}>{value ? LANGUAGES[value].name : "Your language"}</button>
+      <button type="button" popoverTarget="languages" className={`${pill} [anchor-name:--languages] max-sm:px-3`}>{value ? LANGUAGES[value].name : <><span className="max-sm:hidden">Your language</span><span className="sm:hidden">Auto</span></>}</button>
       <div ref={menu} id="languages" popover="auto" role="menu" aria-label="Language"
-        className="fixed inset-auto top-20 right-5 m-0 max-h-[calc(100dvh-7rem)] w-72 overflow-y-auto rounded-2xl border-[1.5px] border-line bg-raised p-1.5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.12)] max-sm:right-3">
+        className="fixed inset-auto top-[calc(anchor(bottom)+8px)] right-[anchor(right)] [position-anchor:--languages] m-0 max-h-[calc(100dvh-7rem)] w-72 overflow-y-auto rounded-2xl border-[1.5px] border-line bg-raised p-1.5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.12)]">
         {row(null, "Your language", "as you ask")}
         {(Object.keys(LANGUAGES) as Language[]).map((l) => row(l, LANGUAGES[l].name, LANGUAGES[l].english))}
-        {locked && <p className="px-3 pt-1 pb-2 text-[15px] text-ink-2">Changes with your next lesson.</p>}
       </div>
     </>
   );

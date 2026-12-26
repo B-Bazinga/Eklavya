@@ -97,17 +97,18 @@ export const SHAPES: Record<string, unknown> = {
   },
   cards: {
     cards: [
-      { front: "Why does blue light reach us from every part of the sky?", back: "Air molecules scatter short waves in all directions, and blue has a short wave.", beat: 3 },
-      { front: "How much more is light scattered when its wavelength is halved?", back: "Sixteen times: $2^4$.", beat: 5 },
-      { front: "Why is the sun red in the evening?", back: "Its light crosses much more air, and the blue is scattered away before it arrives.", beat: 8 },
-      { front: "Does scattering change the colour of a single ray?", back: "No. It only changes the direction.", beat: 2 },
+      { kind: "board", front: "What pushes the light sideways on its way?", back: "Air molecules", beat: 2, doodle: "wind" },
+      { kind: "gap", front: "Halve the wavelength, and scattering grows ___ times.", back: "sixteen", beat: 5, doodle: "wave" },
+      { kind: "question", front: "Why is the sun red in the evening?", back: "Its light crosses much more air, and the blue is scattered away before it arrives.", beat: 8, doodle: "sun" },
+      { kind: "question", front: "Does scattering change the colour of a single ray?", back: "No. It only changes the direction.", beat: 2, doodle: "prism" },
     ],
   },
   quiz: {
     items: [
-      { question: "What would the sky look like without air?", options: ["Blue, only darker", "Black, even by day", "White", "Red"], answer: 1, why: "Without molecules nothing sends light sideways. Darker blue is tempting, but there would be no scattering at all.", beat: 2 },
-      { question: "Which light goes most nearly straight through the air?", options: ["Violet", "Blue", "Green", "Red"], answer: 3, why: "Red has the longest wave and is scattered least.", beat: 3 },
-      { question: "Halving the wavelength makes scattering", options: ["2 times stronger", "4 times stronger", "16 times stronger", "weaker"], answer: 2, why: "It goes with the fourth power, and two to the fourth is sixteen.", beat: 5 },
+      { kind: "choice", question: "What would the sky look like without air?", options: ["Blue, only darker", "Black, even by day", "White", "Red"], answer: 1, why: "Without molecules nothing sends light sideways.", wrong: ["There would be no scattering at all, so no blue is left.", "", "White needs all colours to reach you from the sky.", "Red belongs to a long way through air."], beat: 2, doodle: "star" },
+      { kind: "truth", question: "The sky is blue because it reflects the sea.", options: ["True", "False"], answer: 1, why: "The colour is made in the air itself. It is just as blue over a desert.", wrong: ["Then the sky over a desert would not be blue.", ""], beat: 3, doodle: "wave" },
+      { kind: "order", question: "Put the way of the light in order.", options: ["White light leaves the sun", "It meets molecules in the air", "Blue is sent in all directions", "Blue reaches your eye from everywhere"], answer: 0, why: "First the mixture, then the meeting, then the spreading.", wrong: [], beat: 3, doodle: "eye" },
+      { kind: "choice", question: "Halving the wavelength makes scattering", options: ["2 times stronger", "4 times stronger", "16 times stronger", "weaker"], answer: 2, why: "It goes with the fourth power, and two to the fourth is sixteen.", wrong: ["That would be the first power.", "That would be the square.", "", "Shorter waves are scattered more."], beat: 5, doodle: "wave" },
     ],
   },
   podcast: {

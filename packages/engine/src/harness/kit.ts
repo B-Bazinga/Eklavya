@@ -1,13 +1,22 @@
 import { askJson, type Usage } from "../sarvam/chat";
 import { LANGUAGES, type Language } from "../sarvam/languages";
+import { DOODLE_NAMES } from "../board/doodles";
 import { post, type Route } from "../sarvam/route";
 
 /** What the study kit is made from: the lesson as it really was. */
 export type Told = { beat: number; by: "teacher" | "student"; text: string; board?: string };
 
 export type Notes = { summary: string; sections: { title: string; beat: number; paragraphs: { text: string; beat: number }[]; points: string[] }[]; confused: string };
-export type CardText = { front: string; back: string; beat: number };
-export type QuizItem = { question: string; options: string[]; answer: number; why: string; beat: number };
+/**
+ * What a card looks like. "gap": a sentence with ___ in it. "board": the drawing
+ * of the lesson with one label covered, which is the answer. "picture": the
+ * picture of the lesson. Older cards have none of this and are plain questions.
+ */
+export type CardKind = "question" | "gap" | "board" | "picture";
+export type CardText = { front: string; back: string; beat: number; kind?: CardKind; doodle?: string };
+/** In "order" the options are stored in their right order. `wrong`: what is mistaken in each option, by its index. */
+export type QuizKind = "choice" | "truth" | "order";
+export type QuizItem = { question: string; options: string[]; answer: number; why: string; beat: number; kind?: QuizKind; wrong?: string[]; doodle?: string };
 export type PodcastLine = { who: "A" | "B"; text: string };
 
 type Job = { route: Route; title: string; language: Language; told: Told[]; signal: AbortSignal; onUsage: (u: Usage) => void };
@@ -51,18 +60,56 @@ export async function makeNotes(j: Job): Promise<Notes> {
   return { ...n, sections: n.sections.map((s) => ({ ...s, beat: real(s.beat), paragraphs: s.paragraphs.map((p) => ({ ...p, beat: real(p.beat) })) })) };
 }
 
+const drawn = (name: string | undefined) => (name && DOODLE_NAMES.includes(name) ? { doodle: name } : {});
+const PICTOGRAM = `doodle: the pictogram that fits the content best, one of: ${DOODLE_NAMES.join(", ")}; or "" if none does.`;
+const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+
 export async function makeCards(j: Job): Promise<CardText[]> {
-  const { cards } = await ask<{ cards: CardText[] }>(j, "cards", object({ cards: list(object({ front: text, back: text, beat: whole }), 4, 14) }),
-    "Write flashcards. front: one question that has exactly one answer; ask for reasons and connections, not only for words. back: the answer in at most 25 words. One idea per card, no card that gives away another.");
+  const { cards } = await ask<{ cards: CardText[] }>(j, "cards", object({ cards: list(object({ kind: { type: "string", enum: ["question", "gap", "board", "picture"] }, front: text, back: text, beat: whole, doodle: text }), 4, 14) }),
+    `Write flashcards of different kinds. One idea per card, no card that gives away another.
+kind "question": front is one question that has exactly one answer; ask for reasons and connections, not only for words. back: the answer in at most 25 words.
+kind "gap": front is one true sentence with the most important word or number replaced by ___. back: only what belongs in the gap.
+kind "board": the student sees the drawing of that line with one label covered. front: a short question about the covered thing that does not name it. back: that label, exactly as it is written behind "board:" in the line. Only for lines where a diagram, cycle or sketch was drawn.
+kind "picture": the student sees the picture of that line. Only for lines where a picture was put on the board.
+Use at least two kinds. ${PICTOGRAM}`);
   const real = beats(j.told);
-  return cards.filter((c) => c.front && c.back).map((c) => ({ ...c, beat: real(c.beat) }));
+  return cards.filter((c) => c.front.trim() && c.back.trim()).map(({ kind, front, back, beat, doodle }) => {
+    const at = real(beat);
+    // A label that is not on the board cannot be covered, and a gap needs a gap.
+    const board = flat(j.told.filter((t) => t.beat <= at).map((t) => t.board ?? "").join(" "));
+    const holds = kind === "gap" ? /_{2,}/.test(front) : kind === "board" ? board.includes(flat(back)) && !flat(front).includes(flat(back)) : true;
+    return { front, back, beat: at, kind: holds && kind ? kind : "question", ...drawn(doodle) };
+  });
 }
 
 export async function makeQuiz(j: Job): Promise<QuizItem[]> {
-  const { items } = await ask<{ items: QuizItem[] }>(j, "quiz", object({ items: list(object({ question: text, options: list(text, 4, 4), answer: whole, why: text, beat: whole }), 3, 8) }),
-    "Write a quiz with four options for each question. Wrong options are mistakes that students really make, about as long as the right one. answer: the index of the right option, 0 to 3; spread it. why: the reason in one or two sentences, also why the most tempting wrong option is wrong. Mix easy ones with some where the idea is used on a new case.");
+  const { items } = await ask<{ items: QuizItem[] }>(j, "quiz", object({ items: list(object({ kind: { type: "string", enum: ["choice", "truth", "order"] }, question: text, options: list(text, 2, 5), answer: whole, why: text, wrong: list(text, 0, 5), beat: whole, doodle: text }), 4, 8) }),
+    `Write a quiz with different kinds of questions, most of them "choice".
+kind "choice": four options. Wrong options are mistakes that students really make, about as long as the right one. answer: the index of the right option.
+kind "truth": question is a statement; options are the words for true and false, in this order. answer: 0 or 1.
+kind "order": three to five steps that have one right order. options: the steps in the right order; the student sees them mixed. answer: 0.
+why: the reason in one or two sentences. wrong: for "choice" and "truth" one short sentence per option, in the same order, that says what somebody who chose it has mixed up; "" for the right one. For "order" an empty list.
+Mix easy ones with some where the idea is used on a new case. No option refers to another one or to its place, because they are shuffled. ${PICTOGRAM}`);
   const real = beats(j.told);
-  return items.filter((q) => q.question && q.options.length === 4 && q.options[q.answer] !== undefined).map((q) => ({ ...q, beat: real(q.beat) }));
+  return items.filter((q) => {
+    const n = q.options?.length ?? 0;
+    if (!q.question?.trim() || new Set(q.options).size !== n) return false;
+    return q.kind === "order" ? n >= 3 : q.options[q.answer] !== undefined && (q.kind === "truth" ? n === 2 : n >= 3);
+  }).map(({ kind = "choice", question, options, answer, why, wrong, beat, doodle }) => ({
+    kind, question, options, answer: kind === "order" ? 0 : answer, why, beat: real(beat), ...(wrong?.length === options.length && { wrong }), ...drawn(doodle),
+  }));
+}
+
+/** The numbers 0 to n-1, mixed. The same seed mixes them the same way; the result is never the order they came in. */
+export function shuffled(n: number, seed: number): number[] {
+  const all = Array.from({ length: n }, (_, i) => i);
+  let s = (seed * 2654435761 + 1013904223) >>> 0;
+  for (let i = n - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const k = Math.floor((s / 2 ** 32) * (i + 1));
+    [all[i], all[k]] = [all[k]!, all[i]!];
+  }
+  return n > 1 && all.every((v, i) => v === i) ? [...all.slice(1), 0] : all;
 }
 
 export async function makePodcast(j: Job): Promise<PodcastLine[]> {
@@ -106,7 +153,11 @@ export async function translateNotes(route: Route, n: Notes, from: Language, to:
 
 export async function translateCards(route: Route, cards: CardText[], from: Language, to: Language, signal: AbortSignal): Promise<CardText[]> {
   const t = await translate(route, cards.flatMap((c) => [c.front, c.back]), from, to, signal);
-  return cards.map((c, i) => ({ ...c, front: t[i * 2]!, back: t[i * 2 + 1]! }));
+  return cards.map((c, i) => {
+    const [front, back] = [t[i * 2]!, t[i * 2 + 1]!];
+    // The board keeps its language, and so does the label that is covered on it. A gap may get lost on the way.
+    return c.kind === "board" ? { ...c, front } : c.kind === "gap" && !/_{2,}/.test(front) ? c : { ...c, front, back };
+  });
 }
 
 // ---- files to take along ----------------------------------------------------
@@ -125,7 +176,7 @@ export function notesToMarkdown(title: string, n: Notes, sources: Reference[] = 
 /** Anki reads this with "Import file"; formulas become its MathJax. */
 export function cardsToAnki(cards: { front: string; back: string }[]): string {
   const cell = (s: string) => {
-    const t = s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\$([^$]+)\$/g, "\\($1\\)").replace(/\r?\n/g, "<br>");
+    const t = s.replace(/_{2,}/g, "_____").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\$([^$]+)\$/g, "\\($1\\)").replace(/\r?\n/g, "<br>");
     return /["\t]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   return `#separator:tab\n#html:true\n${cards.map((c) => `${cell(c.front)}\t${cell(c.back)}`).join("\n")}\n`;

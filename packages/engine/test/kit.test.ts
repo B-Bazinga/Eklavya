@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { startStandin, type Standin } from "../../../tools/standin/server.ts";
-import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, readExa, sketchItems, toWav, transcript, translateNotes, type Told } from "../src";
+import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, shuffled, readExa, sketchItems, toWav, transcript, translateNotes, type Told } from "../src";
 
 let s: Standin;
 beforeEach(async () => { s = await startStandin({ delay: 0 }); });
@@ -13,13 +13,33 @@ const job = () => ({ route: route(), title: "Sky", language: "en-IN" as const, t
 test("notes, cards, quiz and podcast come from the lesson and point at real sentences", async () => {
   const notes = await makeNotes(job());
   expect(notes.sections.flatMap((x) => [x.beat, ...x.paragraphs.map((p) => p.beat)]).every((b) => told.some((t) => t.beat === b))).toBe(true);
-  expect((await makeCards(job()))).toHaveLength(4);
-  expect((await makeQuiz(job())).every((q) => q.options.length === 4)).toBe(true);
+  const cards = await makeCards(job());
+  // "Air molecules" is not on this board, so that card becomes a plain question.
+  expect(cards.map((c) => c.kind)).toEqual(["question", "gap", "question", "question"]);
+  expect(cards[0]!.doodle).toBe("wind");
+  const drawn = await makeCards({ ...job(), told: [{ beat: 2, by: "teacher", text: "Look.", board: "Sun; Air molecules" }] });
+  expect(drawn[0]!.kind).toBe("board");
+  const quiz = await makeQuiz(job());
+  expect(quiz.map((q) => q.kind)).toEqual(["choice", "truth", "order", "choice"]);
+  expect(quiz[0]!.wrong).toHaveLength(4);
+  expect(quiz[2]!.wrong).toBeUndefined();
   expect((await makePodcast(job())).map((l) => l.who).slice(0, 2)).toEqual(["A", "B"]);
   expect(transcript(told)).toBe("[0] Light is mixed.\n[3] Blue scatters.  {board: Air}\n[4] STUDENT: Why?");
   const md = notesToMarkdown("Sky", notes, [{ title: "Paper", page: 2 }, { title: "Wiki", url: "https://x.org" }]);
   expect(md).toContain("## Often confused");
   expect(md).toContain("- Paper, page 2\n- [Wiki](https://x.org)");
+});
+
+test("options are mixed, the same way for the same seed, and never left as they were", () => {
+  for (let seed = 0; seed < 400; seed++) {
+    const m = shuffled(4, seed);
+    expect([...m].sort()).toEqual([0, 1, 2, 3]);
+    expect(m).not.toEqual([0, 1, 2, 3]);
+    expect(shuffled(4, seed)).toEqual(m);
+  }
+  const first = Array.from({ length: 4000 }, (_, s) => shuffled(4, s)[0]);
+  for (const k of [0, 1, 2, 3]) expect(first.filter((f) => f === k).length).toBeGreaterThan(700);
+  expect(shuffled(1, 3)).toEqual([0]);
 });
 
 test("translation leaves formulas alone", async () => {

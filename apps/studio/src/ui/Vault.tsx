@@ -6,7 +6,7 @@ import { addExamples } from "../live/examples";
 import { store, type Learner, type Lesson } from "../live/store";
 import { Cover } from "./Cover";
 import { Icon, IconButton, pill, strong } from "./Icon";
-import { Figure } from "./Ink";
+import { Ink } from "./Ink";
 import { minutes, type Tab } from "./KitDrawer";
 import { Rich } from "./Rich";
 import { waitingIn } from "./Reader";
@@ -258,11 +258,11 @@ function Books({ books, onBook, reload }: { books: Material[]; onBook: (m: Mater
 function Empty({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <section aria-label="Library" className="mx-auto grid w-[min(1000px,100%-3rem)] items-center gap-x-20 gap-y-8 pt-16 pb-24 md:grid-cols-[0.8fr_1fr] max-sm:w-[calc(100%-2.5rem)]">
-      <Figure name="clay" label="Eklavya shapes a teacher out of clay" className="mx-auto w-full max-w-[400px]" />
+    <section aria-label="Library" className="mx-auto grid w-[min(1000px,100%-3rem)] items-center gap-x-20 gap-y-8 pt-10 pb-24 md:grid-cols-[0.7fr_1fr] max-sm:w-[calc(100%-2.5rem)]">
+      <Ink name="nest" label="A weaver bird builds its nest" className="mx-auto w-[min(74%,330px)]" />
       <div>
-        <h2 className="text-[clamp(30px,3.4vw,42px)] leading-[1.1] font-semibold tracking-[-0.018em] text-balance">Your first lesson will stand here</h2>
-        <p className="mt-4 text-[19px] leading-[1.6] text-ink-2">Every lesson is kept here on this device: the board, the voice, your notes, cards, quizzes and podcasts.</p>
+        <h2 className="font-display text-[clamp(34px,4vw,52px)] leading-[1.08] text-balance">Your nest is still empty</h2>
+        <p className="mt-4 text-[19px] leading-[1.6] text-ink-2">Every lesson you begin is kept here, on this device: the board, the voice, your notes, cards, quizzes and podcasts. It grows one straw at a time.</p>
         <button type="button" disabled={busy} className={`${pill} mt-6`} onClick={() => { setBusy(true); void addExamples().then(onDone, onDone); }}>{busy ? "Putting them there" : "Put three example lessons there"}</button>
       </div>
     </section>

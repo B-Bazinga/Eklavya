@@ -23,12 +23,12 @@ export function TypeBar({ start, waits, material, reading, onSend, onClose, onFi
         </p>
       )}
       <form className="flex items-center rounded-full border-[1.5px] border-line bg-raised p-1 transition-colors duration-150 focus-within:border-ink-2"
-        onSubmit={(e) => { e.preventDefault(); const text = input.current!.value.trim() || (material ? "Teach me what is in this." : ""); if (text && !reading) onSend(text); }}>
+        onSubmit={(e) => { e.preventDefault(); const text = input.current!.value.trim() || (material || reading ? "Teach me this." : ""); if (text) onSend(text); }}>
         <button type="button" aria-label="Add a book, a paper or a photo" title="Add a book, a paper or a photo" onClick={onFile} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-line/70"><Icon icon={Attachment01Icon} /></button>
-        <input ref={input} defaultValue={start} aria-label="Your question" placeholder={material ? "What do you want to know from it?" : "What do you want to understand?"} enterKeyHint="send" autoComplete="off" maxLength={2000}
+        <input ref={input} defaultValue={start} aria-label="Your question" placeholder={reading ? "Teach me this. You can begin while I read it" : material ? "What do you want to know from it?" : "What do you want to understand?"} enterKeyHint="send" autoComplete="off" maxLength={2000}
           onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
           className="h-11 min-w-0 flex-1 bg-transparent px-1 text-[19px] text-ellipsis outline-none placeholder:text-ink-2 max-sm:text-[17px]" />
-        <button type="submit" aria-label="Send" disabled={!!reading} className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ground disabled:opacity-40"><Icon icon={ArrowUp02Icon} /></button>
+        <button type="submit" aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ground"><Icon icon={ArrowUp02Icon} /></button>
       </form>
     </div>
   );

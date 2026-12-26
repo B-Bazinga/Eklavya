@@ -143,7 +143,7 @@ function Search() {
   );
 }
 
-const KEYS = [["Any letter", "Start typing"], ["Space, held", "Talk while you hold it"], ["Escape", "The teacher stops"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card while you practise"], ["Ctrl + .", "Show delays and cost"]] as const;
+const KEYS = [["Any letter", "Start typing"], ["Space", "Start and stop talking. Held: talk while you hold it"], ...(desktop ? [["Ctrl + Shift + E", "Talk from anywhere in Windows"]] : []), ["Escape", "The teacher stops"], ["Ctrl + V", "Put a picture on the board"], ["Delete", "Take the chosen picture off the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card while you practise"], ["Ctrl + .", "Show delays and cost"]];
 const Keyboard = () => <dl className="mt-3">{KEYS.map(([k, v]) => <div key={k} className="grid grid-cols-[9rem_1fr] items-center border-b-[1.5px] border-line py-3 last:border-0"><dt><kbd className="rounded-lg border-[1.5px] border-line px-2.5 py-1 font-sans text-[15px] font-medium">{k}</kbd></dt><dd>{v}</dd></div>)}</dl>;
 
 function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {

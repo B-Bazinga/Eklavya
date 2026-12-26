@@ -1,4 +1,5 @@
 import type { Notice as Kind } from "../live/classroom";
+import { settings } from "../live/settings";
 
 const TEXT: Record<Kind, string> = {
   key: "Sarvam did not accept the key. Check it, then ask again.",
@@ -17,7 +18,7 @@ const TEXT: Record<Kind, string> = {
 export function Notice({ kind, onKey }: { kind: Kind | null; onKey: () => void }) {
   return kind && (
     <p role="alert" className="max-w-[92vw] rounded-xl bg-ground px-3 py-1 text-center text-[17px] text-sindoor">
-      {TEXT[kind]}{" "}
+      {kind === "key" && !settings.hasOwnKey ? "Eklavya needs a key from Sarvam before it can teach." : TEXT[kind]}{" "}
       {(kind === "key" || kind === "demo" || kind === "credit") && <button type="button" onClick={onKey} className="border-b-[1.5px] border-sindoor font-medium">Open settings</button>}
     </p>
   );

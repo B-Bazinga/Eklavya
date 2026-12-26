@@ -16,16 +16,26 @@ Say what you want to understand. Eklavya talks, draws on the board as it talks, 
 - **Draw on the board yourself.** Circle something and ask "what is this?"
 - **Bring your own book.** Drop in a PDF, a photo of a page or a text file and say "teach me this". The talk starts while the pages are still being read.
 - **Look things up.** For recent facts the teacher searches the web and lists its sources.
-- **Keep what you learned.** Notes with the drawings in place, cards that come back before you forget them, a podcast for two voices and a quiz. Export them as Markdown, Anki cards, sound, a picture or an Excalidraw file.
+- **Keep what you learned.** Everything is made from the lesson you had, and can be exported.
+  - **Cards** with pictures, gaps, and drawings from your board where one word is covered. They come back before you forget them.
+  - **A quiz** against the clock, with choices, true or false, and steps to put in order. A wrong answer is explained at once.
+  - **A podcast** for two voices. Read along word by word, and jump to any line.
+  - **Notes** with the drawings in place.
 - **Find everything again.** Your library keeps every lesson, note, card, quiz, podcast, drawing and book on your device. Replay a lesson, go on where you stopped, or practise the cards that are waiting.
 
 ![The library with its shelves](docs/screens/app-library.webp)
 
-![Notes made from the lesson, beside the board](docs/screens/app-study-kit.webp)
+![A quiz question with its explanation](docs/screens/app-quiz.webp)
+
+![The podcast, with the words as they are spoken](docs/screens/app-podcast.webp)
 
 *The pictures show the app with an example lesson.*
 
-## Start
+## Get it
+
+Download the [Windows app](https://github.com/B-Bazinga/Eklavya/releases/latest/download/Eklavya-Setup.exe) and open it. You need a key from [Sarvam](https://indus.sarvam.ai); new accounts get free credit. Windows may warn you, because the app is new and not signed.
+
+## Build it yourself
 
 You need [Node.js](https://nodejs.org) 24, [pnpm](https://pnpm.io) and a key from [Sarvam](https://indus.sarvam.ai). New accounts get free credit.
 
@@ -36,7 +46,7 @@ pnpm dev
 
 Open the address it prints with `/learn` behind it, and add your key in the settings.
 
-For the Windows app, `pnpm desktop` starts it and `pnpm installer` builds the installer.
+For the Windows app from the code, `pnpm desktop` starts it and `pnpm installer` builds the installer.
 
 | Key | Does |
 |---|---|

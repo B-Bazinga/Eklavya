@@ -113,10 +113,19 @@ export const PAGES: Page[] = [
       ] },
       { title: "Cards", blocks: [
         p("Think of the answer, turn the card, and say how it went. Each card comes back shortly before you would forget it: after minutes at first, later after weeks."),
-        p("**Practise** on the first page takes you through the waiting cards of all lessons. The keys 1 to 4 answer a card."),
+        table(["Question", "With a small drawing, so that you remember it by sight."], ["Gap", "A sentence from the lesson with one word missing."], ["Drawing", "A drawing from your own board. One word in it is covered."], ["Picture", "A picture that was on the board, with a question about it."]),
+        p("You can also drag a turned card: to the right if you knew it, to the left if it should come again. **Practise** on the first page takes you through the waiting cards of all lessons."),
+        image("cards", "A card made from the board of the lesson."),
       ] },
-      { title: "Quiz", blocks: [p("A few questions about the lesson. Each wrong answer gets a reason. Your last result is shown in the library.")] },
-      { title: "Podcast", blocks: [p("Two people talk the lesson through. Making it takes about a minute, and then it is kept.")] },
+      { title: "Quiz", blocks: [
+        p("Choices, true or false, and steps to put in order. The options are mixed anew each time. When an answer is wrong you see what is mistaken in it and what is right, and the teacher can draw it for you."),
+        p("Turn **Against the clock** off before you start if you would rather take your time. At the end you can go through the missed questions once more."),
+        image("quiz", "A wrong answer is explained at once."),
+      ] },
+      { title: "Podcast", blocks: [
+        p("Two people talk the lesson through. Making it takes about a minute, and then it is kept. The words fill as they are spoken; click a line to hear it from there."),
+        image("podcast", "Two birds on a wire. The wire moves with the voice."),
+      ] },
       { title: "Export", blocks: [table(["Notes", "Markdown"], ["Cards", "A file for Anki"], ["Podcast", "A sound file"], ["Board", "A picture, or a file for Excalidraw that you can edit"])] },
     ],
   },
@@ -130,13 +139,13 @@ export const PAGES: Page[] = [
   {
     slug: "windows", title: "The Windows app", group: "Use it", intro: "The same teacher in a window of its own.",
     parts: [
-      { title: "Install it", blocks: [steps(`Download the newest version from [the releases page](${RELEASES}).`, "Open the file and follow it.", "Paste your Sarvam key when the settings open."), note("Windows may warn you, because the app is new and not signed. Press **More info**, then **Run anyway**, if you downloaded it from the page above.")] },
+      { title: "Install it", blocks: [steps(`[Download the newest version](${RELEASES}/download/Eklavya-Setup.exe).`, "Open the file and follow it.", "Paste your Sarvam key when the settings open."), note("Windows may warn you, because the app is new and not signed. Press **More info**, then **Run anyway**, if you downloaded it here.")] },
       { title: "What is different", blocks: [list("It needs a key of your own. There are no free lessons in the app.", "Windows keeps the key encrypted.", "Ctrl + Shift + E brings it up from any other program, listening.", "Large books can be read.", "Lessons in the app and in your browser are kept apart.")] },
     ],
   },
   {
     slug: "keys", title: "Keyboard", group: "Use it", intro: "You can do nearly everything without the mouse.",
-    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Space", "Tap it to turn the microphone on or off, or talk while you hold it"], ["Ctrl + Shift + E", "Windows app: talk to the teacher from any program"], ["Delete", "Remove the chosen picture"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card"], ["Ctrl + .", "Show delays and cost"])] }],
+    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Space", "Tap it to turn the microphone on or off, or talk while you hold it"], ["Ctrl + Shift + E", "Windows app: talk to the teacher from any program"], ["Delete", "Remove the chosen picture"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card, or choose in a quiz"], ["A to D", "Choose in a quiz"], ["Enter", "Next question"], ["Ctrl + .", "Show delays and cost"])] }],
   },
   {
     slug: "your-data", title: "Your data", group: "Use it", intro: "What stays with you, and what has to leave.",
@@ -174,6 +183,7 @@ export const PAGES: Page[] = [
   {
     slug: "whats-new", title: "What is new", group: "Behind it", intro: "Every version and what it brought.",
     parts: [
+      { title: "0.4.0", blocks: [p("26 December 2026"), list("**Cards** with pictures, gaps, and drawings from your board with one word covered. Drag them left or right.", "**Quizzes** against the clock, with three kinds of questions, mixed options and a reason for every wrong answer.", "**Podcasts** you can read along, word by word, with two birds on a wire that moves with the voice.", "Notes are set larger, with the main points by hand.", "A new logo.", "The landing page prints its valley in much finer dots and shows the whole app at work.")] },
       { title: "0.3.0", blocks: [p("26 December 2026"), list("**Lessons begin as a conversation**: the core first, then what you need.", "**Teach me this** starts at once, while your file is still being read.", "**Add pictures** from the web, have them drawn, and move or resize them on the board.", "**Better drawings**: brush lines, soft colour and eighty small ink pictures instead of boxes.", "The feather grows and moves with your voice. Tap space to talk, or press Ctrl + Shift + E in the Windows app.", "A new first page beside a lotus lake, with your library below it.", "A new landing page, with a lesson you can watch and interrupt.")] },
       { title: "0.2.0", blocks: [p("26 December 2026"), list("**A library** on the first page, with every lesson, note, card, quiz, podcast, drawing and book.", "**Real pictures** on the board, and your own when you drop or paste them.", "**Practise** goes through the waiting cards of all lessons.", "Notes, cards and quizzes open on a page of their own.", "A new look: drawings in one ink, lettering by hand, and the peacock feather as the logo.", "**Day and night**, which follow your computer until you choose one.", "Settings open in a window of their own, with the speed of the voice and the look.", "Three example lessons to look around in.", "These docs.")] },
       { title: "0.1.0", blocks: [p("26 December 2026"), list("The first version: a teacher that talks, draws, listens and stops when you interrupt.", "Eleven languages.", "Lessons from your own books, and web search with sources.", "Notes, cards, a podcast and a quiz from every lesson.", "The Windows app.")] },

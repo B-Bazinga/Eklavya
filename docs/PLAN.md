@@ -63,6 +63,14 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 28 | Pictures from the web, drawn, or from the device, free to arrange | Kept after a restart | Done |
 | 29 | Orb that follows the voice, shortcuts | Tap and hold space, Ctrl + Shift + E | Done, not tried with a real microphone |
 
+## Fourth look, 26 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 30 | Finer valley, looping demo, scripts that change under the pointer | Holds at every width, day and night | Done |
+| 31 | Cards, quiz and podcast one wants to use | The same in the library, beside the board and on the landing page | Done, the model's own questions only against the stand-in |
+| 32 | A new logo | Reads at 16 pixels | Done |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

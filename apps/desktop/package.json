@@ -1,7 +1,7 @@
 {
   "name": "@eklavya/desktop",
   "productName": "Eklavya",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A teacher that talks, draws and listens",
   "author": "Eklavya",
   "private": true,
@@ -18,7 +18,7 @@
   "build": {
     "appId": "app.eklavya.desktop",
     "productName": "Eklavya",
-    "artifactName": "Eklavya-Setup-${version}.${ext}",
+    "artifactName": "Eklavya-Setup.${ext}",
     "directories": {
       "output": "release",
       "buildResources": "build"

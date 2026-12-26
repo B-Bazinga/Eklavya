@@ -5,7 +5,7 @@ What it looks like, how it moves, how you use it. Screens were drawn in Doop fir
 | Start | Lesson |
 |---|---|
 | ![Start](screens/app-start.webp) | ![Lesson](screens/app-lesson.webp) |
-| ![The first page at night](screens/app-night.webp) | ![Study kit](screens/app-study-kit.webp) |
+| ![The first page at night](screens/app-night.webp) | ![Quiz](screens/app-quiz.webp) |
 
 ## 1. The idea
 
@@ -37,6 +37,10 @@ Two grounds, one set of pens.
 | `jamun` | `#6B3FA0` | `#B99AE6` | A second group |
 
 Buttons are ink, not coloured. Colour in the interface only ever comes from the orb. All pens have at least 4.5:1 contrast on their ground. Colour is never the only sign: right and wrong also differ in icon and word.
+
+## The logo
+
+A peacock feather whose eye is a speech bubble: the bird of the name's forest, and a teacher one talks with. Two shapes and a dot, ink on paper or white on land blue, and it still reads at 16 pixels. The first sketches came from Gemini (`design/assets/raw/logo-feather-1.jpg`); the mark itself is drawn as a clean vector.
 
 ## 3. Type
 
@@ -98,9 +102,9 @@ Tap space: microphone on or off. Hold space: talk (for noisy rooms). Ctrl, Shift
 Five parts: **Notes, Cards, Quiz, Podcast, Sources.** During a lesson they are in a drawer of 440 px beside the board. From the library they open as a page of their own, with one column that is good to read and a way to the board.
 
 - **Notes** are typeset, not handwritten, with the board's drawings placed inside. Clicking a paragraph plays that part of the lesson.
-- **Cards** turn with a short 3D flip. Again, Hard, Good, Easy, with the next date on each.
-- **Podcast**: two names, a waveform, the transcript follows. Speed, skip, download.
-- **Quiz** marks answers with a reason, and offers to draw the explanation.
+- **Cards** come in four kinds: a question with a small drawing, a gap, a drawing from the board with one word under a dab of yellow, and a picture. Each has one strong colour that always stays its own. They lie in a pile, turn with a short 3D flip, and can be thrown to the right (known) or left (again).
+- **Podcast** on the land colour. Two birds sit on a wire; the voice makes it swing, low tones in long waves and high ones in short, strongest beside the bird that speaks. Below, the words in display type, filled as they are spoken. A line can be clicked. The whole recording is the bar for jumping.
+- **Quiz**: one question at a time, with letters A to D and a ring that burns down (30 s for a choice, 20 s for true or false, 45 s for an order; it can be turned off). Green and red are always joined by a tick or a cross. A wrong answer says what is mistaken in it, then what is right.
 - **Sources**: page or site, what was taken from it, and who made each picture.
 - **Practise** takes the waiting cards of all lessons, one after another, with a thin line for how far one is.
 
@@ -129,10 +133,10 @@ Short, warm, no exclamation marks. The teacher is "the teacher", never "AI assis
 
 One idea: show the teacher at work, once and properly.
 
-1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL). Only the peacock has colour, the leaves move a little, and a feather's eye of colour follows the pointer. "Powered by Sarvam" stands under the buttons.
-2. **A teacher that draws while it talks**: the application itself in a window, with four short scenes: ask, interrupt, see the real thing, bring your page. In the second the visitor can interrupt too.
-3. **No question is too small to ask**: the sentence changes its script, letter by letter, through eleven languages.
-4. **What stays**: the real library, with three lessons to open.
+1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL, one dot for each point of the screen). Only the peacock has colour, the leaves move a little, and a feather's eye of colour follows the pointer. "Powered by" and the sign of Sarvam stand under the buttons. All of it begins on one line, the T of the headline included.
+2. **A teacher that draws while it talks**: the application itself in a window, running in a loop with a pointer of its own: ask, interrupt, bring your page, keep it. In the second the visitor can interrupt too.
+3. **No question is too small to ask**: under the pointer the letters run through all eleven scripts and settle in the next language.
+4. **What you learn stays with you**: cards, quiz, podcast and notes, each the real part of the app and ready to try.
 5. **Questions**, answered in a line or two.
 6. **The land**: every page ends in a sky with the links in it, and a banyan below. The sun turns the whole page to night when it is pressed, the moon turns it back.
 

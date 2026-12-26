@@ -17,9 +17,7 @@ export const SKY = `
 @edge air eye "blue, from everywhere" peacock
 @bullet "Blue: short wave, scattered a lot" peacock
 @bullet "Red: long wave, goes nearly straight" sindoor
-> And there is a neat rule behind it. Halve the wavelength, and scattering grows sixteen times.
-@math "\\text{scattering} \\propto \\frac{1}{\\lambda^4}"
-@note "Small change, big effect" turmeric`;
+@note "Small waves, big detours" turmeric`;
 
 export const KREBS = `
 @panel "The Krebs cycle"
@@ -92,19 +90,3 @@ export const LEVER_SKETCH: Record<string, Sketch> = {
     { kind: "label", points: [[262, 318], [222, 300]], pen: "peacock", text: "Turning point" },
   ] },
 };
-
-export const FEATHER = `
-@panel "Why a feather shines"
-> Look at this feather. There is almost no blue colour in it.
-@picture feather "peacock feather" "The eye of a peacock feather"
-> Grind it to powder, and all you get is brown dust.
-@bullet "One pigment: dark brown" turmeric
-@bullet "Ground up: brown dust" sindoor
-> So the blue is not a paint. A tiny grid of rods sends it back.
-@heading "A grid of rods" peacock
-@bullet "Blue fits, and comes back" peacock
-@bullet "The rest cancels out" sindoor
-@note "Other distance, other colour"
-> Now look at the eye again. Every colour in it is made this way.
-@point feather`;
-export const FEATHER_PICTURE = { feather: { src: "/art/feather.webp", w: 1100, h: 1100, credit: "" } };

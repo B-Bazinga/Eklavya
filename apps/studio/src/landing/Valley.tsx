@@ -11,7 +11,7 @@ const vertex = "attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}";
  * R size, S place and size of the painting in pixels, c cell, m pointer, q the
  * text that must stay readable (left, top, right, bottom), a how much is printed.
  */
-const fragment = /* glsl */ `precision highp float;uniform vec2 R,m;uniform vec4 S,q;uniform float c,t,a,near;uniform vec3 ink;uniform sampler2D pic;
+const fragment = /* glsl */ `precision highp float;uniform vec2 R,m;uniform vec4 S,q;uniform float c,t,a,near,px;uniform vec3 ink;uniform sampler2D pic;
 float b2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
 float bayer(vec2 p){return b2(p*.25)*.0625+b2(p*.5)*.25+b2(p);}
 vec3 ring(float r){vec3 x=mix(vec3(.17,.12,.56),vec3(.02,.55,.64),smoothstep(.20,.34,r));x=mix(x,vec3(.70,.42,.16),smoothstep(.40,.52,r));x=mix(x,vec3(.50,.58,.16),smoothstep(.60,.70,r));return mix(x,vec3(.05,.42,.32),smoothstep(.76,.92,r));}
@@ -23,12 +23,11 @@ u.y+=leaves*.0022*sin(t*1.5+u.x*31.);
 vec3 s=texture2D(pic,clamp(u,.002,.998)).rgb;float bird=smoothstep(.35,.65,s.g);
 float d=1.-s.r;d=mix(smoothstep(.10,1.06,d),smoothstep(.14,.92,d),bird);
 d*=smoothstep(0.,.10,u.y);
-vec2 o=max(max(q.xy-p,p-q.zw),0.);d*=smoothstep(0.,1.,length(o)/(c*30.));
+vec2 o=max(max(q.xy-p,p-q.zw),0.);d*=smoothstep(0.,1.,length(o)/(px*62.));
 vec2 e=(u-vec2(.62,.55))*vec2(1.7,1.);d*=smoothstep(0.,.5,a*2.1-length(e));
-float r=length(p-m)/(c*52.);float eye=near*smoothstep(1.,.7,r);
+float r=length(p-m)/(px*108.);float eye=near*smoothstep(1.,.7,r);
 d=mix(d,min(1.,d*1.15+.03),eye);
 if(d<=bayer(id)*.985+.008)discard;
-vec2 g=abs(fract(f/c)-.5);if(max(g.x,g.y)>.47)discard;
 float along=dot(u-vec2(.585,.42),normalize(vec2(.36,.46)));
 vec3 plume=mix(vec3(.07,.13,.60),vec3(.01,.45,.62),smoothstep(.0,.13,along));plume=mix(plume,vec3(.03,.46,.38),smoothstep(.13,.24,along));plume=mix(plume,vec3(.36,.46,.10),smoothstep(.30,.50,along)*.75);
 plume=mix(plume,vec3(.16,.13,.58),smoothstep(.16,.24,along)*smoothstep(.74,.9,d));
@@ -62,7 +61,7 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const at = (n: string) => gl.getUniformLocation(program, n);
-    const u = { R: at("R"), S: at("S"), c: at("c"), t: at("t"), a: at("a"), m: at("m"), q: at("q"), ink: at("ink"), near: at("near") };
+    const u = { R: at("R"), S: at("S"), c: at("c"), t: at("t"), a: at("a"), m: at("m"), q: at("q"), ink: at("ink"), near: at("near"), px: at("px") };
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let ready = false, seen = true, began = 0, frame = 0;
     let pointer: [number, number] | null = null;
@@ -70,7 +69,7 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
 
     const paint = (now: number) => {
       if (!ready) return;
-      const ratio = Math.min(2, devicePixelRatio || 1);
+      const ratio = Math.min(2, Math.max(1, devicePixelRatio || 1));
       const [W, H] = [canvas.clientWidth, canvas.clientHeight];
       const [w, h] = [Math.round(W * ratio), Math.round(H * ratio)];
       if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
@@ -92,7 +91,8 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
       gl.viewport(0, 0, w, h);
       gl.uniform2f(u.R, w, h);
       gl.uniform4f(u.S, left * ratio, top * ratio, wide * ratio, high * ratio);
-      gl.uniform1f(u.c, Math.max(2, Math.round((W < 700 ? 1.6 : 2) * ratio)));
+      gl.uniform1f(u.c, ratio < 1.5 ? 1 : 2);
+      gl.uniform1f(u.px, ratio);
       gl.uniform1f(u.t, calm ? 4 : time);
       gl.uniform1f(u.a, calm ? 2 : time / 1.7);
       gl.uniform2f(u.m, eye.x * ratio, eye.y * ratio);

@@ -3,11 +3,11 @@ import { BoardView } from "../board/BoardView";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 
-/** A clock that can stand still. There is no sound on this page. */
+/** A clock that can stand still, and runs a little faster than speech. There is no sound on this page. */
 class Clock implements Output {
   private base = 0;
   private since: number | null = performance.now();
-  now = () => this.base + (this.since === null ? 0 : (performance.now() - this.since) / 1000);
+  now = () => this.base + (this.since === null ? 0 : ((performance.now() - this.since) / 1000) * 1.2);
   play() {}
   cut() {}
   pause() { this.base = this.now(); this.since = null; }

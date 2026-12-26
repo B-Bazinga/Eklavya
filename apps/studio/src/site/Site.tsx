@@ -1,14 +1,17 @@
 import { ArrowRight01Icon, Cancel01Icon, GithubIcon, Menu01Icon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { useRef, type ReactNode } from "react";
-import { Icon, Mark } from "../ui/Icon";
+import { Icon, Mark, Windows } from "../ui/Icon";
 import { Ink } from "../ui/Ink";
 import { turn, useNight } from "../ui/ground";
 
 export const CODE = "https://github.com/B-Bazinga/Eklavya";
-export const DOWNLOAD = `${CODE}/releases/latest`;
+/** The installer itself, always the newest. */
+export const DOWNLOAD = `${CODE}/releases/latest/download/Eklavya-Setup.exe`;
 export const wide = "mx-auto w-[min(1240px,100%-3rem)] max-sm:w-[calc(100%-2.5rem)]";
 export const strong = "inline-flex h-13 items-center rounded-full bg-ink px-7 text-[18px] font-medium text-ground transition-opacity duration-150 hover:opacity-85";
 export const plain = "inline-flex h-13 items-center rounded-full border-[1.5px] border-line bg-ground px-7 text-[18px] font-medium transition-colors duration-150 hover:border-ink-2";
+
+export const Download = ({ className = "" }: { className?: string }) => <a href={DOWNLOAD} className={`${className} gap-2.5`}><span>Download<span data-for> for</span></span><Windows /></a>;
 
 const LINKS = [["See it work", "/#demo"], ["Languages", "/#languages"], ["What stays", "/#library"], ["Questions", "/#asked"], ["Docs", "/docs"]] as const;
 
@@ -27,6 +30,7 @@ export function Nav({ here, children }: { here?: string; children?: ReactNode })
           {children}
           <a href={CODE} aria-label="Source code on GitHub" className="grid size-11 place-items-center rounded-full hover:bg-line/70 max-sm:hidden"><Icon icon={GithubIcon} /></a>
           <button type="button" aria-label={night ? "Day" : "Night"} title={night ? "Day" : "Night"} onClick={(e) => turn(e.currentTarget)} className="grid size-11 place-items-center rounded-full hover:bg-line/70"><Icon icon={night ? Sun03Icon : Moon02Icon} /></button>
+          <Download className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-[16px] font-medium whitespace-nowrap text-ground transition-opacity duration-150 hover:opacity-85 max-sm:px-4 max-[380px]:px-3.5 max-[380px]:[&_[data-for]]:hidden" />
           <button type="button" aria-label="Menu" onClick={() => menu.current?.showModal()} className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-line/70 lg:hidden"><Icon icon={Menu01Icon} /></button>
         </div>
       </div>
@@ -54,7 +58,7 @@ export function Footer() {
         <div className="flex items-start justify-between gap-10">
           <div>
             <p className="max-w-[10em] text-[clamp(40px,6.2vw,88px)] leading-[0.98] font-[520] tracking-[-0.03em] text-balance [font-stretch:104%]">What will you teach yourself?</p>
-            <div className="mt-9 flex flex-wrap gap-3"><a href={DOWNLOAD} className={`${plain} !bg-transparent`}>Download for Windows</a></div>
+            <div className="mt-9 flex flex-wrap gap-3"><Download className={`${plain} !bg-transparent`} /></div>
           </div>
           <button type="button" onClick={(e) => turn(e.currentTarget)} aria-label={night ? "Make it day" : "Make it night"} title={night ? "Make it day" : "Make it night"} className="group relative mt-2 size-[clamp(84px,13vw,184px)] shrink-0 overflow-hidden rounded-full bg-[#f6c453] transition-transform duration-300 hover:scale-104 max-sm:absolute max-sm:top-8 max-sm:right-0 max-sm:size-16">
             {night && <span className="absolute inset-0 -translate-x-[27%] -translate-y-[13%] rounded-full bg-ground transition-transform duration-300 group-hover:-translate-x-[34%]" />}

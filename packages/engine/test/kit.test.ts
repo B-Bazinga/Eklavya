@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { startStandin, type Standin } from "../../../tools/standin/server.ts";
+import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, readExa, sketchItems, toWav, transcript, translateNotes, type Told } from "../src";
+
+let s: Standin;
+beforeEach(async () => { s = await startStandin({ delay: 0 }); });
+afterEach(() => s.close());
+const route = () => ({ http: `http://127.0.0.1:${s.port}`, ws: "" });
+const signal = new AbortController().signal;
+const told: Told[] = [{ beat: 0, by: "teacher", text: "Light is mixed." }, { beat: 3, by: "teacher", text: "Blue scatters.", board: "Air" }, { beat: 4, by: "student", text: "Why?" }];
+const job = () => ({ route: route(), title: "Sky", language: "en-IN" as const, told, signal, onUsage() {} });
+
+test("notes, cards, quiz and podcast come from the lesson and point at real sentences", async () => {
+  const notes = await makeNotes(job());
+  expect(notes.sections.flatMap((x) => [x.beat, ...x.paragraphs.map((p) => p.beat)]).every((b) => told.some((t) => t.beat === b))).toBe(true);
+  expect((await makeCards(job()))).toHaveLength(4);
+  expect((await makeQuiz(job())).every((q) => q.options.length === 4)).toBe(true);
+  expect((await makePodcast(job())).map((l) => l.who).slice(0, 2)).toEqual(["A", "B"]);
+  expect(transcript(told)).toBe("[0] Light is mixed.\n[3] Blue scatters.  {board: Air}\n[4] STUDENT: Why?");
+  const md = notesToMarkdown("Sky", notes, [{ title: "Paper", page: 2 }, { title: "Wiki", url: "https://x.org" }]);
+  expect(md).toContain("## Often confused");
+  expect(md).toContain("- Paper, page 2\n- [Wiki](https://x.org)");
+});
+
+test("translation leaves formulas alone", async () => {
+  const notes = await makeNotes(job());
+  const hindi = await translateNotes(route(), notes, "en-IN", "hi-IN", signal);
+  expect(hindi.summary).toMatch(/^hi: Sunlight/);
+  expect(hindi.sections[1]!.paragraphs[0]!.text).toContain("$\\frac{1}{\\lambda^4}$");
+  const sent = s.seen.filter((x) => x.path === "/translate").map((x) => (x.body as { input: string }).input);
+  expect(sent.some((t) => t.includes("lambda"))).toBe(false);
+});
+
+test("cards come back later after a good answer and soon after a bad one", () => {
+  const now = new Date("2026-12-26T10:00:00Z");
+  let c = newCard({ front: "f", back: "b", beat: 0 }, "1", now);
+  expect(due([c], now)).toHaveLength(1);
+  const p = preview(c, now);
+  expect(p.again).toMatch(/min/);
+  expect(p.easy).toMatch(/day/);
+  c = answer(c, "easy", now);
+  expect(due([c], now)).toHaveLength(0);
+  // Stored cards have their dates as text.
+  const stored = JSON.parse(JSON.stringify(c));
+  expect(due([stored], new Date("2027-03-01"))).toHaveLength(1);
+  expect(+new Date(answer(stored, "good", new Date("2027-03-01")).memory.due)).toBeGreaterThan(+new Date("2027-03-01"));
+});
+
+test("a document is read page by page and searched by word and meaning", async () => {
+  const steps: string[] = [];
+  const pages = await readDocument(route(), new Blob(["%PDF"]), "a.pdf", "en-IN", signal, (a, b) => steps.push(`${a}/${b}`));
+  expect(pages.map((p) => p.page)).toEqual([1, 2]);
+  expect(pages[0]!.text).toMatch(/^# Light in the atmosphere\n\nRayleigh/);
+  expect(pages[0]!.text).not.toContain("Journal");
+  expect(steps.at(-1)).toBe("2/2");
+  const pieces = cut(pages, "a.pdf");
+  const vectors = await embed(route(), pieces.map((p) => p.text));
+  pieces.forEach((p, i) => { p.vector = vectors[i]!; });
+  const [v] = await embed(route(), [asQuery("measured intensity at 400 nm")]);
+  expect(find(pieces, "measured intensity at 400 nm", 1, v)[0]!.page).toBe(2);
+  expect(find(pieces, "zebra", 3)).toEqual([]);
+});
+
+test("long pages are cut at sentences and keep their page number", () => {
+  const long = Array.from({ length: 200 }, (_, i) => `Sentence number ${i} is here.`).join(" ");
+  const pieces = cut([{ page: 7, text: long }], "b");
+  expect(pieces.length).toBeGreaterThan(2);
+  expect(pieces.every((p) => p.page === 7 && p.text.split(/\s+/).length <= 305)).toBe(true);
+  expect(pieces.map((p) => p.text).join(" ").replace(/\s+/g, " ")).toBe(long);
+});
+
+test("search results are read, broken ones are skipped", () => {
+  const found = readExa("Title: Blue sky\nURL: https://a.org/x\nHighlights: Light is\nscattered.\n\nTitle: No address\nText: nothing");
+  expect(found).toEqual([{ title: "Blue sky", url: "https://a.org/x", text: "Light is scattered." }]);
+});
+
+test("a sketch stays in its place and survives nonsense", () => {
+  const box = { x: 100, y: 50, w: 580, h: 400 };
+  const items = sketchItems({ shapes: [
+    { kind: "area", points: [[0, 0], [9999, 0], [50, -90]], pen: "neon", text: "" },
+    { kind: "label", points: [[570, 390], [10, 10]], pen: "leaf", text: "Left ventricle" },
+    { kind: "line", points: [["a", 2] as never, [3, 3]], pen: "ink", text: "" },
+    { kind: "circle", points: [[100, 100], [130, 100]], pen: "ink", text: "" },
+  ] }, box, (t, z) => t.length * z * 0.5);
+  expect(items.map((i) => i.t)).toEqual(["area", "line", "text", "shape"]);
+  for (const i of items) if ("points" in i) for (const [x, y] of i.points) {
+    expect(x).toBeGreaterThanOrEqual(95); expect(x).toBeLessThanOrEqual(680);
+    expect(y).toBeGreaterThanOrEqual(50); expect(y).toBeLessThanOrEqual(450);
+  }
+  expect(sketchItems(null as never, box, () => 1)).toEqual([]);
+});
+
+test("files for other programs are well formed", () => {
+  expect(cardsToAnki([{ front: 'What is "x"?', back: "$x^2$ < 3" }])).toBe('#separator:tab\n#html:true\n"What is ""x""?"\t\\(x^2\\) &lt; 3\n');
+  const wav = toWav([new Float32Array([0, 1]), new Float32Array([-1])], 24000);
+  expect(wav.length).toBe(50);
+  expect(new DataView(wav.buffer).getUint32(40, true)).toBe(6);
+});

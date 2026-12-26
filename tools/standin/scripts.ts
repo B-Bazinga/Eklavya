@@ -25,6 +25,7 @@ export const SECTIONS = [
 @plot "(400/x)^4" 400..700 "scattering by wavelength (nm)" peacock
 > So small differences in colour become big differences in the sky.
 @note "Small change, big effect" turmeric
+@sketch prism "a glass prism splitting white light, labelled"
 `,
   `@panel "Then why is a sunset red?"
 > Now use the same idea for the evening. The sun is low, so its light crosses much more air.
@@ -59,3 +60,55 @@ export const PLAN = {
   misunderstanding: "That the sky reflects the sea",
   skill: "explain-a-process",
 };
+
+/** Answers in a fixed shape, by the name of the shape. */
+export const SHAPES: Record<string, unknown> = {
+  lesson_plan: PLAN,
+  sketch: {
+    shapes: [
+      { kind: "area", points: [[290, 70], [410, 290], [170, 290]], pen: "peacock", text: "" },
+      { kind: "line", points: [[30, 210], [225, 190]], pen: "ink", text: "" },
+      { kind: "line", points: [[348, 180], [540, 250]], pen: "sindoor", text: "" },
+      { kind: "line", points: [[352, 188], [530, 300]], pen: "leaf", text: "" },
+      { kind: "line", points: [[356, 196], [510, 345]], pen: "jamun", text: "" },
+      { kind: "label", points: [[20, 160], [90, 204]], pen: "ink", text: "White light" },
+      { kind: "label", points: [[440, 180], [480, 228]], pen: "sindoor", text: "Red bends least" },
+      { kind: "label", points: [[330, 372], [500, 334]], pen: "jamun", text: "Violet bends most" },
+    ],
+  },
+  notes: {
+    summary: "Sunlight holds all colours. Air scatters the short blue waves far more than the long red ones, so blue reaches us from the whole sky.",
+    sections: [
+      { title: "Why the sky is blue", beat: 0, paragraphs: [{ text: "On its way to the eye, light meets molecules that are much smaller than its wavelength. They send it off in all directions.", beat: 2 }], points: ["Scattering changes the direction, not the colour", "Blue is scattered far more than red"] },
+      { title: "How strong is the effect?", beat: 5, paragraphs: [{ text: "The strength goes with $\\frac{1}{\\lambda^4}$. Half the wavelength means sixteen times the scattering.", beat: 5 }], points: ["$\\text{scattering} \\propto \\frac{1}{\\lambda^4}$"] },
+      { title: "Then why is a sunset red?", beat: 8, paragraphs: [{ text: "In the evening the light crosses about 38 times more air. The blue is lost on the way, and mostly red is left.", beat: 8 }], points: [] },
+    ],
+    confused: "The sky does not reflect the sea. The colour is made in the air itself.",
+  },
+  cards: {
+    cards: [
+      { front: "Why does blue light reach us from every part of the sky?", back: "Air molecules scatter short waves in all directions, and blue has a short wave.", beat: 3 },
+      { front: "How much more is light scattered when its wavelength is halved?", back: "Sixteen times: $2^4$.", beat: 5 },
+      { front: "Why is the sun red in the evening?", back: "Its light crosses much more air, and the blue is scattered away before it arrives.", beat: 8 },
+      { front: "Does scattering change the colour of a single ray?", back: "No. It only changes the direction.", beat: 2 },
+    ],
+  },
+  quiz: {
+    items: [
+      { question: "What would the sky look like without air?", options: ["Blue, only darker", "Black, even by day", "White", "Red"], answer: 1, why: "Without molecules nothing sends light sideways. Darker blue is tempting, but there would be no scattering at all.", beat: 2 },
+      { question: "Which light goes most nearly straight through the air?", options: ["Violet", "Blue", "Green", "Red"], answer: 3, why: "Red has the longest wave and is scattered least.", beat: 3 },
+      { question: "Halving the wavelength makes scattering", options: ["2 times stronger", "4 times stronger", "16 times stronger", "weaker"], answer: 2, why: "It goes with the fourth power, and two to the fourth is sixteen.", beat: 5 },
+    ],
+  },
+  podcast: {
+    lines: Array.from({ length: 6 }, (_, i) => [
+      { who: "A", text: ["So picture a crowded market, and you throw in a handful of marbles and one big football.", "The marbles are the blue light. They bounce off everybody.", "And in the evening the market is forty times longer."][i % 3]! },
+      { who: "B", text: ["And the football just rolls through?", "Wait, so the blue light gets destroyed on the way?", "Then only the football comes out at the far end. That is the red sun!"][i % 3]! },
+    ]).flat(),
+  },
+};
+
+export const PAGES = [
+  { page: 1, title: "Light in the atmosphere", text: "Rayleigh scattering describes how particles much smaller than the wavelength scatter light. It was explained by Lord Rayleigh in 1871." },
+  { page: 2, title: "Results", text: "The measured intensity at 400 nm was 9.4 times the intensity at 700 nm. This agrees with the inverse fourth power within three percent." },
+];

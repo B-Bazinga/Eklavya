@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
-import { INTERRUPTION, OPENING, PLAN, REPLY, SECTIONS } from "./scripts.ts";
+import { INTERRUPTION, OPENING, PAGES, PLAN, REPLY, SECTIONS, SHAPES } from "./scripts.ts";
 
 export type Standin = { port: number; seen: { path: string; body: unknown }[]; close(): Promise<void> };
 export type StandinOptions = {
@@ -18,6 +18,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Imitates the Sarvam endpoints that Eklavya uses, for work and tests without a key. */
 export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {}): Promise<Standin> {
   const seen: Standin["seen"] = [];
+  let polls = 0;
   const server = createServer((req, res) => void answer(req, res).catch(() => res.destroy()));
   const sockets = new WebSocketServer({ server, handleProtocols: (p) => [...p][0] ?? false });
 
@@ -25,10 +26,11 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
     res.setHeader("access-control-allow-origin", "*");
     res.setHeader("access-control-allow-headers", "*");
     if (req.method === "OPTIONS") return void res.writeHead(204).end();
-    let raw = "";
-    for await (const chunk of req) raw += chunk;
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const raw = Buffer.concat(chunks).toString("utf8");
     const path = new URL(req.url ?? "/", "http://x").pathname;
-    const body = JSON.parse(raw || "{}");
+    const body = req.headers["content-type"]?.includes("json") ? JSON.parse(raw || "{}") : { bytes: raw.length };
     seen.push({ path, body });
     if (fail) return void res.writeHead(fail, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: `status ${fail}` } }));
     const json = (o: unknown) => void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(o));
@@ -43,15 +45,28 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
           [id, q.type === "noul" ? { type: "noul", noul: 0.9 } : { type: "choice", choice: kind, confidence: 0.9, probabilities: { [kind]: 0.9 } }])),
       });
     }
+    if (path === "/v2/embeddings")
+      return json({ data: (body.input as string[]).map((text, index) => ({ index, embedding: vector(text.replace(/^.*?(text|query): /, "")) })) });
+    if (path === "/translate") return json({ request_id: "x", translated_text: `${body.target_language_code.slice(0, 2)}: ${body.input}`, source_language_code: body.source_language_code });
+    if (path === "/doc-ai/v1/job/parse") {
+      polls = 0;
+      return json({ job_id: "job 1", status: "pending", run_id: "r" });
+    }
+    if (path.endsWith("/status")) return json({ job_id: "job 1", status: ++polls > 1 ? "completed" : "running", usage: { pages_total: 2, pages_processed: Math.min(2, polls) } });
+    if (path.endsWith("/results"))
+      return json({ type: "digitise", job_id: "job 1", status: "completed", usage: {}, documents: [{ pages: PAGES.map((p) => ({ page_num: p.page, blocks: [
+        { text: p.text, layout_tag: "paragraph", reading_order: 2 }, { text: p.title, layout_tag: "section-title", reading_order: 1 }, { text: "Journal 12", layout_tag: "header", reading_order: 0 },
+      ] })) }] });
     if (path !== "/v2/chat/completions") return void res.writeHead(404).end("{}");
     const last: string = body.messages.at(-1).content;
     const usage = { prompt_tokens: 1200, completion_tokens: 300 };
     if (body.response_format) {
       await sleep(1500 * delay);
-      return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(PLAN) } }], usage });
+      return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(SHAPES[body.response_format.json_schema.name]) } }], usage });
     }
     const script = last.startsWith("The student asks") ? OPENING
       : last.startsWith("The student interrupts") ? INTERRUPTION
+      : last.startsWith("From now on speak") ? "> So the light changes its direction, not its colour.\n"
       : last.startsWith("The student says") ? REPLY
       : SECTIONS.find((s) => PLAN.sections.some((p) => last.includes(`"${p.title}"`) && s.includes(p.title))) ?? SECTIONS.at(-1)!;
     res.writeHead(200, { "content-type": "text/event-stream" });
@@ -80,6 +95,14 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
       server.close(() => done());
     }),
   })));
+}
+
+/** Texts with the same words get similar vectors. */
+function vector(text: string): number[] {
+  const v = Array<number>(64).fill(0);
+  for (const w of text.toLowerCase().match(/\p{L}{3,}/gu) ?? []) v[[...w].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % 64]! += 1;
+  const length = Math.hypot(...v) || 1;
+  return v.map((n) => n / length);
 }
 
 /** Hums the sentence: one soft tone per syllable, so that length and loudness are lifelike. */

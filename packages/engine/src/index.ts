@@ -20,3 +20,6 @@ export { asDocument, asQuery, cut, embed, readDocument, type Material, type Page
 export { quote, readExa, searchWeb, type Source } from "./harness/web";
 export * from "./harness/kit";
 export * from "./harness/cards";
+export { readStroke, textOf, type Target } from "./board/stroke";
+export { toExcalidraw } from "./board/excalidraw";
+export { look } from "./harness/look";

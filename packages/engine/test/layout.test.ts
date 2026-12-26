@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChalkReader, compile, Layout, overlaps, PANEL, type Box, type Drawing, type Mark } from "../src";
+import { ChalkReader, compile, Layout, readStroke, textOf, toExcalidraw, overlaps, PANEL, type Box, type Drawing, type Mark } from "../src";
 
 const measure = {
   text: (t: string, size: number, bold?: boolean) => t.length * size * (bold ? 0.52 : 0.48),
@@ -130,4 +130,29 @@ describe("formulas for plots", () => {
   it("refuses anything else", () => {
     for (const bad of ["alert(1)", "x +", "((x)", "", "constructor", "x; y"]) expect(compile(bad)).toBeNull();
   });
+});
+
+describe("the student's pen", () => {
+  const box = (x: number, y: number) => ({ x, y, w: 120, h: 60 });
+  const targets = [{ id: "sun", text: "Sun", box: box(0, 0) }, { id: "eye", text: "Your eye", box: box(400, 0) }];
+  const ring = (cx: number, cy: number, r: number) => Array.from({ length: 30 }, (_, i) => [cx + r * Math.cos(i / 4.6), cy + r * Math.sin(i / 4.6)] as [number, number]);
+  it("understands rings, lines, underlining and pointing", () => {
+    expect(readStroke(ring(60, 30, 80), targets)).toBe('circled "Sun" (sun)');
+    expect(readStroke([[5, 70], [60, 72], [118, 69]], targets)).toBe('underlined "Sun" (sun)');
+    expect(readStroke([[2, 34], [60, 30], [118, 28]], targets)).toBe('crossed out "Sun" (sun)');
+    expect(readStroke([[125, 90], [260, 120], [395, 50]], targets)).toBe('drew a line from "Sun" (sun) to "Your eye" (eye)');
+    expect(readStroke([[430, 30], [440, 36]], targets)).toBe('pointed at "Your eye" (eye)');
+  });
+  it("leaves free drawings to the eyes of a model", () => {
+    expect(readStroke(ring(250, 400, 60), targets)).toBeNull();
+    expect(readStroke([[0, 500], [40, 420], [80, 500], [20, 450]], targets)).toBeNull();
+  });
+});
+
+it("a board can be opened in Excalidraw", () => {
+  const { drawings, marks } = draw(FULL);
+  const file = JSON.parse(toExcalidraw([...drawings.values()]));
+  expect(file.elements.length).toBeGreaterThan(40);
+  expect(file.elements.every((e: { x: number; y: number; width: number }) => [e.x, e.y, e.width].every(Number.isFinite))).toBe(true);
+  expect(marks.map(textOf)).toContain("Glycolysis gives 2 ATP");
 });

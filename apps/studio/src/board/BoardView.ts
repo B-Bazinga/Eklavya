@@ -120,6 +120,13 @@ export class BoardView {
         const lines = generator.toPaths(outline(base)).map((p) => this.path(p.d, item.pen, 2.2, group, {}));
         return [...lines, { weight: 30, show: (p) => tint.setAttribute("opacity", String(0.1 * p)) }];
       }
+      case "area": {
+        const options = { seed, roughness: 0.6, bowing: 0.6, strokeWidth: 2.2, stroke: "#000", disableMultiStroke: true };
+        const lines = generator.toPaths(generator.curve([...item.points, item.points[0]!, item.points[1]!], options)).map((p) => this.path(p.d, item.pen, 2.2, group, {}));
+        const tint = make("path", { d: `M${item.points.map((p) => p.join(" ")).join("L")}Z`, stroke: "none", opacity: 0 }, group);
+        tint.style.fill = color(item.pen);
+        return [...lines, { weight: 40, show: (p) => tint.setAttribute("opacity", String(0.13 * p)) }];
+      }
       case "marker": {
         const line = make("path", { d: `M${item.from}L${item.to}`, "stroke-width": 26, fill: "none", opacity: 0.26 }, this.under);
         line.style.stroke = color(item.pen);

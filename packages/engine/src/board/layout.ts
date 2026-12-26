@@ -1,5 +1,6 @@
 import type { Mark, Pen, Shape } from "../chalk/types";
 import { compile } from "./formula";
+import { sketchItems, type Sketch } from "./sketch";
 
 export type Point = [number, number];
 export type Box = { x: number; y: number; w: number; h: number };
@@ -9,6 +10,7 @@ export type Item =
   | { t: "text"; x: number; y: number; size: number; text: string; pen: Pen; anchor: "start" | "middle" | "end"; bold?: boolean; quiet?: boolean }
   | { t: "line"; points: Point[]; pen: Pen; width: number; curved?: boolean; dashed?: boolean; quiet?: boolean; clean?: boolean }
   | { t: "shape"; shape: Exclude<Shape, "plain">; box: Box; pen: Pen }
+  | { t: "area"; points: Point[]; pen: Pen }
   | { t: "marker"; from: Point; to: Point; pen: Pen }
   | { t: "math"; box: Box; tex: string; pen: Pen; scale: number }
   | { t: "code"; box: Box; text: string; size: number };
@@ -120,6 +122,13 @@ export class Layout {
     if (!out) return null;
     this.placed.set(mark.id, { mark, box: out.box, panel: out.panel });
     return { id: mark.id, ...out };
+  }
+
+  /** Fills the place that was kept for a sketch. */
+  sketch(id: string, sketch: Sketch): Drawing | null {
+    const p = this.placed.get(id);
+    if (p?.mark.kind !== "sketch") return null;
+    return { id, panel: p.panel, box: p.box, items: sketchItems(sketch, p.box, (t, s) => this.measure.text(t, s)) };
   }
 
   // ---- space -------------------------------------------------------------

@@ -49,7 +49,11 @@ Interface sizes: 13, 15, 18, 24, 40, 72. Line height 1.5 for reading, 1.0 for di
 ## 4. The three moments
 
 ### Before
-A blank canvas with a faint dot grid. The orb in the middle, about 220 px. Under it one line, "What shall we learn?", which changes language every few seconds. Three handwritten suggestions near the lower edge. Anything can be dropped anywhere.
+The first page is a place, not an empty sheet. On top the canvas with its faint dot grid and the orb. Under it one line, "What shall we learn?", which changes language every few seconds, the question field, and three handwritten suggestions. Below follows the library. Anything can be dropped anywhere.
+
+- **Somebody new** sees the orb large and in the middle, and below it an empty shelf, painted, with an offer to put three example lessons there.
+- **Somebody who comes back** sees the orb and the question on the left, and the last lesson with its board on the right. Under them one line with what is waiting: cards to practise, a question that was hard.
+- **The library** has seven shelves: Lessons, Notes, Cards, Quizzes, Podcasts, Drawings, Books. Each kind looks like what it is: a lesson is a small board, notes are a sheet, cards are a stack. The pictures of boards are drawn from the stored lesson, never from screenshots. One search field looks through everything.
 
 ### During
 The orb moves down to the edge and becomes 84 px: the same object travelling, not a new one. Above it, the current sentence as a caption, spoken words in ink and coming words in grey. To its sides four quiet buttons: microphone, type, pen, add material. Top left the mark and the lesson's name. Top right language and study kit. On the left edge short ticks for the sections of the lesson, with names on hover. After three seconds without the mouse everything but orb and caption fades to 0.
@@ -79,17 +83,23 @@ Hold space: talk (for noisy rooms). Escape: stop the teacher; pressed again, it 
 - Lines are slightly rough (roughness 0.8 to 1.2). Enough to feel drawn, not enough to look messy.
 - Fills are light hatching or a flat tint at 10 %.
 - The pen tip is visible while it writes: a small dot in the pen's colour. No drawn hand.
+- Pictures hang between four turmeric corners, like in an album, with a caption by hand and their maker in small type. They appear like a print in its bath, from faint to clear.
 - What is being talked about gets a highlighter stroke that fades after the sentence.
 
 ## 7. Study kit
 
-One drawer, 440 px, five parts: **Notes, Cards, Podcast, Quiz, Sources.**
+Five parts: **Notes, Cards, Quiz, Podcast, Sources.** During a lesson they are in a drawer of 440 px beside the board. From the library they open as a page of their own, with one column that is good to read and a way to the board.
 
 - **Notes** are typeset, not handwritten, with the board's drawings placed inside. Clicking a paragraph plays that part of the lesson.
 - **Cards** turn with a short 3D flip. Again, Hard, Good, Easy, with the next date on each.
 - **Podcast**: two names, a waveform, the transcript follows. Speed, skip, download.
 - **Quiz** marks answers with a reason, and offers to draw the explanation.
-- **Sources**: page or site, and what was taken from it.
+- **Sources**: page or site, what was taken from it, and who made each picture.
+- **Practise** takes the waiting cards of all lessons, one after another, with a thin line for how far one is.
+
+### Settings
+
+A pop-up over whatever is open, 880 x 620, the whole screen on phones. Parts on the left, one at a time on the right: Sarvam key, Teacher, Look, Search, Keyboard, Your data. It opens at the key when a key is what is missing. Deleting everything asks once more.
 
 ## 8. Movement
 
@@ -115,16 +125,23 @@ One page that behaves like the product.
 1. **First screen**: the canvas. A real lesson draws itself as soon as the page opens. Headline: **"A teacher for everyone who was turned away."** One button: Download for Windows.
 2. **Interrupt it**: a lesson running in the page; pressing one of three questions stops it and gets an answer on the same board.
 3. **Eleven languages**: the same sentence written in each script by hand, one after another.
-4. **Bring your own book**: a page goes in, its figure is redrawn on the board.
-5. **What stays**: notes, cards, podcast, quiz, taken from the lesson above.
-6. **The story of Eklavya**: one large illustration, five sentences.
-7. **Made in India**: which Sarvam model does which part.
-8. One last question to the visitor, then the footer: free, open source, lessons stay on the device.
+4. **At night**: a painting over the full width, a young woman on a roof with her notebook. "Ask it five times. Nobody sighs."
+5. **Bring your own book**: a page goes in, its figure is redrawn on the board.
+6. **The library**: not a picture of it but the real one, with three lessons to open.
+7. **What stays**: notes, cards, podcast, quiz.
+8. **The story of Eklavya**: one large illustration, five sentences.
+9. **Made in India**: which Sarvam model does which part.
+10. **Before you ask**: six short answers.
+11. One last question to the visitor above a banyan tree with people of every age learning under it, then a dark footer: Learn, Docs, Help, Eklavya, and the name in very large letters.
+
+Between 2 and 3 a feather hangs on the board and shows that pictures work too.
+
+**Docs** live at `/docs`: contents on the left with a search field ("/" jumps there), one page in the middle, "On this page" on the right, "Next" at the end. They are for people who learn, not for programmers. The last page lists what is new in each version.
 
 Artwork is generated with Gemini and listed in `design/assets/PROMPTS.md`. The lessons on this page are written in advance and silent, and the first one says that it is an example.
 
 ## 11. Sizes and access
 
-- Wide (1200 and up): as described. Tablet: drawer covers half. Phone (360 and up): drawer from below, orb 64 px, panels one column wide.
+- Wide (1200 and up): as described. Tablet: drawer covers half. The library goes from four columns to one, and its shelves scroll sideways on phones. Phone (360 and up): drawer from below, orb 64 px, panels one column wide.
 - All of it works by keyboard, with visible focus. Captions are always available. Screen readers can read the words on the board, and the notes hold the whole lesson as text.
 - Touch targets 44 px. Text at least 13 px.

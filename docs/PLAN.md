@@ -44,6 +44,15 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 19 | Real measurements: delay, cost, wrong commands | Numbers in the README | Open |
 | 20 | README, demo video, final submission | Sent by 9 PM, not at midnight | README written, the rest open |
 
+## Added on 26 December, after the first look
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 21 | First page with the library, cards of all lessons, study kit as a page | Everything that was made opens with one click | Done |
+| 22 | Real pictures and the student's own | A picture with its maker, or a drawing | Done, the choice by the model only against the stand-in |
+| 23 | Settings as a pop-up | Works by keyboard and on phones | Done |
+| 24 | Longer landing page, footer, docs | Every link leads somewhere | Done |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

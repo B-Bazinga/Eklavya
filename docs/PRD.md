@@ -45,7 +45,9 @@ Reference points: NotebookLM has excellent secondary material but no teacher at 
 | R9 | Study kit: notes, flashcards with spaced repetition, two-voice podcast, quiz | Made from the lesson and sources; can be exported |
 | R10 | Library: lessons are stored on the device and can be replayed with board and voice | Works after restart; replay costs no API calls |
 | R11 | Windows desktop app and a website, from one codebase | Installer and public link both do R1 to R10 |
-| R12 | Landing page | Explains the product by showing it, on any screen size |
+| R12 | Landing page and docs | Explain the product by showing it, on any screen size |
+| R13 | First page with a library: every lesson and everything made from it, each reachable directly | Notes, cards, quiz, podcast and drawings open with one click; search finds words that were said |
+| R14 | Real pictures on the board, and the student's own | A fitting free picture appears with its maker, or a drawing if there is none |
 
 ### Later
 
@@ -96,7 +98,7 @@ A product that turns out not to help the student is removed, points or not.
 
 ## 8. Privacy
 
-Lessons, uploads and keys stay on the device. Audio, text and uploaded documents go to Sarvam to be processed; search queries go to the search service. No accounts and no analytics. The website's free demo passes through our own server, which adds the key and does not store content.
+Lessons, uploads and keys stay on the device. Audio, text and uploaded documents go to Sarvam to be processed; search queries go to the search service, and words for pictures to Wikipedia and Wikimedia Commons. No accounts and no analytics. The website's free demo passes through our own server, which adds the key and does not store content.
 
 ## 9. Risks
 

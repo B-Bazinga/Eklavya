@@ -27,7 +27,7 @@ export function TypeBar({ start, waits, material, reading, onSend, onClose, onFi
         <button type="button" aria-label="Add a book, a paper or a photo" title="Add a book, a paper or a photo" onClick={onFile} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-line/70"><Icon icon={Attachment01Icon} /></button>
         <input ref={input} defaultValue={start} aria-label="Your question" placeholder={material ? "What do you want to know from it?" : "What do you want to understand?"} enterKeyHint="send" autoComplete="off" maxLength={2000}
           onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
-          className="h-11 min-w-0 flex-1 bg-transparent px-1 text-[19px] outline-none placeholder:text-ink-2 max-sm:text-[17px]" />
+          className="h-11 min-w-0 flex-1 bg-transparent px-1 text-[19px] text-ellipsis outline-none placeholder:text-ink-2 max-sm:text-[17px]" />
         <button type="submit" aria-label="Send" disabled={!!reading} className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ground disabled:opacity-40"><Icon icon={ArrowUp02Icon} /></button>
       </form>
     </div>

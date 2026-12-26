@@ -10,11 +10,14 @@ Say what you want to understand. Eklavya talks, draws on the board as it talks, 
 
 - **Ask by voice or by typing**, in English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia. Mixing two languages is fine.
 - **Interrupt.** The voice stops, the pen stops. You get your answer on the same board, and the lesson goes on from where it was.
+- **See the real thing.** When a drawing is not enough, a free picture goes on the board, with its maker. You can drop in your own photo too.
 - **Draw on the board yourself.** Circle something and ask "what is this?"
 - **Bring your own book.** Drop in a PDF, a photo of a page or a text file, and be taught from it, with page numbers.
 - **Look things up.** For recent facts the teacher searches the web and lists its sources.
 - **Keep what you learned.** Notes with the drawings in place, cards that come back before you forget them, a podcast for two voices and a quiz. Export them as Markdown, Anki cards, sound, a picture or an Excalidraw file.
-- **Come back later.** Lessons are saved on your device. Replay one, or go on where you stopped.
+- **Find everything again.** Your library keeps every lesson, note, card, quiz, podcast, drawing and book on your device. Replay a lesson, go on where you stopped, or practise the cards that are waiting.
+
+![The library with its shelves](docs/screens/app-library.webp)
 
 ![Notes made from the lesson, beside the board](docs/screens/app-study-kit.webp)
 
@@ -41,7 +44,7 @@ For the Windows app, `pnpm desktop` starts it and `pnpm installer` builds the in
 
 ## Your data
 
-Lessons, files and your key stay on your device. In the Windows app the key is encrypted by Windows. What you say, write and upload goes to Sarvam to be processed, and search words go to the search service. There are no accounts and no tracking.
+Lessons, files and your key stay on your device. In the Windows app the key is encrypted by Windows. What you say, write and upload goes to Sarvam to be processed, search words go to the search service, and words for pictures to Wikipedia. There are no accounts and no tracking.
 
 ## How it works
 
@@ -60,7 +63,7 @@ The teacher model does not write an answer that is then read out. It writes a sc
 | Sarvam 105B | Plans the lesson, writes notes, cards, quiz and podcast |
 | Sarvam Prism | Decides in a moment: a question, or just "hmm"? |
 | Bulbul V4 Flash | Speaks |
-| GLM 5.3 and GLM 5.3 Flash on Sarvam | Draw detailed figures, and look at your drawings |
+| GLM 5.3 and GLM 5.3 Flash on Sarvam | Draw detailed figures, look at your drawings and choose pictures |
 | EmbeddingGemma 2 on Sarvam | Finds the right place in your book |
 | Document AI | Reads PDFs, scans and photos |
 | Sarvam Translate | Translates your notes |

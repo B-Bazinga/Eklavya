@@ -76,7 +76,7 @@ export const PAGES: Page[] = [
     parts: [
       { title: "Bring it in", blocks: [
         steps("Drop the file anywhere on the page, or press the paper clip.", "Wait until its pages have been read.", "Ask what you want to know from it."),
-        p("PDFs, scans, photos of pages and text files all work. Handwriting often does too."),
+        p("PDFs, scans, photos of pages and text files all work."),
         note("On the website a file can have 4 MB. For larger ones use the Windows app, or bring only the chapter."),
       ] },
       { title: "Page numbers", blocks: [p("When the teacher says something from your book, it names the page. **Sources** in the study kit lists the places.")] },

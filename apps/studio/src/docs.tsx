@@ -129,9 +129,9 @@ function Docs() {
     <>
       <Nav here="/docs" />
       <div className={`${wide} grid gap-x-16 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)_190px]`}>
-        <aside className="lg:sticky lg:top-18 lg:max-h-[calc(100dvh-4.5rem)] lg:overflow-y-auto lg:pt-10 lg:pb-10 lg:pl-3 lg:-ml-3 max-lg:pt-6 [scrollbar-width:none]">
+        <aside className="lg:sticky lg:top-18 z-10 lg:flex lg:h-[calc(100dvh-4.5rem)] lg:flex-col lg:pt-10 max-lg:pt-6">
           <Search onGo={go} />
-          <nav aria-label="Docs" className="max-lg:hidden">{<Contents page={page ?? PAGES[0]!} />}</nav>
+          <nav aria-label="Docs" className="-ml-3 min-h-0 flex-1 overflow-y-auto pb-10 pl-3 [scrollbar-width:none] max-lg:hidden">{<Contents page={page ?? PAGES[0]!} />}</nav>
           <details key={slug} className="mt-3 border-b-[1.5px] border-line lg:hidden"><summary className="flex h-13 cursor-pointer list-none items-center gap-2.5 text-[17px] font-medium [&::-webkit-details-marker]:hidden"><Icon icon={Menu01Icon} size={20} />{page?.title ?? "All pages"}</summary><nav aria-label="Docs" className="pb-6 pl-3">{<Contents page={page ?? PAGES[0]!} />}</nav></details>
         </aside>
         <main className="min-w-0 pt-14 pb-28 max-sm:pt-9 max-sm:pb-20">

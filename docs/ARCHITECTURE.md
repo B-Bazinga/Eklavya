@@ -60,7 +60,7 @@ Why not JSON tool calls? They can only be used when the closing bracket arrives,
 |---|---|
 | Structure | `panel`, `heading`, `note`, `bullet`, `math`, `code`, `table`/`row`, `divider` |
 | Diagram | `diagram`, `node`, `edge` |
-| Special | `plot`, `timeline`/`event`, `cycle`/`step`, `sketch` |
+| Special | `plot`, `timeline`/`event`, `cycle`/`step`, `sketch`, `picture` |
 | Pointing | `circle`, `underline`, `highlight`, `strike`, `arrow`, `point` |
 | Teaching | `ask` (ends the turn and listens) |
 | Tools | `search`, `material`, `recall` |
@@ -112,6 +112,8 @@ flowchart TB
   Lookup --> Planner
   Teacher -- "@search, @material, @recall" --> Lookup --> Teacher
   Teacher -- "@sketch" --> Illustrator --> Board
+  Teacher -- "@picture" --> Pictures[Finds a free picture and looks at it] --> Board
+  Pictures -- nothing fits --> Illustrator
   Eyes --> Teacher
   Teacher -- lesson record --> Kit
   Hooks{{Hooks}} -.-> Live & Background
@@ -124,9 +126,12 @@ flowchart TB
 | Teacher | `sarvam-105b-conversations` | Speaks and draws | `teacher.ts` |
 | Planner | `sarvam-105b` | Goal, sections, likely misunderstandings, which skill fits | `planner.ts` |
 | Illustrator | `glm5.3` | Turns "cross-section of a heart, labelled" into strokes | `illustrator.ts` |
-| Eyes | `glm5.3-flash` | Says what the student drew or circled | `look.ts` |
+| Eyes | `glm5.3-flash` | Says what the student drew, circled or brought | `look.ts` |
+| Pictures | `glm5.3-flash` | Takes the one of four found pictures that fits, or none | `pictures.ts` |
 | Judge | `sarvam-prism` | Interruption or "hmm"? Web search needed? Answer right? | `tutor.ts` |
 | Study kit | `sarvam-105b`, `bulbul:v4-flash` | Notes, cards, quiz, and a podcast for two voices | `kit.ts` |
+
+**Pictures.** `@picture` keeps its place on the board at once and the search runs beside the lesson: main pictures of Wikipedia articles, then Wikimedia Commons, only with a free licence. A search alone would also bring wrong or unsuitable ones, so a model with eyes looks at small copies and may refuse them all. If none is left, or pictures are turned off, the illustrator draws the thing into the same place. The image is stored with the lesson and shown with its maker.
 
 **No dead air.** The teacher opens the lesson at once from its own knowledge while the planner works. Each following section is requested while the previous one is still being spoken.
 
@@ -159,7 +164,7 @@ An own renderer on SVG, not Excalidraw or tldraw. Both are made for people who d
 
 ## 9. Storage
 
-IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials and vectors, study kits, card schedule (FSRS), memory. Export: Markdown, Anki (CSV), WAV, PNG/SVG, Excalidraw.
+IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials and vectors, study kits with the last quiz result, card schedule (FSRS), pictures, memory. The library reads the same records: `board/panels.ts` lays a stored lesson out again and draws one panel of it as a still picture. What is open stands behind the `#` of the address (`#notes`, `#practise`, `#lesson/<id>/cards`), so that "back" and reloading work. Export: Markdown, Anki (CSV), WAV, PNG/SVG, Excalidraw.
 
 ## 10. Free demo gateway
 
@@ -179,7 +184,7 @@ Electron loads the same built page from `app://eklavya`. The key is encrypted by
 
 ```
 packages/engine      harness, chalk script, conductor, Sarvam clients. No UI, runs in tests
-apps/studio          React app: landing page at /, the board at /learn
+apps/studio          React app: landing page at /, docs at /docs, library and board at /learn
 apps/desktop         Electron shell
 api/                 the gateway for the free demo
 skills/              teaching skills in Markdown

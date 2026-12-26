@@ -1,4 +1,4 @@
-import { BeatMaker, ChalkReader, Conductor, Layout, guess, type Beat, type Mark, type Output, type Sketch } from "@eklavya/engine";
+import { BeatMaker, ChalkReader, Conductor, Layout, guess, type Beat, type Mark, type Output, type Picture, type Sketch } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
@@ -39,7 +39,7 @@ export class Stage {
   private started = false;
   private next = 0;
 
-  constructor(private svg: SVGSVGElement, private script: string, private sketches: Record<string, Sketch> = {}, private crop = 0) {
+  constructor(private svg: SVGSVGElement, private script: string, private sketches: Record<string, Sketch> = {}, private crop = 0, private pictures: Record<string, Picture> = {}) {
     [this.view, this.layout] = this.clean();
     this.conductor = new Conductor(this.clock, { rate: RATE, speak: async (text, give) => give(new Float32Array(Math.round(guess(text) * RATE))) }, {
       beat: (b, start) => { if (b.say) this.set({ text: b.say, start, end: start + guess(b.say), by: "teacher", orb: "speaking" }); },
@@ -51,6 +51,8 @@ export class Stage {
         if (d) this.view.add(d, start, duration);
         const s = this.sketches[m.id] && this.layout.sketch(m.id, this.sketches[m.id]!);
         if (s) this.view.add(s, start, 4.5, false);
+        const p = this.pictures[m.id] && this.layout.picture(m.id, this.pictures[m.id]!);
+        if (p) this.view.add(p, start + 0.4, 1.8);
       },
       done: () => this.set({ orb: "idle", over: true }),
     });

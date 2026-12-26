@@ -197,6 +197,9 @@ function build(w: Written): Lesson {
   };
 }
 
+export const exampleLessons = () => WRITTEN.map(build);
+export const EXAMPLE_PICTURES = WRITTEN.flatMap((w) => Object.entries(w.pictures ?? {}).map(([name, p]) => [`${w.id}/${name}`, p.file] as const));
+
 /** Three lessons that were written by hand, so that nobody starts with an empty shelf. */
 export async function addExamples(): Promise<void> {
   for (const [i, w] of WRITTEN.entries()) {

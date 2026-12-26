@@ -89,3 +89,19 @@ export const LANGUAGES = [
   ["kn", "ಯಾವ ಪ್ರಶ್ನೆಯೂ ಚಿಕ್ಕದಲ್ಲ.", "ink", 42, 1], ["ml", "ഒരു ചോദ്യവും ചെറുതല്ല.", "peacock", 40, 21], ["pa", "ਕੋਈ ਸਵਾਲ ਛੋਟਾ ਨਹੀਂ ਹੁੰਦਾ।", "leaf", 44, 7],
   ["or", "କୌଣସି ପ୍ରଶ୍ନ ଛୋଟ ନୁହେଁ।", "turmeric", 40, 30], ["mr", "कोणताही प्रश्न लहान नसतो.", "sindoor", 46, 12],
 ] as const;
+
+export const FEATHER = `
+@panel "Why a feather shines"
+> Look at this feather. There is almost no blue colour in it.
+@picture feather "peacock feather" "The eye of a peacock feather"
+> Grind it to powder, and all you get is brown dust.
+@bullet "One pigment: dark brown" turmeric
+@bullet "Ground up: brown dust" sindoor
+> So the blue is not a paint. A tiny grid of rods sends it back.
+@heading "A grid of rods" peacock
+@bullet "Blue fits, and comes back" peacock
+@bullet "The rest cancels out" sindoor
+@note "Other distance, other colour"
+> Now look at the eye again. Every colour in it is made this way.
+@point feather`;
+export const FEATHER_PICTURE = { feather: { src: "/art/feather.webp", w: 1100, h: 1100, credit: "" } };

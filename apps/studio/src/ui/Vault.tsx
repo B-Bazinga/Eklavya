@@ -51,8 +51,8 @@ export function GoOn({ lesson, onOpen }: { lesson: Lesson; onOpen: Open }) {
 }
 
 /** The library: every lesson, and everything that was made from one. */
-export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAsk, onBook }: {
-  things: Things; reload: () => void; shelf: Shelf; onShelf: (s: Shelf) => void; onOpen: Open; onPractice: () => void; onAsk: (text: string) => void; onBook: (m: Material) => void;
+export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAsk, onBook, still }: {
+  things: Things; reload: () => void; shelf: Shelf; onShelf: (s: Shelf) => void; onOpen: Open; onPractice: () => void; onAsk: (text: string) => void; onBook: (m: Material) => void; /** On the site it is only looked at. */ still?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const { lessons, books, learner } = things;
@@ -76,7 +76,7 @@ export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAs
           {hard && <div className={`flex items-center justify-between gap-5 py-5 ${waiting ? "md:pl-8" : ""}`}><p className="line-clamp-2 text-[17px] leading-[1.45]"><span className="text-ink-2">This was hard for you: </span>{hard.what}</p><button type="button" className={`${pill} shrink-0`} onClick={() => onAsk(`Explain this to me again, in another way: ${hard.what}`)}>Try again</button></div>}
         </div>
       )}
-      <div className="sticky top-0 z-10 bg-ground pt-2">
+      <div className={still ? "" : "sticky top-0 z-10 bg-ground pt-2"}>
         <div className="flex items-end gap-x-8 border-b-[1.5px] border-line max-lg:flex-col-reverse max-lg:items-stretch">
           <div role="tablist" aria-label="Library" className="flex min-w-0 flex-1 gap-7 overflow-x-auto [scrollbar-width:none] max-sm:gap-5">
             {SHELVES.map((s) => (
@@ -90,7 +90,7 @@ export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAs
       </div>
       <div role="tabpanel" aria-label={shelf} className="pt-9">
         {wanted && !(shelf === "Books" ? foundBooks : found).length ? <p className="text-[19px] text-ink-2">Nothing here mentions “{query.trim()}”.</p>
-          : shelf === "Lessons" ? <Lessons {...row} reload={reload} />
+          : shelf === "Lessons" ? <Lessons {...row} {...(!still && { reload })} />
           : shelf === "Notes" ? <Notes {...row} />
           : shelf === "Cards" ? <Decks {...row} />
           : shelf === "Quizzes" ? <Quizzes {...row} />
@@ -106,7 +106,7 @@ type Row = { lessons: Lesson[]; onOpen: Open };
 const grid = "grid gap-x-7 gap-y-10 grid-cols-[repeat(auto-fill,minmax(min(17.5rem,100%),1fr))]";
 const Hint = ({ children }: { children: ReactNode }) => <p className="max-w-[34em] text-[18px] leading-[1.6] text-ink-2">{children}</p>;
 
-function Lessons({ lessons, onOpen, reload }: Row & { reload: () => void }) {
+function Lessons({ lessons, onOpen, reload }: Row & { reload?: () => void }) {
   const [asking, setAsking] = useState("");
   if (!lessons.length) return <Hint>Ask something above. The whole lesson is kept here, with its board and its voice.</Hint>;
   return (
@@ -119,14 +119,14 @@ function Lessons({ lessons, onOpen, reload }: Row & { reload: () => void }) {
             <button type="button" onClick={() => onOpen(l.id)} aria-label={`Open ${l.title}`} className="dots block aspect-[16/11] w-full overflow-hidden rounded-2xl border-[1.5px] border-line bg-raised p-4 transition-colors duration-150 hover:border-ink-2"><Cover lesson={l} part /></button>
             {asking === l.id ? (
               <div className="mt-3 flex min-h-24 flex-wrap content-start items-center gap-x-5 text-[17px]"><p className="w-full">Delete this lesson and everything made from it?</p>
-                <button type="button" autoFocus className="h-11 font-medium" onClick={() => setAsking("")}>Keep</button><button type="button" className="h-11 font-medium text-sindoor" onClick={() => void store.remove(l.id).then(reload)}>Delete</button></div>
+                <button type="button" autoFocus className="h-11 font-medium" onClick={() => setAsking("")}>Keep</button><button type="button" className="h-11 font-medium text-sindoor" onClick={() => void store.remove(l.id).then(() => reload?.())}>Delete</button></div>
             ) : (
               <div className="mt-3.5">
                 <h3 lang={l.language} className="text-[19px] leading-[1.3] font-semibold"><button type="button" tabIndex={-1} onClick={() => onOpen(l.id)} className="line-clamp-2 text-left">{l.title}</button></h3>
                 <p className="mt-0.5 text-[15px] text-ink-2">{about(l)}</p>
                 <div className="mt-1.5 -ml-2.5 flex items-center">
                   {parts.filter((p) => p[2]).map(([name, icon]) => <button key={name} type="button" title={name} aria-label={`${name} of ${l.title}`} onClick={() => onOpen(l.id, name)} className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2.5 hover:bg-line/70"><Icon icon={icon} size={20} />{name === "Cards" && cards > 0 && <span className="text-[14px] tabular-nums">{cards}</span>}</button>)}
-                  <span className="ml-auto opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><IconButton icon={Delete02Icon} label={`Delete ${l.title}`} onClick={() => setAsking(l.id)} /></span>
+                  {reload && <span className="ml-auto opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><IconButton icon={Delete02Icon} label={`Delete ${l.title}`} onClick={() => setAsking(l.id)} /></span>}
                 </div>
               </div>
             )}

@@ -1,27 +1,26 @@
-import { GithubIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon } from "@hugeicons/core-free-icons";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MotionConfig, motion } from "motion/react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { fontsReady, renderMath } from "./board/measure";
-import { KREBS, LANGUAGES, LEVER, LEVER_SKETCH, QUESTIONS, SKY } from "./landing/lessons";
+import { given } from "./board/panels";
+import { FEATHER, FEATHER_PICTURE, KREBS, LANGUAGES, LEVER, LEVER_SKETCH, QUESTIONS, SKY } from "./landing/lessons";
 import { Stage, type StageState } from "./landing/Stage";
+import { EXAMPLE_PICTURES, exampleLessons } from "./live/examples";
 import { Orb } from "./orb/Orb";
 import "./styles.css";
-import { Icon, Mark } from "./ui/Icon";
+import { DOWNLOAD, Footer, Nav, plain, strong, wide } from "./site/Site";
+import { Icon } from "./ui/Icon";
+import { Vault, type Shelf } from "./ui/Vault";
 
 gsap.registerPlugin(ScrollTrigger);
-const CODE = "https://github.com/B-Bazinga/Eklavya";
-const DOWNLOAD = `${CODE}/releases/latest`;
-const strong = "inline-flex h-13 items-center rounded-full bg-ink px-7 text-[18px] font-medium text-ground transition-opacity duration-150 hover:opacity-85";
-const plain = "inline-flex h-13 items-center rounded-full border-[1.5px] border-line bg-ground px-7 text-[18px] font-medium transition-colors duration-150 hover:border-ink-2";
-const wide = "mx-auto w-[min(1240px,100%-3rem)] max-sm:w-[calc(100%-2.5rem)]";
 const h2 = "text-[clamp(38px,4.9vw,62px)] leading-[1.04] font-[520] tracking-[-0.022em] text-balance [font-stretch:104%]";
 const lead = "text-[clamp(18px,1.6vw,21px)] leading-[1.5] text-ink-2";
 
 /** A board on which a lesson plays by itself, with orb and caption under it. */
-function Board({ script, sketches, children, crop = 0 }: { script: string; sketches?: ConstructorParameters<typeof Stage>[2]; children?: (stage: Stage, state: StageState) => ReactNode; /** The part of the board below that stays empty. */ crop?: number }) {
+function Board({ script, sketches, pictures, children, crop = 0 }: { script: string; sketches?: ConstructorParameters<typeof Stage>[2]; pictures?: ConstructorParameters<typeof Stage>[4]; children?: (stage: Stage, state: StageState) => ReactNode; /** The part of the board below that stays empty. */ crop?: number }) {
   const svg = useRef<SVGSVGElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   useEffect(() => {
@@ -29,12 +28,12 @@ function Board({ script, sketches, children, crop = 0 }: { script: string; sketc
     let gone = false;
     void fontsReady().then(() => {
       if (gone) return;
-      const s = new Stage(svg.current!, script, sketches, crop);
+      const s = new Stage(svg.current!, script, sketches, crop, pictures);
       setStage(s);
       stop = s.watch();
     });
     return () => { gone = true; stop(); };
-  }, [script, sketches, crop]);
+  }, [script, sketches, crop, pictures]);
   return (
     <div>
       <div className="relative h-[min(48vw,540px)] max-md:h-[92vw] max-md:max-h-[540px]"><svg ref={svg} className="board !touch-pan-y" role="group" aria-label="A lesson that draws itself" /></div>
@@ -150,20 +149,89 @@ function Story() {
 
 const INSIDE = [["Hears you", "Saaras V4", "in real time, also when you mix languages"], ["Thinks", "Sarvam 105B", "writes what is said and what is drawn, in one stream"], ["Speaks", "Bulbul V4 Flash", "starts before the sentence is written to its end"], ["Knows when to stop", "Sarvam Prism", "tells a question from a nod in a moment"], ["Reads your book", "Document AI", "scans and photos too, page by page"], ["Translates", "Sarvam Translate", "your notes, into any of the eleven languages"]] as const;
 
+/** The library of the app itself, with the three written lessons in it. */
+function Library() {
+  const [shelf, setShelf] = useState<Shelf>("Lessons");
+  const [ready, setReady] = useState(false);
+  const things = useMemo(() => ({ lessons: exampleLessons(), books: [], learner: { hard: [] } }), []);
+  useEffect(() => {
+    for (const [key, src] of EXAMPLE_PICTURES) given.set(key, src);
+    void fontsReady().then(() => setReady(true));
+  }, []);
+  return (
+    <section id="library" className="scroll-mt-18 pt-44 max-sm:pt-24">
+      <div className={`${wide} grid items-end gap-x-24 gap-y-6 md:grid-cols-2`}>
+        <h2 className={h2}>Every lesson has a place on your shelf</h2>
+        <p className={lead}>Your lessons, notes, cards, quizzes, podcasts and every drawing, one click away. Go through them here: these three are open for you.</p>
+      </div>
+      <div className={`${wide} relative mt-14 h-[760px] overflow-hidden rounded-t-[2rem] border-x-[1.5px] border-t-[1.5px] border-line bg-ground pt-10 [mask-image:linear-gradient(black_82%,transparent)] max-sm:mt-10 max-sm:h-[660px] max-sm:rounded-t-3xl max-sm:pt-7`}>
+        {ready && <Vault things={things} shelf={shelf} onShelf={setShelf} reload={() => {}} onAsk={() => {}} onBook={() => {}} still
+          onPractice={() => { location.href = "/learn#lesson/example-feather/cards"; }}
+          onOpen={(id, part) => { location.href = `/learn#lesson/${id}${part ? `/${part.toLowerCase()}` : ""}`; }} />}
+      </div>
+    </section>
+  );
+}
+
+function Night() {
+  return (
+    <section data-ground="slate" className="relative mt-44 overflow-hidden bg-[#0b1a33] text-ink max-sm:mt-28">
+      <img src="/art/night.webp" width="1324" height="736" loading="lazy" alt="A young woman writes in her notebook on a roof at night, beside a small oil lamp" className="block h-[max(56.25vw,560px)] max-h-[900px] w-full object-cover object-[50%_100%] max-md:h-[190vw] max-md:object-[14%_100%]" />
+      <div className="absolute inset-x-0 top-0">
+        <div className={`${wide} pt-[clamp(56px,6.5vw,120px)] max-md:pt-14`}>
+          <div className="max-w-[31rem] md:ml-[42%] md:max-lg:max-w-[23rem]">
+            <h2 className={h2}>Ask it five times. Nobody sighs.</h2>
+            <p className="mt-6 text-[clamp(18px,1.6vw,21px)] leading-[1.55] text-[#c9d6e6]">It is there at eleven at night, before the exam, in your own language. Say “slower”, say “again”, say “I still don’t get it”, and it finds another way to explain.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const ASKED = [
+  ["Does it cost anything?", "Eklavya is free and open source. The website gives you a few free lessons a day. For more, add your own key from Sarvam, which comes with some free credit."],
+  ["What can I learn with it?", "Whatever can be explained: school subjects, exam topics, how UPI works, why bread rises. For recent facts it searches the web and names its sources."],
+  ["Can it be wrong?", "Yes, like every teacher. It shows where a fact comes from when it looked it up, and the page when it teaches from your book. For an exam, check what matters."],
+  ["Which languages does it speak?", "English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia. You can mix two of them, as people do."],
+  ["Where are my lessons?", "On your own device. There are no accounts and nobody counts what you learn. What you say, type and upload goes to Sarvam to be answered."],
+  ["Do I need a microphone?", "No. You can type every question and read every sentence. Talking is only quicker."],
+] as const;
+
+function Asked() {
+  return (
+    <section className={`${wide} grid gap-x-24 gap-y-8 pt-44 max-sm:pt-24 md:grid-cols-[1fr_1.35fr]`}>
+      <div><h2 className={h2}>Before you ask</h2><p className={`${lead} mt-5`}>The <a href="/docs" className="border-b-[1.5px] border-line text-ink hover:border-peacock">docs</a> explain everything else.</p></div>
+      <div>{ASKED.map(([q, a]) => (
+        <details key={q} name="asked" className="group border-t-[1.5px] border-line last:border-b-[1.5px]">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[21px] leading-[1.3] font-medium [&::-webkit-details-marker]:hidden">{q}<span className="shrink-0 transition-transform duration-200 group-open:rotate-45"><Icon icon={Add01Icon} /></span></summary>
+          <p className="max-w-[38em] pb-6 text-[18px] leading-[1.6] text-ink-2">{a}</p>
+        </details>
+      ))}</div>
+    </section>
+  );
+}
+
+/** The painting has its own paper, so this part stays light. */
+function Closing() {
+  return (
+    <section data-ground="paper" className="mt-44 bg-[linear-gradient(var(--page),#f9f6f0_16%)] text-ink max-sm:mt-28">
+      <div className={`${wide} relative z-1 pt-24 text-center max-sm:pt-16`}>
+        <h2 className="mx-auto max-w-[14em] text-[clamp(38px,5.6vw,72px)] leading-[1.03] font-[520] tracking-[-0.026em] text-balance [font-stretch:104%]">What have you always wanted to understand?</h2>
+        <div className="mt-9 flex flex-wrap justify-center gap-3"><a href={DOWNLOAD} className={plain}>Download for Windows</a></div>
+      </div>
+      <img src="/art/banyan.webp" width="1336" height="744" loading="lazy" alt="People of every age read, write and draw under a huge banyan tree, with two peacocks beside them" className="-mt-[13vw] block w-full [mask-image:linear-gradient(transparent,black_34%)] max-md:mt-[-24vw] max-md:h-[118vw] max-md:object-cover max-md:object-[42%_100%]" />
+    </section>
+  );
+}
+
 function Landing() {
   return (
     <MotionConfig reducedMotion="user">
-      <header className={`${wide} flex items-center justify-between py-5`}>
-        <a href="/" className="flex h-11 items-center gap-2.5"><Mark /><span className="text-[21px] leading-none font-semibold [font-stretch:112%]">Eklavya</span></a>
-        <nav aria-label="Page" className="flex items-center gap-7 text-[17px]">
-          <a href="#interrupt" className="hover:text-peacock max-md:hidden">How it teaches</a>
-          <a href="#story" className="hover:text-peacock max-md:hidden">The story</a>
-          <a href={CODE} aria-label="Source code on GitHub" className="grid size-11 place-items-center rounded-full hover:bg-line/70"><Icon icon={GithubIcon} /></a>
-        </nav>
-      </header>
+      <Nav />
 
       <main>
-        <section className="pt-14 max-sm:pt-8">
+        <section className="pt-20 max-sm:pt-12">
           <div className={`${wide} text-center`}>
             <h1 className="mx-auto max-w-[12em] text-[clamp(44px,7.1vw,92px)] leading-[0.99] font-[520] tracking-[-0.03em] text-balance [font-stretch:106%]">A teacher for everyone who was turned away</h1>
             <p className={`${lead} mx-auto mt-7 max-w-[36em] text-balance`}>Say what you want to understand. Eklavya talks, draws on the board as it talks, and stops the moment you interrupt. In eleven languages.</p>
@@ -175,7 +243,7 @@ function Landing() {
           </div>
         </section>
 
-        <section id="interrupt" className={`${wide} pt-40 max-sm:pt-24`}>
+        <section id="interrupt" className={`${wide} scroll-mt-0 pt-40 max-sm:pt-24`}>
           <div className="grid items-end gap-x-24 gap-y-6 md:grid-cols-2">
             <h2 className={h2}>Go on, interrupt</h2>
             <p className={lead}>The sound stops mid-word and the pen stops mid-line. You get your answer on the same board, and then the lesson goes on from where it was. Try it while it draws.</p>
@@ -193,9 +261,19 @@ function Landing() {
         </section>
 
         <section className={`${wide} pt-40 max-sm:pt-24`}>
+          <div className="grid items-end gap-x-24 gap-y-6 md:grid-cols-2">
+            <h2 className={h2}>Some things have to be seen</h2>
+            <p className={lead}>When a drawing is not enough, a real picture goes on the board: a heart, a fort, a cell under the microscope. The teacher finds a free one, checks that it fits, and shows you where to look. Or drop in your own.</p>
+          </div>
+          <div className="mt-12"><Board script={FEATHER} pictures={FEATHER_PICTURE} crop={0.12}>{(stage, state) => state.over && <Again stage={stage} state={state} note="" />}</Board></div>
+        </section>
+
+        <section id="languages" className={`${wide} pt-40 max-sm:pt-24`}>
           <h2 className={`${h2} max-w-[13em]`}>It speaks the language you think in</h2>
           <Languages />
         </section>
+
+        <Night />
 
         <section className={`${wide} pt-44 max-sm:pt-24`}>
           <div className="grid items-end gap-x-24 gap-y-6 md:grid-cols-2">
@@ -205,8 +283,10 @@ function Landing() {
           <div className="mt-14 grid items-center gap-10 lg:grid-cols-[0.62fr_1fr]"><Page /><Board script={LEVER} sketches={LEVER_SKETCH} crop={0.1} /></div>
         </section>
 
+        <Library />
+
         <section className={`${wide} pt-44 max-sm:pt-24`}>
-          <h2 className={h2}>What stays when the lesson ends</h2>
+          <h2 className={`${h2} max-w-[13em]`}>Learn it once, keep it for good</h2>
           <div className="mt-12 grid items-center gap-x-24 gap-y-10 md:grid-cols-[1.25fr_1fr]">
             <dl>{KIT.map(([name, text]) => <div key={name} className="grid gap-x-6 gap-y-1 border-t-[1.5px] border-line py-5 sm:grid-cols-[7.5rem_1fr]"><dt className="text-[24px] leading-[1.3] font-[560]">{name}</dt><dd className="text-[18px] leading-[1.5] text-ink-2">{text}</dd></div>)}</dl>
             <Card />
@@ -222,16 +302,10 @@ function Landing() {
           </div>
         </section>
 
-        <section className={`${wide} pt-44 pb-32 text-center max-sm:pt-28 max-sm:pb-20`}>
-          <h2 className="mx-auto max-w-[14em] text-[clamp(38px,5.6vw,72px)] leading-[1.03] font-[520] tracking-[-0.026em] text-balance [font-stretch:104%]">What have you always wanted to understand?</h2>
-          <div className="mt-9 flex flex-wrap justify-center gap-3"><a href={DOWNLOAD} className={plain}>Download for Windows</a></div>
-        </section>
+        <Asked />
+        <Closing />
       </main>
-
-      <footer className={`${wide} flex flex-wrap justify-between gap-x-10 gap-y-2 border-t-[1.5px] border-line pt-7 pb-10 text-[16px] text-ink-2`}>
-        <p>Free and open source. Your lessons stay on your device.</p>
-        <p>Built for the Sarvam Year-End Hackathon</p>
-      </footer>
+      <Footer />
     </MotionConfig>
   );
 }

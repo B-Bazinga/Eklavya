@@ -1,7 +1,7 @@
 {
   "name": "@eklavya/desktop",
   "productName": "Eklavya",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A teacher that talks, draws and listens",
   "author": "Eklavya",
   "private": true,

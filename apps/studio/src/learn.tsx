@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createRoot } from "react-dom/client";
 import { fontsReady } from "./board/measure";
 import { Classroom } from "./live/classroom";
+import { addExamples } from "./live/examples";
 import { desktop, settings } from "./live/settings";
 import type { PenStroke } from "./live/store";
 import { Orb } from "./orb/Orb";
@@ -80,7 +81,11 @@ function App() {
   useEffect(() => {
     if (!ready) return;
     if (!place.lesson) { if (room.lesson) room.leave(); return; }
-    if (place.lesson !== room.lesson?.id) void room.openLesson(place.lesson).then((there) => { if (!there) return go(""); lookAt(); }, () => go(""));
+    if (place.lesson !== room.lesson?.id) {
+      const id = place.lesson;
+      // The site links to the examples, which may not be here yet.
+      void room.openLesson(id).then(async (there) => there || (id.startsWith("example-") && (await addExamples(), room.openLesson(id)))).then((there) => { if (!there) return go(""); lookAt(); }, () => go(""));
+    }
     else lookAt();
     function lookAt() {
       const at = look.current;

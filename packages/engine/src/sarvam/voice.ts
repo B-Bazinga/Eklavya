@@ -1,6 +1,6 @@
 import type { Voice } from "../live/conductor";
 import { LANGUAGES, type Language } from "./languages";
-import { SarvamError, fromBase64, socket, type Route } from "./route";
+import { SarvamError, fromBase64, socket, type Wire, type Route } from "./route";
 
 type Job = { give(samples: Float32Array): void; done(): void; fail(e: unknown): void; odd: number | null; first: boolean };
 
@@ -14,8 +14,8 @@ export class BulbulVoice implements Voice {
   pace = 0.95;
   /** Another speaker than the teacher of this language. */
   speaker: string | null = null;
-  private ws: WebSocket | null = null;
-  private opened: Promise<WebSocket> | null = null;
+  private ws: Wire | null = null;
+  private opened: Promise<Wire> | null = null;
   private configured = "";
   private job: Job | null = null;
   private beat: ReturnType<typeof setInterval> | null = null;
@@ -50,14 +50,15 @@ export class BulbulVoice implements Voice {
       };
       // A sentence cannot be taken back, so stopping means a fresh socket.
       const stop = () => settle(() => { this.close(); this.warm(); resolve(); });
-      const wait = () => {
+      const wait = (ms: number) => {
         clearTimeout(timer);
-        timer = setTimeout(() => settle(() => { this.close(); reject(new SarvamError("busy", "The voice did not answer")); }), 10_000);
+        timer = setTimeout(() => settle(() => { this.close(); reject(new SarvamError("busy", "The voice did not answer")); }), ms);
       };
-      wait();
+      // After the computer slept a dead connection still looks open, so the first sound is not awaited for long.
+      wait(6000);
       signal.addEventListener("abort", stop);
       this.job = {
-        give: (s) => { wait(); give(s); }, done: () => settle(resolve), fail: (e) => settle(() => reject(e)), odd: null, first: true,
+        give: (s) => { wait(10_000); give(s); }, done: () => settle(resolve), fail: (e) => settle(() => reject(e)), odd: null, first: true,
       };
       this.configure(ws);
       ws.send(JSON.stringify({ type: "text", data: { text } }));
@@ -65,7 +66,7 @@ export class BulbulVoice implements Voice {
     });
   }
 
-  private configure(ws: WebSocket) {
+  private configure(ws: Wire) {
     const data = {
       language_code: this.language, speaker: this.speaker ?? LANGUAGES[this.language].voice, speech_sample_rate: String(this.rate),
       output_audio_codec: "linear16", pace: this.pace, min_buffer_size: 30, max_chunk_length: 200,
@@ -76,16 +77,19 @@ export class BulbulVoice implements Voice {
     ws.send(next);
   }
 
-  private open(): Promise<WebSocket> {
+  private open(): Promise<Wire> {
     if (this.opened) return this.opened;
     const ws = socket(this.route(), "/text-to-speech/ws", { model: "bulbul:v4-flash", send_completion_event: "true" });
     this.ws = ws;
     this.opened = new Promise((resolve, reject) => {
+      const late = setTimeout(() => { reject(new SarvamError("network", "The voice cannot be reached")); if (this.ws === ws) this.close(); }, 8000);
       ws.onopen = () => {
+        clearTimeout(late);
         this.beat = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: "ping" })), 25_000);
         resolve(ws);
       };
       ws.onclose = () => {
+        clearTimeout(late);
         const error = new SarvamError("network", "The voice connection was closed");
         reject(error);
         if (this.ws !== ws) return;

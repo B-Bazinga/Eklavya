@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { startStandin, type Standin } from "../../../tools/standin/server.ts";
-import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, shuffled, readExa, sketchItems, toWav, transcript, translateNotes, type Told } from "../src";
+import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, shuffled, readExa, sketchItems, wavHead, transcript, translateNotes, type Told } from "../src";
 
 let s: Standin;
 beforeEach(async () => { s = await startStandin({ delay: 0 }); });
@@ -112,7 +112,6 @@ test("a sketch stays in its place and survives nonsense", () => {
 
 test("files for other programs are well formed", () => {
   expect(cardsToAnki([{ front: 'What is "x"?', back: "$x^2$ < 3" }])).toBe('#separator:tab\n#html:true\n"What is ""x""?"\t\\(x^2\\) &lt; 3\n');
-  const wav = toWav([new Float32Array([0, 1]), new Float32Array([-1])], 24000);
-  expect(wav.length).toBe(50);
-  expect(new DataView(wav.buffer).getUint32(40, true)).toBe(6);
+  const head = new DataView(wavHead(3, 24000).buffer);
+  expect([head.byteLength, head.getUint32(4, true), head.getUint32(40, true)]).toEqual([44, 42, 6]);
 });

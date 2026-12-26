@@ -1,4 +1,4 @@
-import { SarvamError, kindOf, socket, toBase64, type Route } from "./route";
+import { SarvamError, kindOf, socket, toBase64, type Wire, type Route } from "./route";
 
 export type EarsEvents = {
   start?(): void;
@@ -10,23 +10,27 @@ export type EarsEvents = {
 
 /** Saaras in realtime: finds out by itself when somebody starts and stops speaking. */
 export class Ears {
-  private ws: WebSocket | null = null;
+  private ws: Wire | null = null;
   private wanted = false;
   private waiting: string[] = [];
   private tries = 0;
   private refused = false;
+  /** Somebody is speaking right now, as far as is known. */
+  private speaking = false;
 
   constructor(private route: () => Route, private on: EarsEvents, private language = "auto") {}
 
   open() {
     this.wanted = true;
     this.refused = false;
+    this.tries = 0;
     if (!this.ws) this.connect();
   }
 
   close() {
     this.wanted = false;
     this.waiting = [];
+    this.speaking = false;
     const ws = this.ws;
     this.ws = null;
     if (ws?.readyState === 1) ws.send(JSON.stringify({ event: "end" }));
@@ -47,6 +51,12 @@ export class Ears {
     }
   }
 
+  private silence() {
+    if (!this.speaking) return;
+    this.speaking = false;
+    this.on.end?.();
+  }
+
   private connect() {
     const ws = socket(this.route(), "/speech-to-text-realtime/ws", {
       model: "saaras:v4", language_code: this.language, stream_type: "fast", mode: "codemix", endpointing: "vad",
@@ -59,8 +69,8 @@ export class Ears {
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data)) as { event: string; text?: string; language?: string; is_fatal?: boolean; status_code?: number; message?: string };
       this.tries = 0;
-      if (m.event === "vad.speech_start") this.on.start?.();
-      else if (m.event === "vad.speech_end") this.on.end?.();
+      if (m.event === "vad.speech_start") { this.speaking = true; this.on.start?.(); }
+      else if (m.event === "vad.speech_end") this.silence();
       else if (m.event === "transcript.partial") this.on.partial?.(m.text ?? "");
       else if (m.event === "transcript.final") this.on.final?.((m.text ?? "").trim(), m.language);
       else if (m.event === "error" && m.is_fatal) {
@@ -72,6 +82,8 @@ export class Ears {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
+      // The end of the sentence will never be told, and the teacher must not wait for it.
+      this.silence();
       if (!this.wanted || this.refused) return;
       if (++this.tries > 4) {
         this.wanted = false;

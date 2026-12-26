@@ -5,7 +5,7 @@ export { DOODLES, DOODLE_NAMES, doodleOf } from "./board/doodles";
 export { compile } from "./board/formula";
 export { Layout, PANEL, overlaps, type Box, type Drawing, type Item, type Measure, type Move, type Picture, type Point, moved } from "./board/layout";
 export { Conductor, guess, handTime, type ConductorEvents, type Output, type Voice } from "./live/conductor";
-export { DIRECT, SarvamError, type Route } from "./sarvam/route";
+export { DIRECT, SarvamError, type Wire, type Route } from "./sarvam/route";
 export { askJson, events, streamChat, type Message } from "./sarvam/chat";
 export { decide } from "./sarvam/decide";
 export { LANGUAGES, languageOf, toLanguage, type Language } from "./sarvam/languages";

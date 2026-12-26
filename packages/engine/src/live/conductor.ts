@@ -25,6 +25,8 @@ export type ConductorEvents = {
   beatEnd?(beat: Beat, start: number, end: number, sound: Float32Array[]): void;
   /** Everything given so far has been said and drawn. */
   done?(): void;
+  /** There is something to play: from now on `tick` has to be called, until `idle`. */
+  wake?(): void;
   /** The voice failed; the lesson goes on in writing. */
   voiceLost?(error: unknown): void;
 };
@@ -94,6 +96,11 @@ export class Conductor {
     return this.queue.length > 0;
   }
 
+  /** Nothing to do for `tick`. */
+  get idle() {
+    return !this.queue.length && !this.wasBusy;
+  }
+
   /** Sentences that are not finished yet. */
   get pending() {
     return this.queue.length;
@@ -105,6 +112,7 @@ export class Conductor {
       start: null, nextMark: 0, marksEnd: 0, soundEnd: 0,
     });
     this.wasBusy = true;
+    this.on.wake?.();
     this.request();
   }
 
@@ -208,12 +216,14 @@ export class Conductor {
     if (this.mute) return this.silent(next);
     this.speaking = true;
     const { signal } = this.work;
-    this.voice
-      .speak(next.beat.say, (samples) => {
-        if (signal.aborted) return;
-        next.pieces.push(samples);
-        next.sound += samples.length / this.voice.rate;
-      }, signal)
+    const speak = () => this.voice.speak(next.beat.say, (samples) => {
+      if (signal.aborted) return;
+      next.pieces.push(samples);
+      next.sound += samples.length / this.voice.rate;
+    }, signal);
+    speak()
+      // One dropped connection must not silence the rest of the lesson.
+      .catch((error) => { if (signal.aborted || next.pieces.length) throw error; return speak(); })
       .catch((error) => {
         if (signal.aborted) return;
         this.mute = true;

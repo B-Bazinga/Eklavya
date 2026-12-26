@@ -16,7 +16,7 @@ const MODELS: Record<string, [input: number, output: number]> = { "sarvam-105b":
 const SPEAK = 2 / 1000; // ₹ for a letter
 const HEAR = 0.01; // ₹ for a second
 const PAGE = 2; // ₹ for a file, before its pages are known
-const MOST = { json: 1_200_000, file: 4_400_000, message: 400_000 };
+const MOST = { json: 1_200_000, file: 4_400_000, message: 100_000 };
 const JOB = /^\/doc-ai\/v1\/job\/[\w%~-]+\/(status|results)$/;
 
 type Purse = { id: string; day: string; spent: number };
@@ -155,7 +155,7 @@ export function createGateway({ key, secret, target = "https://api.sarvam.ai", a
       pay(req, p, speaks ? (m.type === "text" ? String(m.data?.text ?? "").length * SPEAK : 0) : (String(m.audio ?? "").length * 0.75 / 32000) * HEAR);
       if (used(req, p) >= allowance * 1.1) return refuse(402, "The allowance for today is used up");
       if (there.readyState === WebSocket.OPEN) there.send(text);
-      else if (waiting.length < 200) waiting.push(text);
+      else if (waiting.length < 80) waiting.push(text);
     });
     there.on("open", () => waiting.splice(0).forEach((t) => there.send(t)));
     there.on("message", (data) => { if (page.readyState === WebSocket.OPEN) page.send(data.toString()); });

@@ -118,6 +118,8 @@ export class Tutor {
   /** Stops talking and keeps the rest of the plan for later. */
   rest() {
     this.opening++;
+    this.hearing++;
+    this.unanswered = [];
     this.todo.unshift(...this.stopTurn());
     this.enter("listening");
   }
@@ -240,6 +242,8 @@ export class Tutor {
 
   end() {
     this.opening++;
+    this.hearing++;
+    this.unanswered = [];
     this.sketching.abort();
     clearTimeout(this.patience);
     clearTimeout(this.telling);
@@ -282,8 +286,14 @@ export class Tutor {
       this.o.onTurn?.(text);
       return this.reply(text);
     }
+    this.unanswered.push(text);
+    text = this.unanswered.join(" ");
+    const n = ++this.hearing;
     const { kind, confidence } = await this.kindOf(text);
     await this.hooks.run("interrupt", { text, kind, confidence });
+    // The student said more meanwhile, and that is answered together. Or the lesson was closed.
+    if (n !== this.hearing) return;
+    this.unanswered = [];
     if (kind === "agreement") return this.release();
     this.o.onTurn?.(text);
     const cutOff = this.stopTurn();
@@ -300,6 +310,10 @@ export class Tutor {
     this.todo.unshift(...cutOff);
     this.speak("interruption", ask.interruption(text, describe(this.drawn), this.takeDrew()));
   }
+
+  /** Counts what the student says, so that only the newest is answered. */
+  private hearing = 0;
+  private unanswered: string[] = [];
 
   private release() {
     if (!this.held) return;
@@ -331,7 +345,11 @@ export class Tutor {
   }
 
   private async reply(text: string) {
+    this.unanswered.push(text);
+    text = this.unanswered.join(" ");
+    const n = ++this.hearing;
     if (this.chatting) {
+      this.unanswered = [];
       this.chatting = false;
       // "Yes, go on" needs no words in between.
       const agrees = AGREE.test(text);
@@ -354,8 +372,10 @@ export class Tutor {
       understood = await decide(this.o.route(), `Lesson: ${this.question}\nTeacher asks: ${asked}\nStudent answers: ${text}`, {
         right: { type: "noul", instructions: "Does the answer show that the student understood?", criteria: { true: "The reasoning is right, even if the words are loose", false: "Wrong, a guess without a reason, or does not know" } },
       }, AbortSignal.timeout(1200)).then((a) => a.right.noul, () => null);
+      if (n !== this.hearing) return;
       if (understood !== null) this.o.onUnderstood?.(asked, understood);
     }
+    this.unanswered = [];
     this.speak("reply", ask.reply(text, understood, this.takeDrew()));
   }
   private lastQuestion = "";

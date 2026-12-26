@@ -14,7 +14,7 @@ export async function readDocument(route: Route, file: Blob, name: string, langu
   const base = `${route.files ?? route.http}/doc-ai/v1/job`;
   const headers: Record<string, string> = route.key ? { "api-subscription-key": route.key } : {};
   const call = async (path: string, init: RequestInit = {}) => {
-    const res = await fetch(base + path, { ...init, headers, signal }).catch((e) => {
+    const res = await (route.fetch ?? fetch)(base + path, { ...init, headers, signal }).catch((e) => {
       if (signal.aborted) throw e;
       throw new SarvamError("network", "Document AI cannot be reached");
     });
@@ -76,11 +76,17 @@ export function cut(pages: Page[], source: string, size = 300): Piece[] {
 
 export async function embed(route: Route, texts: string[], signal?: AbortSignal): Promise<number[][]> {
   const out: number[][] = [];
-  for (let i = 0; i < texts.length; i += 32) {
+  const starts = Array.from({ length: Math.ceil(texts.length / 32) }, (_, i) => i * 32);
+  // Four at a time: a book has dozens of these parts.
+  const work = async () => {
+    const i = starts.shift();
+    if (i === undefined) return;
     const res = await post(route, "/v2/embeddings", { model: "embeddinggemma-2", input: texts.slice(i, i + 32) }, signal);
     const { data } = await res.json() as { data: { index: number; embedding: number[] }[] };
     for (const d of data) out[i + d.index] = d.embedding.map((v) => Math.round(v * 1e5) / 1e5);
-  }
+    await work();
+  };
+  await Promise.all([work(), work(), work(), work()]);
   return out;
 }
 export const asDocument = (text: string) => `title: none | text: ${text}`;

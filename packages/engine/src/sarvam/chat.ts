@@ -25,8 +25,30 @@ export async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<
   if (rest.startsWith("data:")) yield rest.slice(5).trim();
 }
 
+/** Longest silence of a model that is still working. */
+const SILENCE = 20_000;
+
 /** The words of the model, as they come. */
 export async function* streamChat(route: Route, o: ChatOptions): AsyncGenerator<string> {
+  // A stream that stops without ending would leave the student waiting for ever.
+  const stalled = new AbortController();
+  let watch: ReturnType<typeof setTimeout> | undefined;
+  const alive = () => {
+    clearTimeout(watch);
+    watch = setTimeout(() => stalled.abort(new SarvamError("busy", "The model stopped answering")), SILENCE);
+  };
+  alive();
+  const signal = o.signal ? AbortSignal.any([o.signal, stalled.signal]) : stalled.signal;
+  try {
+    for await (const text of words(route, { ...o, signal }, alive)) yield text;
+  } catch (e) {
+    throw stalled.signal.aborted && !o.signal?.aborted ? stalled.signal.reason : e;
+  } finally {
+    clearTimeout(watch);
+  }
+}
+
+async function* words(route: Route, o: ChatOptions, alive: () => void): AsyncGenerator<string> {
   const res = await post(route, "/v2/chat/completions", {
     model: o.model, messages: o.messages, stream: true, stream_options: { include_usage: true },
     max_tokens: o.maxTokens ?? 1600, temperature: o.temperature ?? 0.5,
@@ -34,6 +56,7 @@ export async function* streamChat(route: Route, o: ChatOptions): AsyncGenerator<
   }, o.signal);
   if (!res.body) throw new SarvamError("network", "Empty answer");
   for await (const data of events(res.body)) {
+    alive();
     if (data === "[DONE]") return;
     let part: { choices?: { delta?: { content?: string | null } }[]; usage?: Usage | null; error?: { message?: string } };
     try { part = JSON.parse(data); } catch { continue; }

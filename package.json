@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "vite apps/studio",
     "build": "vite build apps/studio",
+    "desktop": "vite build apps/studio && pnpm --dir apps/desktop start",
+    "installer": "vite build apps/studio && pnpm --dir apps/desktop dist",
     "test": "vitest run",
     "types": "tsc --noEmit -p .",
     "check": "tsc --noEmit -p . && vitest run && vite build apps/studio"

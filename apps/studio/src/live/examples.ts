@@ -1,12 +1,13 @@
-import { BeatMaker, ChalkReader, guess, newCard, type Language, type Mark, type Notes, type QuizItem } from "@eklavya/engine";
+import { BeatMaker, ChalkReader, guess, newCard, type CardKind, type Language, type Mark, type Notes, type QuizItem } from "@eklavya/engine";
 import { store, type Lesson, type LessonPicture, type StoredBeat } from "./store";
 
 type Written = {
   id: string; title: string; question: string; language: Language; script: string;
   /** Beats are named by words that occur in their sentence. */
   notes: { summary: string; confused: string; sections: { title: string; paragraphs: [text: string, says: string][]; points: string[] }[] };
-  cards: [front: string, back: string, says: string][];
-  quiz: [question: string, options: string[], answer: number, why: string, says: string][];
+  cards: [kind: CardKind, front: string, back: string, says: string, doodle?: string][];
+  /** For every option what is mistaken in it, empty for the right one. */
+  quiz: (Omit<QuizItem, "beat"> & { says: string })[];
   pictures?: Record<string, LessonPicture & { file: string }>;
 };
 
@@ -53,15 +54,16 @@ const WRITTEN: Written[] = [
       ],
     },
     cards: [
-      ["Which pigment is in a peacock feather?", "Only melanin, which is dark brown.", "no blue colour"],
-      ["What happens to the blue when a feather is ground to powder?", "It is gone. The structure that made it is destroyed.", "Grind it"],
-      ["Why does only blue come back from the grid?", "Its waves fit the distance between the layers, so they come back in step and add up.", "come back in step"],
-      ["What changes when the rods are a little further apart?", "The colour moves from blue towards green and yellow.", "distance decides"],
+      ["picture", "Which pigment is in this feather?", "Only melanin, which is dark brown.", "no blue colour"],
+      ["board", "What does the light meet inside the feather?", "Grid of rods", "At each layer"],
+      ["question", "What happens to the blue when a feather is ground to powder?", "It is gone. The structure that made it is destroyed.", "Grind it", "bird"],
+      ["gap", "The ___ between the rods decides which colour comes back.", "distance", "distance decides", "wave"],
     ],
     quiz: [
-      ["How could you show that the blue is not a dye?", ["Wash the feather", "Grind the feather", "Dry the feather", "Look at it at night"], 1, "Grinding destroys the grid, and with it the colour. A dye would still be blue as powder. Washing is tempting, but many dyes survive water too.", "Grind it"],
-      ["What decides which colour comes back?", ["How much melanin there is", "How bright the light is", "The distance between the rods", "The age of the bird"], 2, "Only waves that fit the distance come back in step. More melanin makes the colour deeper, but not another one.", "distance decides"],
-      ["Which of these shines in the same way?", ["A soap bubble", "A red rose", "A green leaf", "Blue ink"], 0, "In a soap bubble too, light from two surfaces adds up or cancels. Roses, leaves and ink have pigments.", "in step"],
+      { kind: "choice", question: "How could you show that the blue is not a dye?", options: ["Wash the feather", "Grind the feather", "Dry the feather", "Look at it at night"], answer: 1, why: "Grinding destroys the grid, and with it the colour. A dye would still be blue as powder.", wrong: ["Many dyes survive water too, so this shows nothing.", "", "The grid stays as it is when it dries.", "Without light nothing has a colour, dye or not."], says: "Grind it", doodle: "bird" },
+      { kind: "order", question: "How does the blue come about?", options: ["White light falls on the feather", "A little of it turns back at each layer", "Waves that fit add up", "You see blue"], answer: 0, why: "First the light, then the layers. Only what comes back in step is strong enough to be seen.", says: "At each layer", doodle: "eye" },
+      { kind: "truth", question: "A soap bubble gets its colours in the same way.", options: ["True", "False"], answer: 0, why: "There too, light from two surfaces adds up or cancels out. A soap film has no pigment at all.", wrong: ["", "Soap and water are both clear. The colours come from the thickness of the film."], says: "in step", doodle: "drop" },
+      { kind: "choice", question: "What decides which colour comes back?", options: ["How much melanin there is", "How bright the light is", "The distance between the rods", "The age of the bird"], answer: 2, why: "Only waves that fit the distance come back in step.", wrong: ["More melanin makes the colour deeper, but not another one.", "Brighter light gives a brighter blue, not a green.", "", "The grid is built once, when the feather grows."], says: "distance decides", doodle: "wave" },
     ],
     pictures: { feather: { file: "/art/feather.webp", w: 1024, h: 1024, title: "The eye of a peacock feather", credit: "Made with Gemini for this example", url: "" } },
   },
@@ -108,15 +110,16 @@ const WRITTEN: Written[] = [
       ],
     },
     cards: [
-      ["Why does blue light reach us from every part of the sky?", "Air molecules scatter short waves in all directions, and blue has a short wave.", "pushed around"],
-      ["How much more is light scattered when its wavelength is halved?", "Sixteen times: $2^4$.", "neat rule"],
-      ["Why is the sun red in the evening?", "Its light crosses much more air, and the blue is scattered away before it arrives.", "sun is low"],
-      ["Does scattering change the colour of a single ray?", "No. It only changes the direction.", "push light sideways"],
+      ["board", "What pushes the blue light around on its way?", "Air molecules", "push light sideways"],
+      ["gap", "Halve the wavelength, and light is scattered ___ times more.", "sixteen", "neat rule", "wave"],
+      ["question", "Why is the sun red in the evening?", "Its light crosses much more air, and the blue is scattered away before it arrives.", "sun is low", "sun"],
+      ["question", "Does scattering change the colour of a single ray?", "No. It only changes the direction.", "push light sideways", "prism"],
     ],
     quiz: [
-      ["What would the sky look like without air?", ["Blue, only darker", "Black, even by day", "White", "Red"], 1, "Without molecules nothing sends light sideways. Darker blue is tempting, but there would be no scattering at all.", "push light sideways"],
-      ["Which light goes most nearly straight through the air?", ["Violet", "Blue", "Green", "Red"], 3, "Red has the longest wave and is scattered least.", "pushed around"],
-      ["Halving the wavelength makes scattering", ["2 times stronger", "4 times stronger", "16 times stronger", "weaker"], 2, "It goes with the fourth power, and two to the fourth is sixteen.", "neat rule"],
+      { kind: "choice", question: "What would the sky look like without air?", options: ["Blue, only darker", "Black, even by day", "White", "Red"], answer: 1, why: "Without molecules nothing sends light sideways. On the moon the sky is black at noon.", wrong: ["The blue is made in the air. Without air there is none of it, not even a dark one.", "", "White would need all colours to come from everywhere.", "Red is what is left after a long way through air."], says: "push light sideways", doodle: "moon" },
+      { kind: "truth", question: "The sky is blue because it reflects the sea.", options: ["True", "False"], answer: 1, why: "The colour is made in the air itself.", wrong: ["Then the sky over a desert would not be blue. It is the sea that takes its colour partly from the sky.", ""], says: "pushed around", doodle: "wave" },
+      { kind: "order", question: "Follow the light to your eye.", options: ["White light leaves the sun", "It meets molecules in the air", "Blue is sent in all directions", "Blue reaches you from everywhere"], answer: 0, why: "It starts as a mixture. Only the meeting with the air pulls the colours apart.", says: "pushed around", doodle: "eye" },
+      { kind: "choice", question: "Halving the wavelength makes scattering", options: ["2 times stronger", "4 times stronger", "16 times stronger", "weaker"], answer: 2, why: "It goes with the fourth power: $2^4 = 16$.", wrong: ["That would be the first power.", "That would be the square.", "", "It is the other way round: short waves are scattered more."], says: "neat rule", doodle: "prism" },
     ],
   },
   {
@@ -155,14 +158,14 @@ const WRITTEN: Written[] = [
       ],
     },
     cards: [
-      ["दही खट्टा क्यों होता है?", "Bacteria lactose से lactic acid बनाते हैं।", "चीनी खाते"],
-      ["दूध जमता क्यों है?", "Acid से casein जुड़कर जाल बनाता है, और जाल पानी को पकड़ लेता है।", "जाल पानी"],
-      ["सर्दियों में बर्तन को क्यों लपेटते हैं?", "ठंड में bacteria सुस्त हो जाते हैं। उन्हें लगभग 40 °C चाहिए।", "ठंड में"],
+      ["question", "दही खट्टा क्यों होता है?", "Bacteria lactose से lactic acid बनाते हैं।", "चीनी खाते", "curd"],
+      ["board", "Acid से जुड़कर casein क्या बनाता है?", "Protein का जाल", "जाल पानी"],
+      ["gap", "Bacteria को लगभग ___ °C चाहिए।", "40", "ठंड में", "thermometer"],
     ],
     quiz: [
-      ["उबलते दूध में दही डालने से क्या होगा?", ["दही जल्दी जमेगा", "Bacteria मर जाएंगे", "दूध मीठा हो जाएगा", "कुछ नहीं बदलेगा"], 1, "उबलते दूध में bacteria जीवित नहीं रहते। गरमी मदद करती है, पर केवल लगभग 40 °C तक।", "दावत"],
-      ["दूध को गाढ़ा कौन करता है?", ["चीनी", "पानी का उड़ना", "Protein का जाल", "मलाई"], 2, "Casein का जाल पानी को पकड़ लेता है। पानी उड़ता नहीं है।", "जाल पानी"],
-      ["Bacteria दूध में क्या खाते हैं?", ["Lactose", "Casein", "पानी", "Calcium"], 0, "Lactose दूध की चीनी है। Casein जाल बनाता है, पर भोजन lactose है।", "चीनी खाते"],
+      { kind: "choice", question: "उबलते दूध में दही डालने से क्या होगा?", options: ["दही जल्दी जमेगा", "Bacteria मर जाएंगे", "दूध मीठा हो जाएगा", "कुछ नहीं बदलेगा"], answer: 1, why: "उबलते दूध में bacteria जीवित नहीं रहते।", wrong: ["गरमी मदद करती है, पर केवल लगभग 40 °C तक।", "", "मिठास lactose से आती है, और वह बढ़ती नहीं।", "बिना bacteria के दही बनता ही नहीं।"], says: "दावत", doodle: "fire" },
+      { kind: "order", question: "दही कैसे बनता है?", options: ["Bacteria दूध में जाते हैं", "वे lactose खाते हैं", "Lactic acid बनता है", "Protein का जाल दूध को जमा देता है"], answer: 0, why: "पहले भोजन, फिर acid, और acid से जाल।", says: "चीनी खाते", doodle: "bacteria" },
+      { kind: "choice", question: "दूध को गाढ़ा कौन करता है?", options: ["चीनी", "पानी का उड़ना", "Protein का जाल", "मलाई"], answer: 2, why: "Casein का जाल पानी को पकड़ लेता है।", wrong: ["चीनी तो bacteria खा जाते हैं।", "पानी उड़ता नहीं, जाल में बंध जाता है।", "", "मलाई ऊपर रहती है, और दूध उसके बिना भी जमता है।"], says: "जाल पानी", doodle: "curd" },
     ],
   },
 ];
@@ -187,13 +190,13 @@ function build(w: Written): Lesson {
     summary: w.notes.summary, confused: w.notes.confused,
     sections: w.notes.sections.map((s) => ({ title: s.title, points: s.points, beat: beat(s.paragraphs[0]![1]), paragraphs: s.paragraphs.map(([text, says]) => ({ text, beat: beat(says) })) })),
   };
-  const quiz: QuizItem[] = w.quiz.map(([question, options, answer, why, says]) => ({ question, options, answer, why, beat: beat(says) }));
+  const quiz: QuizItem[] = w.quiz.map(({ says, ...q }) => ({ ...q, beat: beat(says) }));
   const now = Date.now();
   return {
     id: w.id, title: w.title, question: w.question, language: w.language, created: now, updated: now, seconds: at, beats, sketches: {}, strokes: [], sources: [], material: null, example: true,
     pictures: Object.fromEntries(Object.entries(w.pictures ?? {}).map(([k, { file: _, ...about }]) => [k, about])),
     memory: [{ role: "user", content: `The student asks: ${w.question}` }, { role: "assistant", content: w.script.trim() }], plan: null, left: [],
-    kit: { language: w.language, notes, quiz, cards: w.cards.map(([front, back, says], i) => newCard({ front, back, beat: beat(says) }, `${w.id}-${i}`)) },
+    kit: { language: w.language, notes, quiz, cards: w.cards.map(([kind, front, back, says, doodle], i) => newCard({ kind, front, back, beat: beat(says), ...(doodle && { doodle }) }, `${w.id}-${i}`)) },
   };
 }
 

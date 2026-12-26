@@ -43,6 +43,21 @@ export function panelsOf(lesson: Lesson): Panel[] {
   return k.panels;
 }
 
+const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+
+/** Where a label stands on the boards of a lesson, so that a card can cover it. */
+export function findLabel(lesson: Lesson, label: string): { panel: number; id: string } | null {
+  const wanted = flat(label);
+  if (!wanted) return null;
+  const marks = lesson.beats.flatMap((b) => b.marks).filter((m) => !WORDS.includes(m.kind) && "text" in m && flat(m.text) === wanted);
+  panelsOf(lesson);
+  for (const m of marks) {
+    const d = known.get(lesson)!.drawings.find((p) => p.d.id === m.id);
+    if (d) return { panel: d.d.panel, id: m.id };
+  }
+  return null;
+}
+
 /** Draws one panel of a stored lesson into an empty svg. `part` leaves the text column out. */
 export async function drawPanel(svg: SVGSVGElement, lesson: Lesson, panel: number, part = false) {
   const names = Object.keys(lesson.pictures ?? {});

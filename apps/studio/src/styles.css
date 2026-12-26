@@ -72,7 +72,7 @@ form input:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
 
 .dots { background-image: radial-gradient(var(--line) 1.1px, transparent 1.2px); background-size: 22px 22px; }
-* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+@layer base { * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }
 
 .picture { font-family: var(--hand); }
 /* Between day and night. */

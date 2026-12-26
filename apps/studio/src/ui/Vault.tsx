@@ -7,7 +7,10 @@ import { store, type Learner, type Lesson } from "../live/store";
 import { Cover } from "./Cover";
 import { Icon, IconButton, pill, strong } from "./Icon";
 import { Ink } from "./Ink";
-import { minutes, type Tab } from "./KitDrawer";
+import type { Tab } from "./KitDrawer";
+import { CardFace, toneOf } from "./Deck";
+import { Doodle } from "./Doodle";
+import { minutes } from "./Player";
 import { Rich } from "./Rich";
 import { waitingIn } from "./Reader";
 
@@ -149,7 +152,7 @@ function Notes({ lessons, onOpen }: Row) {
           return (
             <li key={l.id}>
               <button type="button" lang={l.kit.language} onClick={() => onOpen(l.id, "Notes")} className="relative flex h-[23rem] flex-col w-full overflow-hidden rounded-t-md rounded-b-2xl border-[1.5px] border-line bg-raised px-7 pt-7 text-left transition-colors duration-150 hover:border-ink-2">
-                <span className="block text-[23px] leading-[1.2] font-semibold text-balance">{l.title}</span>
+                <span className="block font-display text-[27px] leading-[1.12] text-balance">{l.title}</span>
                 <span className="mt-3 block text-[16px] leading-[1.6]"><Rich>{n.summary}</Rich></span>
                 {n.sections.map((s, i) => <span key={i} className="mt-4 block text-[16px] leading-[1.6]"><b className="font-semibold"><Rich>{s.title}</Rich></b><span className="block text-ink-2"><Rich>{s.paragraphs[0]?.text ?? ""}</Rich></span></span>)}
                 <span aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-raised to-transparent" />
@@ -175,9 +178,10 @@ function Decks({ lessons, onOpen }: Row) {
           const waiting = due(cards);
           return (
             <li key={l.id}>
-              <button type="button" lang={l.kit.language} onClick={() => onOpen(l.id, "Cards")} aria-label={`Cards of ${l.title}`} className="group relative block h-56 w-full pt-4">
-                <span aria-hidden className="absolute inset-x-6 top-0 bottom-8 rounded-2xl border-[1.5px] border-line bg-ground" /><span aria-hidden className="absolute inset-x-3 top-2 bottom-4 rounded-2xl border-[1.5px] border-line bg-ground" />
-                <span className="relative grid size-full place-items-center rounded-2xl border-[1.5px] border-line bg-raised p-6 text-center text-[19px] leading-[1.45] text-balance transition-transform duration-200 group-hover:-translate-y-1.5"><span className="line-clamp-5"><Rich>{(waiting[0] ?? cards[0]!).front}</Rich></span></span>
+              <button type="button" lang={l.kit.language} onClick={() => onOpen(l.id, "Cards")} aria-label={`Cards of ${l.title}`} className="group relative isolate block aspect-[4/5] w-full">
+                {cards.length > 2 && <span aria-hidden className="absolute inset-0 -z-2 origin-bottom-left rotate-[2.4deg] [container-type:inline-size] transition-transform duration-300 group-hover:translate-x-3 group-hover:rotate-[6deg]"><CardFace lesson={l} card={cards[2]!} /></span>}
+                {cards.length > 1 && <span aria-hidden className="absolute inset-0 -z-1 origin-bottom-left rotate-[1.1deg] [container-type:inline-size] transition-transform duration-300 group-hover:translate-x-1.5 group-hover:rotate-[2.8deg]"><CardFace lesson={l} card={cards[1]!} /></span>}
+                <span className="block size-full [container-type:inline-size] transition-transform duration-300 group-hover:-rotate-1"><CardFace lesson={l} card={waiting[0] ?? cards[0]!} /></span>
               </button>
               <h3 lang={l.language} className="mt-4 truncate text-[19px] leading-[1.4] font-semibold">{l.title}</h3>
               <p className="text-[15px] text-ink-2">{many(cards.length, "card")}, {waiting.length ? `${waiting.length} waiting` : "none waiting"}</p>
@@ -190,22 +194,26 @@ function Decks({ lessons, onOpen }: Row) {
   );
 }
 
-const Line = ({ lesson, note, action, onClick, icon }: { lesson: Lesson; note: string; action: string; onClick: () => void; icon: typeof QuizIcon }) => (
-  <li className="border-b-[1.5px] border-line first:border-t-[1.5px]">
-    <button type="button" onClick={onClick} className="group flex min-h-21 w-full items-center gap-5 py-3 text-left max-sm:gap-3.5"><Icon icon={icon} size={26} />
-      <span className="min-w-0 flex-1"><span lang={lesson.language} className="block truncate text-[20px] leading-[1.4] font-semibold">{lesson.title}</span><span className="text-[16px] text-ink-2">{note}</span></span>
-      <span className={`${pill} group-hover:border-ink-2`}>{action}</span></button>
-  </li>
-);
+const tile = "group relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-[1.6rem] p-6 text-left transition-transform duration-200 hover:-translate-y-1";
+const big = "block font-display text-[clamp(24px,2.2vw,31px)] leading-[1.12] text-balance";
 
 function Quizzes({ lessons, onOpen }: Row) {
   const have = lessons.filter((l) => l.kit.quiz?.length);
   return (
     <>
       {!have.length && <Hint>A few questions show you what stayed. Choose a lesson to be asked about.</Hint>}
-      <ul>{have.map((l) => {
+      <ul className={grid}>{have.map((l) => {
         const r = l.kit.result;
-        return <Line key={l.id} lesson={l} icon={QuizIcon} note={`${many(l.kit.quiz!.length, "question")}, ${r ? `${r.right} of ${r.of} right on ${day.format(r.at)}` : "not tried yet"}`} action={r ? "Again" : "Start"} onClick={() => onOpen(l.id, "Quiz")} />;
+        const doodle = l.kit.quiz!.find((q) => q.doodle)?.doodle;
+        return (
+          <li key={l.id}>
+            <button type="button" lang={l.kit.language} onClick={() => onOpen(l.id, "Quiz")} aria-label={`Quiz of ${l.title}`} className={`${tile} ${toneOf(`${l.id}quiz`)}`}>
+              <span className="flex items-start justify-between gap-4"><span className="font-display text-[64px] leading-[0.8] tabular-nums">{r ? <>{r.right}<span className="text-[0.45em] opacity-70">/{r.of}</span></> : l.kit.quiz!.length}</span>{doodle && <Doodle name={doodle} className="size-20 shrink-0" />}</span>
+              <span className={big}>{l.title}</span>
+            </button>
+            <p className="mt-3 text-[15px] text-ink-2">{r ? `Last tried on ${day.format(r.at)}` : "questions, not tried yet"}</p>
+          </li>
+        );
       })}</ul>
       <Missing lessons={lessons.filter((l) => !l.kit.quiz)} part="Quiz" onOpen={onOpen} text="Make a quiz from" />
     </>
@@ -216,8 +224,17 @@ function Podcasts({ lessons, onOpen }: Row) {
   const have = lessons.filter((l) => l.kit.podcast);
   return (
     <>
-      {!have.length && <Hint>Two people talk a lesson through while you are on the bus. Making one takes about a minute.</Hint>}
-      <ul>{have.map((l) => <Line key={l.id} lesson={l} icon={HeadphonesIcon} note={`${minutes(l.kit.podcast!.seconds)}, ${LANGUAGES[l.kit.podcast!.language].name}`} action="Listen" onClick={() => onOpen(l.id, "Podcast")} />)}</ul>
+      {!have.length && <Hint>Two voices talk a lesson through while you are on the bus, and you can read along. Making one takes about a minute.</Hint>}
+      <ul className={grid}>{have.map((l) => (
+        <li key={l.id}>
+          <button type="button" lang={l.kit.podcast!.language} data-ground="land" onClick={() => onOpen(l.id, "Podcast")} aria-label={`Podcast of ${l.title}`} className={`${tile} bg-ground text-ink`}>
+            <span aria-hidden className="absolute top-4 right-5 flex w-[52%]"><Doodle name="bird" className="w-1/2 -scale-x-100" /><Doodle name="bird" className="w-1/2 text-[#ffd277]" /></span>
+            <span className="text-[17px] tabular-nums">{minutes(l.kit.podcast!.seconds)}</span>
+            <span className={`${big} relative max-w-[78%]`}>{l.title}</span>
+          </button>
+          <p className="mt-3 text-[15px] text-ink-2">{LANGUAGES[l.kit.podcast!.language].name}</p>
+        </li>
+      ))}</ul>
       <Missing lessons={lessons.filter((l) => !l.kit.podcast)} part="Podcast" onOpen={onOpen} text="Make a podcast from" />
     </>
   );

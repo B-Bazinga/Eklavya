@@ -4,6 +4,7 @@ import {
 } from "@eklavya/engine";
 import { doodleFile } from "../board/doodles";
 import type { Classroom } from "./classroom";
+import { envelope, type Envelope } from "./envelope";
 import { settings } from "./settings";
 import { store, type Lesson, type QuizResult } from "./store";
 
@@ -138,9 +139,9 @@ export class StudyKit {
     void store.save(lesson).catch(() => this.room.set({ notice: "storage" }));
   }
 
-  async podcast(): Promise<Blob | null> {
+  async podcast(): Promise<{ file: Blob; envelope: Envelope } | null> {
     const sound = this.room.lesson && (await store.sound(`${this.room.lesson.id}/podcast`));
-    return sound ? new Blob([toWav([sound], store.rate)], { type: "audio/wav" }) : null;
+    return sound ? { file: new Blob([toWav([sound], store.rate)], { type: "audio/wav" }), envelope: envelope(sound, store.rate) } : null;
   }
 
   async export(what: "notes" | "cards" | "podcast" | "board" | "picture") {
@@ -150,8 +151,8 @@ export class StudyKit {
     if (what === "notes" && kit.notes) save(`${title}.md`, new Blob([notesToMarkdown(title, kit.notes, lesson.sources)], { type: "text/markdown" }));
     if (what === "cards" && kit.cards) save(`${title}.txt`, new Blob([cardsToAnki(kit.cards)], { type: "text/plain" }));
     if (what === "podcast") {
-      const b = await this.podcast();
-      if (b) save(`${title}.wav`, b);
+      const p = await this.podcast();
+      if (p) save(`${title}.wav`, p.file);
     }
     if (what === "board" && this.room.view) save(`${title}.excalidraw`, new Blob([toExcalidraw(this.room.view.shown(), doodleFile)], { type: "application/json" }));
     if (what === "picture" && this.room.view) save(`${title}.png`, await this.room.view.picture());

@@ -1,0 +1,306 @@
+import { Layout, PANEL, type Box, type Drawing, type Item, type Pen, type Point } from "@eklavya/engine";
+import gsap from "gsap";
+import rough from "roughjs";
+import { renderMath } from "./measure";
+
+// The camera keeps real time, like the voice, also when frames are missing
+// because the window was hidden or the computer is slow.
+gsap.ticker.lagSmoothing(0);
+
+const NS = "http://www.w3.org/2000/svg";
+const generator = rough.generator();
+const color = (pen: Pen) => `var(--${pen})`;
+
+const make = <K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K] => {
+  const el = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  parent?.append(el);
+  return el;
+};
+
+/** One movement of the hand: `show(0)` before, `show(1)` when it is complete. */
+type Stroke = { weight: number; show(p: number): void; tip?(p: number): Point | null };
+type Active = { strokes: Stroke[]; total: number; start: number; duration: number; pen: Pen };
+export type View = { x: number; y: number; k: number };
+
+const seedOf = (id: string) => [...id].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % 2 ** 30 + 1;
+
+export class BoardView {
+  private root: SVGGElement;
+  private under: SVGGElement;
+  private over: SVGGElement;
+  private tip: SVGCircleElement;
+  private defs: SVGDefsElement;
+  private active: Active[] = [];
+  private clip = 0;
+  private boxes: Box[] = [];
+  view: View = { x: 0, y: 0, k: 1 };
+  following = true;
+  onFollow?: (following: boolean) => void;
+  /** Space taken by the interface at each side of the board, in pixels. */
+  insets = { top: 84, right: 48, bottom: 196, left: 92 };
+
+  constructor(readonly svg: SVGSVGElement, private clock: () => number) {
+    svg.replaceChildren();
+    this.defs = make("defs", {}, svg);
+    this.root = make("g", {}, svg);
+    this.under = make("g", {}, this.root);
+    this.over = make("g", {}, this.root);
+    this.tip = make("circle", { r: 5, opacity: 0 }, this.root);
+    this.look(Layout.panelBox(0), 0);
+  }
+
+  // ---- drawing -----------------------------------------------------------
+
+  add(d: Drawing, start: number, duration: number) {
+    const group = make("g", { "data-mark": d.id }, this.over);
+    const strokes = d.items.flatMap((item, i) => this.item(item, group, seedOf(`${d.id}/${i}`)));
+    for (const s of strokes) s.show(0);
+    const instant = duration <= 0 || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (instant) for (const s of strokes) s.show(1);
+    else {
+      const pen = d.items.find((i) => "pen" in i) as { pen: Pen } | undefined;
+      this.active.push({ strokes, total: strokes.reduce((a, s) => a + s.weight, 0) || 1, start, duration, pen: pen?.pen ?? "ink" });
+    }
+    this.boxes.push(d.box);
+    if (this.following && d.items.length) this.follow(d, instant ? 0 : 0.9);
+  }
+
+  /** Call on every frame. */
+  frame() {
+    const now = this.clock();
+    let tip: Point | null = null;
+    let pen: Pen = "ink";
+    this.active = this.active.filter((a) => {
+      const p = Math.min(1, Math.max(0, (now - a.start) / a.duration));
+      let done = p * a.total;
+      for (const s of a.strokes) {
+        const part = Math.min(1, Math.max(0, done / s.weight));
+        s.show(part);
+        if (part > 0 && part < 1) [tip, pen] = [s.tip?.(part) ?? tip, a.pen];
+        done -= s.weight;
+      }
+      return p < 1;
+    });
+    if (tip) {
+      this.tip.setAttribute("cx", String(tip[0]));
+      this.tip.setAttribute("cy", String(tip[1]));
+      this.tip.style.fill = color(pen);
+    }
+    this.tip.setAttribute("opacity", tip ? "1" : "0");
+  }
+
+  private item(item: Item, group: SVGGElement, seed: number): Stroke[] {
+    switch (item.t) {
+      case "text":
+        return [this.text(item, group)];
+      case "line": {
+        const options = { seed, roughness: item.clean ? 0.25 : 0.9, bowing: 0.8, strokeWidth: item.width, stroke: "#000", disableMultiStroke: item.clean || item.dashed || item.quiet, preserveVertices: true };
+        const shape = item.curved && item.points.length > 2 ? generator.curve(item.points, options) : generator.linearPath(item.points, options);
+        return generator.toPaths(shape).map((p) => this.path(p.d, item.pen, item.width, group, item));
+      }
+      case "shape": {
+        const { x, y, w, h } = item.box;
+        const base = { seed, roughness: 1, bowing: 1, strokeWidth: 2.2, stroke: "#000" };
+        const flat = { ...base, roughness: 0.6, stroke: "none", fill: "#000", fillStyle: "solid" as const };
+        const outline = (o: typeof base | typeof flat) => {
+          switch (item.shape) {
+            case "circle": return generator.ellipse(x + w / 2, y + h / 2, w, h, o);
+            case "diamond": return generator.polygon([[x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]], o);
+            case "round": case "cloud": {
+              const r = Math.min(h / 2, item.shape === "cloud" ? h / 2 : 18);
+              return generator.path(`M${x + r} ${y}L${x + w - r} ${y}Q${x + w} ${y} ${x + w} ${y + r}L${x + w} ${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}L${x + r} ${y + h}Q${x} ${y + h} ${x} ${y + h - r}L${x} ${y + r}Q${x} ${y} ${x + r} ${y}Z`, o);
+            }
+            default: return generator.rectangle(x, y, w, h, o);
+          }
+        };
+        const fills = generator.toPaths(outline(flat)).filter((p) => p.fill && p.fill !== "none");
+        const tint = make("g", { opacity: 0 }, group);
+        for (const f of fills) make("path", { d: f.d, stroke: "none" }, tint).style.fill = color(item.pen);
+        const lines = generator.toPaths(outline(base)).map((p) => this.path(p.d, item.pen, 2.2, group, {}));
+        return [...lines, { weight: 30, show: (p) => tint.setAttribute("opacity", String(0.1 * p)) }];
+      }
+      case "marker": {
+        const line = make("path", { d: `M${item.from}L${item.to}`, "stroke-width": 26, fill: "none", opacity: 0.26 }, this.under);
+        line.style.stroke = color(item.pen);
+        const length = Math.hypot(item.to[0] - item.from[0], item.to[1] - item.from[1]);
+        return [{ weight: length, show: (p) => { line.setAttribute("stroke-dasharray", `${length * p} ${length + 30}`); line.setAttribute("visibility", p ? "visible" : "hidden"); }, tip: (p) => [item.from[0] + (item.to[0] - item.from[0]) * p, item.from[1]] }];
+      }
+      case "math": {
+        const { x, y, w, h } = item.box;
+        const div = this.html(group, item.box);
+        div.style.cssText += `transform:scale(${item.scale});transform-origin:0 0;color:${color(item.pen)}`;
+        div.innerHTML = renderMath(item.tex);
+        return [this.wipe(div, w, [x, y + h * 0.5])];
+      }
+      case "code": {
+        const frame = this.item({ t: "shape", shape: "round", box: item.box, pen: "ink" }, group, seed);
+        const div = this.html(group, item.box);
+        const pre = document.createElement("pre");
+        pre.style.cssText = `font-size:${item.size}px;padding:18px 24px`;
+        pre.textContent = item.text;
+        div.append(pre);
+        const lines = item.text.split("\n").length;
+        return [...frame, { weight: item.text.length * 9, show: (p) => { div.style.clipPath = `inset(0 0 ${100 - Math.ceil(p * lines) / lines * 100}% 0)`; } }];
+      }
+    }
+  }
+
+  private html(group: SVGGElement, b: Box): HTMLDivElement {
+    const holder = make("foreignObject", { x: b.x, y: b.y, width: b.w + 40, height: b.h + 20 }, group);
+    holder.style.overflow = "visible";
+    const div = document.createElement("div");
+    holder.append(div);
+    return div;
+  }
+
+  private wipe(div: HTMLElement, w: number, at: Point): Stroke {
+    return { weight: w * 1.6, show: (p) => { div.style.clipPath = p >= 1 ? "none" : `inset(-20px ${100 - p * 100}% -20px 0)`; }, tip: (p) => [at[0] + w * p, at[1]] };
+  }
+
+  private text(item: Extract<Item, { t: "text" }>, group: SVGGElement): Stroke {
+    const el = make("text", { x: item.x, y: item.y, "font-size": item.size, "text-anchor": item.anchor, "font-weight": item.bold ? 700 : 400 }, group);
+    el.style.fill = item.quiet ? "var(--ink-2)" : color(item.pen);
+    el.textContent = item.text;
+    let box: DOMRect | null = null;
+    let rect: SVGRectElement | null = null;
+    const id = `w${++this.clip}`;
+    return {
+      weight: item.text.length * item.size * 0.8,
+      show: (p) => {
+        if (p >= 1) {
+          el.removeAttribute("clip-path");
+          el.removeAttribute("visibility");
+          rect?.parentElement?.remove();
+          rect = null;
+          return;
+        }
+        if (p <= 0) return void el.setAttribute("visibility", "hidden");
+        if (!rect) {
+          el.removeAttribute("visibility");
+          box = el.getBBox();
+          rect = make("rect", { x: box.x - 6, y: box.y - item.size * 0.3, height: box.height + item.size * 0.6, width: 0 }, make("clipPath", { id }, this.defs));
+          el.setAttribute("clip-path", `url(#${id})`);
+        }
+        rect.setAttribute("width", String((box!.width + 12) * p));
+      },
+      // The pen goes up and down a little, like a hand that writes.
+      tip: (p) => (box ? [box.x + box.width * p, item.y - item.size * (0.26 + 0.2 * Math.sin(p * item.text.length * 2.4))] : null),
+    };
+  }
+
+  private path(d: string, pen: Pen, width: number, group: SVGGElement, o: { dashed?: boolean; quiet?: boolean }): Stroke {
+    const el = make("path", { d, fill: "none", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" }, group);
+    el.style.stroke = o.quiet ? "var(--line)" : color(pen);
+    const length = el.getTotalLength() || 1;
+    return {
+      weight: length,
+      show: (p) => {
+        el.setAttribute("visibility", p > 0 ? "visible" : "hidden");
+        if (o.dashed) {
+          const on: number[] = [];
+          for (let at = 0; at < length * p; at += 17) on.push(Math.min(9, length * p - at), 8);
+          el.setAttribute("stroke-dasharray", [...on, 0, length].join(" "));
+        } else if (p >= 1) el.removeAttribute("stroke-dasharray");
+        else el.setAttribute("stroke-dasharray", `${length * p} ${length}`);
+      },
+      tip: (p) => { const q = el.getPointAtLength(length * p); return [q.x, q.y]; },
+    };
+  }
+
+  // ---- camera ------------------------------------------------------------
+
+  private room() {
+    const r = this.svg.getBoundingClientRect();
+    const i = this.insets;
+    return { x: i.left, y: i.top, w: Math.max(80, r.width - i.left - i.right), h: Math.max(80, r.height - i.top - i.bottom) };
+  }
+
+  private follow(d: Drawing, seconds: number) {
+    const panel = Layout.panelBox(d.panel);
+    const room = this.room();
+    // A whole panel, or on small screens only the column that is being used.
+    if (Math.min(room.w / PANEL.w, room.h / PANEL.h) >= 0.5) return this.look(panel, seconds);
+    const right = d.box.x - panel.x > 500;
+    const column = d.box.w > 700 ? panel : { x: panel.x + (right ? 530 : 0), y: 0, w: right ? 590 : 540, h: 0 };
+    const k = room.w / column.w;
+    const h = room.h / k;
+    this.look({ ...column, y: Math.max(0, Math.min(PANEL.h - h * 0.6, d.box.y + d.box.h - h * 0.7)), h }, seconds);
+  }
+
+  look(b: Box, seconds = 0.9) {
+    const room = this.room();
+    const k = Math.min(room.w / b.w, room.h / b.h, 1.6);
+    this.move({ k, x: room.x + (room.w - b.w * k) / 2 - b.x * k, y: room.y + (room.h - b.h * k) / 2 - b.y * k }, seconds);
+  }
+
+  /** Shows everything that was drawn. */
+  overview(seconds = 1.2) {
+    if (!this.boxes.length) return;
+    const x = Math.min(...this.boxes.map((b) => b.x));
+    const right = Math.max(...this.boxes.map((b) => b.x + b.w));
+    this.look({ x, y: 0, w: Math.max(PANEL.w, right - x), h: PANEL.h }, seconds);
+  }
+
+  private goal: View | null = null;
+  private move(to: View, seconds: number) {
+    // Marks arrive faster than the camera moves. Starting again for the same
+    // goal would keep it in its slow first phase for ever.
+    if (seconds && this.goal && Math.hypot(this.goal.x - to.x, this.goal.y - to.y) < 1 && Math.abs(this.goal.k - to.k) < 0.001) return;
+    gsap.killTweensOf(this.view);
+    this.goal = to;
+    if (seconds && !matchMedia("(prefers-reduced-motion: reduce)").matches) gsap.to(this.view, { ...to, duration: seconds, ease: "power3.inOut", onUpdate: () => this.apply() });
+    else {
+      Object.assign(this.view, to);
+      this.apply();
+    }
+  }
+
+  private apply() {
+    const { x, y, k } = this.view;
+    this.root.setAttribute("transform", `translate(${x} ${y}) scale(${k})`);
+    const dots = 26 * k * (k < 0.5 ? 2 : 1);
+    const host = this.svg.parentElement;
+    if (host) {
+      host.style.backgroundSize = `${dots}px ${dots}px`;
+      host.style.backgroundPosition = `${x}px ${y}px`;
+    }
+  }
+
+  private free() {
+    gsap.killTweensOf(this.view);
+    this.goal = null;
+    if (this.following) {
+      this.following = false;
+      this.onFollow?.(false);
+    }
+  }
+
+  pan(dx: number, dy: number) {
+    this.free();
+    this.view.x += dx;
+    this.view.y += dy;
+    this.apply();
+  }
+
+  zoom(factor: number, at: Point) {
+    this.free();
+    const k = Math.min(3, Math.max(0.12, this.view.k * factor));
+    const f = k / this.view.k;
+    this.view = { k, x: at[0] - (at[0] - this.view.x) * f, y: at[1] - (at[1] - this.view.y) * f };
+    this.apply();
+  }
+
+  followAgain() {
+    this.following = true;
+    this.onFollow?.(true);
+    const last = this.boxes.at(-1);
+    if (last) this.look(Layout.panelBox(Math.max(0, Math.floor((last.x + 1) / (PANEL.w + PANEL.gap)))));
+  }
+
+  /** From the screen to the board. */
+  toBoard(x: number, y: number): Point {
+    const r = this.svg.getBoundingClientRect();
+    return [(x - r.left - this.view.x) / this.view.k, (y - r.top - this.view.y) / this.view.k];
+  }
+}

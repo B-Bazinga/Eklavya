@@ -90,7 +90,7 @@ function Languages() {
   return (
     <div ref={box} className="mt-14 max-sm:mt-9">
       {LANGUAGES.map(([lang, text, pen, size, shift]) => (
-        <p key={lang} lang={lang} className="w-fit font-hand leading-[1.55]" style={{ color: `var(--${pen})`, fontSize: `clamp(${Math.round(size * 0.42)}px, ${size / 12.4}vw, ${size}px)`, marginLeft: `min(${shift}%, ${shift * 0.9}vw)` }}>{text}</p>
+        <p key={lang} lang={lang} className="w-fit whitespace-nowrap font-hand leading-[1.55]" style={{ color: `var(--${pen})`, fontSize: `clamp(${Math.round(size * 0.42)}px, ${size / 12.4}vw, ${size}px)`, marginLeft: `min(${shift}%, ${shift * 0.9}vw)` }}>{text}</p>
       ))}
     </div>
   );

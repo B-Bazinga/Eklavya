@@ -90,8 +90,7 @@ These are targets. The README will state the measured numbers, whatever they are
 | Sarvam Prism | Fast decisions with a probability: is this an interruption or just "hmm"? does this need a web search? did the student understand? |
 | Bulbul v4 Flash | The teacher's voice, and the two podcast hosts |
 | Document AI | Reads uploaded PDFs, scans and photos of pages |
-| Dictate | Clean text from the student's own spoken notes |
-| Sarvam Translate, Mayura | Notes and flashcards in another language |
+| Sarvam Translate | Notes and cards in another language |
 
 A product that turns out not to help the student is removed, points or not.
 

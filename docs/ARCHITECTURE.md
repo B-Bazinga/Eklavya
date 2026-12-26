@@ -34,7 +34,7 @@ The harness is a TypeScript package with no server of its own. It runs inside th
 
 **Why:** the usual design puts an agent server between student and models. Every sentence then crosses the network twice more, and the server has to hold one live session per student. Here the only thing on the network is the model itself.
 
-Checked on 26 December: the chat API answers cross-origin requests, both speech sockets accept the key as a WebSocket subprotocol, and Vercel Functions serve WebSockets. Document AI does not send cross-origin headers, so on the website it always goes through the gateway.
+Checked on 26 December: the chat API answers cross-origin requests, both speech sockets accept the key as a WebSocket subprotocol, and Vercel Functions serve WebSockets. Document AI does not send cross-origin headers, so on the website documents go through the gateway even with an own key. Files over 4.3 MB are too large for that way; the Windows app takes them.
 
 ## 3. Chalk script
 
@@ -59,7 +59,7 @@ Why not JSON tool calls? They can only be used when the closing bracket arrives,
 | Group | Commands |
 |---|---|
 | Structure | `panel`, `heading`, `note`, `bullet`, `math`, `code`, `table`/`row`, `divider` |
-| Diagram | `diagram`, `node`, `edge`, `group` |
+| Diagram | `diagram`, `node`, `edge` |
 | Special | `plot`, `timeline`/`event`, `cycle`/`step`, `sketch` |
 | Pointing | `circle`, `underline`, `highlight`, `strike`, `arrow`, `point` |
 | Teaching | `ask` (ends the turn and listens) |
@@ -97,46 +97,44 @@ The end of a sentence is detected by Saaras after 550 ms of silence. Partial tra
 
 ```mermaid
 flowchart TB
-  subgraph Live [Live, must answer in under a second]
+  subgraph Live [Live]
     Teacher
     Prism[Prism decisions]
   end
   subgraph Background [In the background]
     Planner
-    Researcher
+    Lookup[Web and material search]
     Illustrator
-    Examiner
-    Scribe
-    Podcaster
+    Eyes[Reads the student's drawing]
+    Kit[Notes, cards, quiz, podcast]
   end
   Skills[(Skills)] --> Planner --> Teacher
-  Skills --> Teacher
-  Researcher --> Teacher
+  Lookup --> Planner
+  Teacher -- "@search, @material, @recall" --> Lookup --> Teacher
   Teacher -- "@sketch" --> Illustrator --> Board
-  Teacher --> Examiner --> Teacher
-  Teacher -- lesson record --> Scribe & Podcaster
+  Eyes --> Teacher
+  Teacher -- lesson record --> Kit
   Hooks{{Hooks}} -.-> Live & Background
 ```
 
-**Sub-agents.** Each has its own instructions, model, tools and budget, and returns one typed result.
+**Sub-agents.** Each has its own instructions, model and token limit, and returns one checked result.
 
-| Agent | Model | Does |
-|---|---|---|
-| Teacher | `sarvam-105b-conversations` | Speaks and draws |
-| Planner | `sarvam-105b` | Goal, sections, likely misunderstandings, which skill fits |
-| Researcher | `sarvam-105b` | Searches the web and the material, returns facts with sources |
-| Illustrator | `glm5.3` | Turns "cross-section of a heart, labelled" into strokes |
-| Examiner | `sarvam-prism`, `sarvam-105b` | Judges an answer, writes the quiz |
-| Scribe | `sarvam-105b` | Notes and flashcards |
-| Podcaster | `sarvam-105b`, `bulbul:v4-flash` | Script for two hosts, then audio |
+| Agent | Model | Does | File |
+|---|---|---|---|
+| Teacher | `sarvam-105b-conversations` | Speaks and draws | `teacher.ts` |
+| Planner | `sarvam-105b` | Goal, sections, likely misunderstandings, which skill fits | `planner.ts` |
+| Illustrator | `glm5.3` | Turns "cross-section of a heart, labelled" into strokes | `illustrator.ts` |
+| Eyes | `glm5.3-flash` | Says what the student drew or circled | `look.ts` |
+| Judge | `sarvam-prism` | Interruption or "hmm"? Web search needed? Answer right? | `tutor.ts` |
+| Study kit | `sarvam-105b`, `bulbul:v4-flash` | Notes, cards, quiz, and a podcast for two voices | `kit.ts` |
 
-**No dead air.** The teacher opens the lesson at once from its own knowledge while planner and researcher work. Each following section is requested while the previous one is still being spoken.
+**No dead air.** The teacher opens the lesson at once from its own knowledge while the planner works. Each following section is requested while the previous one is still being spoken.
 
-**Tools** are typed functions with a schema, a time limit and a permission (`read`, `network`, `board`, `store`): `web_search`, `read_page`, `search_material`, `look_at_board`, `illustrate`, `make_notes`, `make_flashcards`, `make_podcast`, `make_quiz`, `translate`, `remember`.
+**Tools** are commands in the chalk script, so the teacher can say a sentence first and look something up while it is heard: `@search` (web), `@material` (the student's document), `@recall` (earlier lessons). Each has a time limit. Web search uses Exa's public MCP server and falls back to Wikipedia.
 
-**Skills** are Markdown files in `skills/`: how to derive a formula, explain a process, walk through a paper, tell history, trace code, revise for an exam. Only name and description are always known; the planner loads the full text of the one or two that fit. New ways of teaching are added without touching code.
+**Skills** are Markdown files in `skills/`: how to derive a formula, explain a process, walk through a paper, tell history, trace code, revise for an exam. Only name and description are always known; the planner names the one that fits and its full text is then loaded. New ways of teaching are added without touching code.
 
-**Hooks** run at fixed points and can change or stop what passes through: `lesson:start`, `turn:before`, `turn:after`, `tool:before`, `tool:after`, `board:before`, `beat:spoken`, `interrupt`, `lesson:end`. The built-in ones: board repair, cost limit, source tracking, latency log, saving, and starting the scribe at the end.
+**Hooks** run at fixed points and can look at, change or stop what passes through: `lesson:start`, `turn:before`, `turn:after`, `tool:before`, `tool:after`, `beat:spoken`, `interrupt`, `usage`, `lesson:end`. The cost limit of a lesson is built as one.
 
 **Memory.** A short record per student, kept on the device: language, level, what was hard. The student can read and delete it.
 
@@ -165,23 +163,34 @@ IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials a
 
 ## 10. Free demo gateway
 
-A small set of functions on Vercel: `/api/sarvam/*` for the allowed HTTP calls, `/api/live/*` for the two speech sockets, `/api/search` for search. It accepts only known endpoints and models, caps output length, and gives each visitor a signed allowance. When that is used up, the page offers the recorded lesson or your own key. Allowances per visitor are soft (a determined person can get a new one), so the hard limit is the prepaid credit balance of the demo key, which is separate from any other use.
+One function on Vercel, `api/gateway.ts`, serves `/api/sarvam/*`: the allowed HTTP calls and both speech sockets. It accepts only known endpoints and models, caps the length of answers, and keeps no content. A signed cookie holds what a visitor has used that day. When the allowance is used up, the page asks for an own key. The allowance is soft, because a determined person can delete the cookie, so the hard limit is the prepaid balance of the demo key. That key must be used for nothing else.
 
-## 11. Code layout
+| Variable | Meaning |
+|---|---|
+| `SARVAM_API_KEY` | The demo key |
+| `GATEWAY_SECRET` | Signs the cookie; any long random text |
+| `DAILY_RUPEES` | Allowance per visitor and day, 30 if not set |
+
+## 11. The Windows app
+
+Electron loads the same built page from `app://eklavya`. The key is encrypted by Windows and stays in the main process, which adds it to requests to Sarvam. The page can only ask whether there is a key, or set a new one. The page runs without Node, in a sandbox, under a content policy that names every host it may talk to.
+
+## 12. Code layout
 
 ```
 packages/engine      harness, chalk script, conductor, Sarvam clients. No UI, runs in tests
 apps/studio          React app: landing page at /, the board at /learn
 apps/desktop         Electron shell
-api/                 gateway functions for the free demo
+api/                 the gateway for the free demo
 skills/              teaching skills in Markdown
+tools/site.ts        the built site with its gateway, on this computer
 tools/standin        local imitation of the Sarvam endpoints, for tests without a key
 docs/                this folder
 ```
 
 TypeScript, pnpm workspaces, Vite, React 19, Tailwind 4, Motion for interface movement, GSAP for the landing page and the camera, KaTeX, rough.js, perfect-freehand, Radix primitives.
 
-## 12. Tests
+## 13. Tests
 
 - Unit: chalk parser with broken and cut-off input, repair, layout without overlaps, conductor timing, turn decisions.
 - Whole lesson against the stand-in, in a real browser.

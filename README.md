@@ -1,14 +1,74 @@
 # Eklavya
 
-A teacher for everyone who was turned away.
+**A teacher for everyone who was turned away.**
 
-Say what you want to understand. Eklavya talks, draws on a whiteboard while it talks, and stops the moment you interrupt. In eleven languages, built on [Sarvam](https://www.sarvam.ai).
+Say what you want to understand. Eklavya talks, draws on the board as it talks, and stops the moment you interrupt. In eleven languages.
 
-![A lesson on the board](docs/screens/lesson.webp)
+![A lesson being drawn on the board](docs/screens/app-lesson.webp)
 
-*A design, not yet the running app. Eklavya is being built from 26 to 29 December 2026 for the Sarvam Year-End Hackathon.*
+## What you can do
 
-- [What it should do](docs/PRD.md)
-- [How it works](docs/ARCHITECTURE.md)
-- [How it looks and moves](docs/DESIGN.md)
-- [Build plan](docs/PLAN.md)
+- **Ask by voice or by typing**, in English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia. Mixing two languages is fine.
+- **Interrupt.** The voice stops, the pen stops. You get your answer on the same board, and the lesson goes on from where it was.
+- **Draw on the board yourself.** Circle something and ask "what is this?"
+- **Bring your own book.** Drop in a PDF, a photo of a page or a text file, and be taught from it, with page numbers.
+- **Look things up.** For recent facts the teacher searches the web and lists its sources.
+- **Keep what you learned.** Notes with the drawings in place, cards that come back before you forget them, a podcast for two voices and a quiz. Export them as Markdown, Anki cards, sound, a picture or an Excalidraw file.
+- **Come back later.** Lessons are saved on your device. Replay one, or go on where you stopped.
+
+![Notes made from the lesson, beside the board](docs/screens/app-study-kit.webp)
+
+*The pictures show the app with an example lesson.*
+
+## Start
+
+You need [Node.js](https://nodejs.org) 24, [pnpm](https://pnpm.io) and a key from [Sarvam](https://indus.sarvam.ai). New accounts get free credit.
+
+```
+pnpm install
+pnpm dev
+```
+
+Open the address it prints with `/learn` behind it, and add your key in the settings.
+
+For the Windows app, `pnpm desktop` starts it and `pnpm installer` builds the installer.
+
+| Key | Does |
+|---|---|
+| Just type | Ask in writing |
+| Hold space | Talk |
+| Escape | Stop the teacher |
+
+## Your data
+
+Lessons, files and your key stay on your device. In the Windows app the key is encrypted by Windows. What you say, write and upload goes to Sarvam to be processed, and search words go to the search service. There are no accounts and no tracking.
+
+## How it works
+
+The teacher model does not write an answer that is then read out. It writes a script, line by line: one spoken sentence, then what the hand draws during it. Each line is used the moment it is complete, so the voice starts while the model is still writing, and voice and pen share one clock.
+
+```
+> Air is made of tiny molecules, and they push light sideways.
+@heading "Scattering" peacock
+@underline air
+```
+
+| Sarvam model | Its part |
+|---|---|
+| Saaras V4 | Hears you, and hears when you interrupt |
+| Sarvam 105B Conversations | Teaches: speaks and draws |
+| Sarvam 105B | Plans the lesson, writes notes, cards, quiz and podcast |
+| Sarvam Prism | Decides in a moment: a question, or just "hmm"? |
+| Bulbul V4 Flash | Speaks |
+| GLM 5.3 and GLM 5.3 Flash on Sarvam | Draw detailed figures, and look at your drawings |
+| EmbeddingGemma 2 on Sarvam | Finds the right place in your book |
+| Document AI | Reads PDFs, scans and photos |
+| Sarvam Translate | Translates your notes |
+
+More: [what it should do](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [build plan](docs/PLAN.md).
+
+## The name
+
+In the Mahabharata, the great Drona refused to teach Eklavya. So Eklavya made a statue of him from clay and practised before it every day, until few archers could match him. This project is for people who have the will and not the teacher.
+
+Built for the Sarvam Year-End Hackathon. [MIT license](LICENSE).

@@ -4,8 +4,8 @@ What it looks like, how it moves, how you use it. Screens were drawn in Doop fir
 
 | Start | Lesson |
 |---|---|
-| ![Start](screens/start.webp) | ![Lesson](screens/lesson.webp) |
-| ![Interrupted, on slate](screens/interrupted.webp) | ![Study kit](screens/study-kit.webp) |
+| ![Start](screens/app-start.webp) | ![Lesson](screens/app-lesson.webp) |
+| ![Stopped in the middle](screens/app-stopped.webp) | ![Study kit](screens/app-study-kit.webp) |
 
 ## 1. The idea
 
@@ -32,7 +32,7 @@ Two grounds, one set of pens.
 | `ink` | `#14201D` | `#EEF3F0` | The main statement |
 | `peacock` | `#0B6E86` | `#5CC6DB` | Things and names |
 | `leaf` | `#2F7D4F` | `#7CCB97` | What goes in, what is right |
-| `turmeric` | `#B97A06` | `#EBBE58` | Energy, emphasis, highlighter |
+| `turmeric` | `#A56B00` | `#EBBE58` | Energy, emphasis, highlighter |
 | `sindoor` | `#C2412D` | `#F08A75` | Warnings, common mistakes, what comes out |
 | `jamun` | `#6B3FA0` | `#B99AE6` | A second group |
 
@@ -69,7 +69,7 @@ The view moves out until the whole board is visible. The orb says one sentence. 
 | Muted | Colour drains to ink | Microphone off |
 | Trouble | One ring breaks, with a sentence that says what happened | Error |
 
-Click: mute or unmute. Hold space: talk (for noisy rooms). Escape: stop the teacher.
+Hold space: talk (for noisy rooms). Escape: stop the teacher; pressed again, it closes the drawer. The microphone has its own button beside the orb. Ctrl and the full stop show the measured delays and the cost of the lesson.
 
 ## 6. The board
 
@@ -118,12 +118,13 @@ One page that behaves like the product.
 4. **Bring your own book**: a page goes in, its figure is redrawn on the board.
 5. **What stays**: notes, cards, podcast, quiz, taken from the lesson above.
 6. **The story of Eklavya**: one large illustration, five sentences.
-7. **Private, open, free**, then the footer.
+7. **Made in India**: which Sarvam model does which part.
+8. One last question to the visitor, then the footer: free, open source, lessons stay on the device.
 
-Artwork is generated with Gemini and listed in `design/assets/PROMPTS.md`. The recorded lesson is labelled as recorded.
+Artwork is generated with Gemini and listed in `design/assets/PROMPTS.md`. The lessons on this page are written in advance and silent, and the first one says that it is an example.
 
 ## 11. Sizes and access
 
 - Wide (1200 and up): as described. Tablet: drawer covers half. Phone (360 and up): drawer from below, orb 64 px, panels one column wide.
-- All of it works by keyboard, with visible focus. Captions are always available. The board has a text version for screen readers, which is the lesson's notes in order.
+- All of it works by keyboard, with visible focus. Captions are always available. Screen readers can read the words on the board, and the notes hold the whole lesson as text.
 - Touch targets 44 px. Text at least 13 px.

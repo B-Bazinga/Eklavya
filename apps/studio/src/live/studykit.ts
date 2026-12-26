@@ -2,6 +2,7 @@ import {
   BulbulVoice, LANGUAGES, answer, cardsToAnki, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, toExcalidraw, toWav, translateCards, translateNotes, textOf,
   type Answer, type Language, type Told,
 } from "@eklavya/engine";
+import { doodleFile } from "../board/doodles";
 import type { Classroom } from "./classroom";
 import { settings } from "./settings";
 import { store, type Lesson, type QuizResult } from "./store";
@@ -152,7 +153,7 @@ export class StudyKit {
       const b = await this.podcast();
       if (b) save(`${title}.wav`, b);
     }
-    if (what === "board" && this.room.view) save(`${title}.excalidraw`, new Blob([toExcalidraw(this.room.view.drawings)], { type: "application/json" }));
+    if (what === "board" && this.room.view) save(`${title}.excalidraw`, new Blob([toExcalidraw(this.room.view.shown(), doodleFile)], { type: "application/json" }));
     if (what === "picture" && this.room.view) save(`${title}.png`, await this.room.view.picture());
   }
 

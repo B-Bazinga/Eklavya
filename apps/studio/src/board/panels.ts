@@ -56,10 +56,14 @@ export async function drawPanel(svg: SVGSVGElement, lesson: Lesson, panel: numbe
   const some = part ? drawings.filter(shown) : drawings;
   const wanted = (some.length ? some : drawings).map((p) => p.d);
   const view = new BoardView(svg, () => 0);
-  for (const d of wanted) view.add(d, 0, 0, false);
+  for (const d of wanted) {
+    view.add(d, 0, 0, false);
+    const m = lesson.moves?.[d.id];
+    if (m && d.items.length) { view.loose(d.id, d.box); view.shift(d.id, m); }
+  }
   const page = Layout.panelBox(panel);
   for (const s of lesson.strokes) if (s.points[0]![0] > page.x - 80 && s.points[0]![0] < page.x + page.w + 80) view.addStroke(s);
-  view.crop(around(wanted.map((d) => d.box), part ? 26 : 20));
+  view.crop(around(wanted.map((d) => view.boxNow(d)), part ? 26 : 20));
 }
 
 function around(boxes: Box[], air: number): Box {

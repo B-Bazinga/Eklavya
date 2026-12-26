@@ -26,11 +26,11 @@ const WRITTEN: Written[] = [
 @panel "How a structure makes a colour"
 > Every thin branch holds tiny rods of melanin, stacked in a regular grid.
 @diagram grid 3x2 "Light meets the grid"
-@node light "White light" 1,1 circle turmeric
+@node light "White light" 1,1 icon:sun turmeric big
 @node rods "Grid of rods" 2,1 round peacock
 @edge light rods
 > At each layer, a little of the light turns back.
-@node back "Blue comes back" 3,1 round peacock
+@node back "Blue comes back" 3,1 icon:eye peacock big
 @edge rods back "waves in step" peacock
 > Waves that fit the distance between the layers come back in step and add up. The others cancel out.
 @node gone "Others cancel" 2,2 cloud sindoor
@@ -73,9 +73,9 @@ const WRITTEN: Written[] = [
 @note "Sunlight: all colours mixed"
 > On its way to your eye it has to get through the air.
 @diagram way 3x2
-@node sun "Sun" 1,1 circle turmeric
-@node air "Air molecules" 2,1 round peacock
-@node eye "Your eye" 3,2 circle ink
+@node sun "Sun" 1,1 icon:sun turmeric big
+@node air "Air molecules" 2,1 icon:wind peacock
+@node eye "Your eye" 3,2 icon:eye ink big
 @edge sun air "white light"
 > Those tiny molecules push light sideways. We call that scattering.
 @heading "Scattering" peacock
@@ -128,8 +128,8 @@ const WRITTEN: Written[] = [
 > उस चम्मच में जीवित bacteria होते हैं, और गरम दूध उनके लिए दावत है।
 @cycle curd 4 "दूध से दही"
 @step "दूध की चीनी (lactose)" turmeric
-@step "Bacteria खाते हैं" leaf
-@step "Lactic acid बनता है" sindoor
+@step "Bacteria खाते हैं" leaf icon:bacteria
+@step "Lactic acid बनता है" sindoor icon:drop
 @step "Bacteria बढ़ते हैं" leaf
 > वे दूध की चीनी खाते हैं और बदले में lactic acid छोड़ते हैं। इसी से दही खट्टा होता है।
 @bullet "खट्टापन = lactic acid" sindoor

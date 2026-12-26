@@ -1,4 +1,5 @@
 import type { Measure } from "@eklavya/engine";
+import { doodlesReady } from "./doodles";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
@@ -35,6 +36,7 @@ export function createMeasure(): Measure {
 
 export const fontsReady = () =>
   Promise.all([
+    doodlesReady(),
     document.fonts.load("400 27px Kalam", "Aक"),
     document.fonts.load("700 27px Kalam", "Aक"),
     document.fonts.load('400 18px "Anek Latin Variable"', "A"),

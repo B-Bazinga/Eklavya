@@ -1,4 +1,4 @@
-import type { Card, Language, Mark, Material, Message, Notes, Plan, PodcastLine, Point, QuizItem, Section, Sketch, Source } from "@eklavya/engine";
+import type { Card, Language, Mark, Material, Message, Move, Notes, Plan, PodcastLine, Point, QuizItem, Section, Sketch, Source } from "@eklavya/engine";
 
 export type StoredBeat = { id: number; say: string; marks: Mark[]; start: number; end: number; panel: number; by: "teacher" | "student" };
 export type PenStroke = { points: Point[]; pen: "ink" | "peacock" | "sindoor" };
@@ -16,6 +16,8 @@ export type Lesson = {
   seconds: number;
   beats: StoredBeat[]; sketches: Record<string, Sketch>; strokes: PenStroke[]; sources: Source[]; material: string | null;
   pictures?: Record<string, LessonPicture>;
+  /** Where the student put pictures and drawings. */
+  moves?: Record<string, Move>;
   /** Written in advance, to look around in. */
   example?: true;
   memory: Message[]; plan: Plan | null; left: Section[]; kit: Kit;

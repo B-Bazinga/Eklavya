@@ -1,7 +1,7 @@
-import { Layout, PANEL, type Box, type Drawing, type Item, type Pen, type Point } from "@eklavya/engine";
+import { Layout, PANEL, moved, type Box, type Drawing, type Item, type Move, type Pen, type Point } from "@eklavya/engine";
 import gsap from "gsap";
-import { getStroke } from "perfect-freehand";
-import rough from "roughjs";
+import { doodle } from "./doodles";
+import { brush, byHand, frame, wash, type Inked } from "./hand";
 import { boardPicture } from "./picture";
 import { renderMath } from "./measure";
 import type { PenStroke } from "../live/store";
@@ -11,7 +11,6 @@ import type { PenStroke } from "../live/store";
 gsap.ticker.lagSmoothing(0);
 
 const NS = "http://www.w3.org/2000/svg";
-const generator = rough.generator();
 const color = (pen: Pen) => `var(--${pen})`;
 
 const make = <K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K] => {
@@ -47,7 +46,7 @@ export class BoardView {
   following = true;
   onFollow?: (following: boolean) => void;
   /** Space taken by the interface at each side of the board, in pixels. */
-  insets = { top: 84, right: 48, bottom: 196, left: 92 };
+  insets = { top: 84, right: 48, bottom: 216, left: 92 };
   /** The same on narrow screens, which have no list of sections at the left. */
   narrow = { top: 76, right: 16, bottom: 190, left: 16 };
 
@@ -92,7 +91,7 @@ export class BoardView {
     const last = s?.points.at(-1);
     if (!s || !last || Math.hypot(at[0] - last[0], at[1] - last[1]) < 1.5) return;
     s.points.push(at);
-    s.el.setAttribute("d", outline(s.points));
+    s.el.setAttribute("d", brush(s.points, 6, true));
   }
 
   endStroke(): PenStroke | null {
@@ -104,7 +103,7 @@ export class BoardView {
   }
 
   addStroke(s: PenStroke) {
-    make("path", { d: outline(s.points), stroke: "none" }, this.student).style.fill = color(s.pen);
+    make("path", { d: brush(s.points, 6, true), stroke: "none" }, this.student).style.fill = color(s.pen);
   }
 
   undoStroke() {
@@ -116,15 +115,23 @@ export class BoardView {
     return boardPicture(this.root, this.everything());
   }
 
+  /** The part of a panel that has something on it, so that a half empty one is not shown small. */
+  filled(panel: number): Box {
+    const page = Layout.panelBox(panel);
+    const end = Math.max(0, ...this.drawings.filter((d) => d.panel === panel).map((d) => { const b = this.boxNow(d); return b.y + b.h; }));
+    return end ? { ...page, h: Math.min(page.h, Math.max(page.h * 0.45, end + 20)) } : page;
+  }
+
   /** A copy of what is on one panel, to be put somewhere else. */
   copyOf(panel: number): { nodes: Node[]; box: Box } | null {
     const mine = this.drawings.filter((d) => d.panel === panel);
     const drawn = mine.filter((d) => d.box.x - Layout.panelBox(panel).x > 500 || d.box.w > 700);
     if (!drawn.length) return null;
     const ids = new Set(drawn.map((d) => d.id));
-    const x = Math.min(...drawn.map((d) => d.box.x));
-    const y = Math.min(...drawn.map((d) => d.box.y));
-    const box = { x: x - 12, y: y - 12, w: Math.max(...drawn.map((d) => d.box.x + d.box.w)) - x + 24, h: Math.max(...drawn.map((d) => d.box.y + d.box.h)) - y + 24 };
+    const boxes = drawn.map((d) => this.boxNow(d));
+    const x = Math.min(...boxes.map((b) => b.x));
+    const y = Math.min(...boxes.map((b) => b.y));
+    const box = { x: x - 12, y: y - 12, w: Math.max(...boxes.map((b) => b.x + b.w)) - x + 24, h: Math.max(...boxes.map((b) => b.y + b.h)) - y + 24 };
     const nodes = [...this.over.children].filter((g) => ids.has(g.getAttribute("data-mark") ?? "")).map((g) => g.cloneNode(true));
     return { nodes, box };
   }
@@ -167,41 +174,43 @@ export class BoardView {
     switch (item.t) {
       case "text":
         return [this.text(item, group)];
-      case "line": {
-        const options = { seed, roughness: item.clean ? 0.25 : 0.9, bowing: 0.8, strokeWidth: item.width, stroke: "#000", disableMultiStroke: item.clean || item.dashed || item.quiet, preserveVertices: true };
-        const shape = item.curved && item.points.length > 2 ? generator.curve(item.points, options) : generator.linearPath(item.points, options);
-        return generator.toPaths(shape).map((p) => this.path(p.d, item.pen, item.width, group, item));
-      }
+      case "line":
+        // Rules and strokes of a shadow are quick, and nobody looks at them one by one.
+        if (item.quiet || item.light) return [this.path(`M${item.points.map((q) => q.join(" ")).join("L")}`, item.pen, item.width, group, item)];
+        return [this.inked(item.clean ? item.points.map(([x, y]): Inked => [x, y, 0.5]) : byHand(item.points, seed, { curved: item.curved }), item.pen, item.width * 1.45, group, item.dashed)];
       case "shape": {
-        const { x, y, w, h } = item.box;
-        const base = { seed, roughness: 1, bowing: 1, strokeWidth: 2.2, stroke: "#000" };
-        const flat = { ...base, roughness: 0.6, stroke: "none", fill: "#000", fillStyle: "solid" as const };
-        const outline = (o: typeof base | typeof flat) => {
-          switch (item.shape) {
-            case "circle": return generator.ellipse(x + w / 2, y + h / 2, w, h, o);
-            case "diamond": return generator.polygon([[x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]], o);
-            case "round": case "cloud": {
-              const r = Math.min(h / 2, item.shape === "cloud" ? h / 2 : 18);
-              return generator.path(`M${x + r} ${y}L${x + w - r} ${y}Q${x + w} ${y} ${x + w} ${y + r}L${x + w} ${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}L${x + r} ${y + h}Q${x} ${y + h} ${x} ${y + h - r}L${x} ${y + r}Q${x} ${y} ${x + r} ${y}Z`, o);
-            }
-            default: return generator.rectangle(x, y, w, h, o);
-          }
-        };
-        const fills = generator.toPaths(outline(flat)).filter((p) => p.fill && p.fill !== "none");
-        const tint = make("g", { opacity: 0 }, group);
-        for (const f of fills) make("path", { d: f.d, stroke: "none" }, tint).style.fill = color(item.pen);
-        const lines = generator.toPaths(outline(base)).map((p) => this.path(p.d, item.pen, 2.2, group, {}));
-        return [...lines, { weight: 30, show: (p) => tint.setAttribute("opacity", String(0.1 * p)) }];
+        const around = frame(item.shape, item.box, seed);
+        const [wet, line] = [this.wash(wash(around, seed, Math.min(6, item.box.h * 0.12)), item.pen, group), this.inked(byHand(around, seed, { curved: item.shape === "circle" || item.shape === "cloud" }), "ink", 3, group)];
+        return [line, wet];
       }
       case "area": {
-        const options = { seed, roughness: 0.6, bowing: 0.6, strokeWidth: 2.2, stroke: "#000", disableMultiStroke: true };
+        const closed = [...item.points, item.points[0]!];
         // Few points are corners, many points are a round outline.
-        const round = item.points.length > 6;
-        const shape = round ? generator.curve([...item.points, item.points[0]!], options) : generator.polygon(item.points, options);
-        const lines = generator.toPaths(shape).map((p) => this.path(p.d, item.pen, 2.2, group, {}));
+        const line = this.inked(byHand(closed, seed, { curved: item.points.length > 6 }), item.pen, 3, group);
         const tint = make("path", { d: `M${item.points.map((p) => p.join(" ")).join("L")}Z`, stroke: "none", opacity: 0 }, group);
         tint.style.fill = color(item.pen);
-        return [...lines, { weight: 40, show: (p) => tint.setAttribute("opacity", String(0.13 * p)) }];
+        return [line, { weight: 40, show: (p) => tint.setAttribute("opacity", String((item.full ? 1 : 0.17) * p)) }];
+      }
+      case "doodle": {
+        const { x, y, w, h } = item.box;
+        const ring = frame("circle", { x: x + w * 0.1, y: y + h * 0.14, w: w * 0.84, h: h * 0.78 }, seed);
+        const wet = this.wash(wash(ring, seed, 7), item.pen, group);
+        const [W, H, d] = doodle(item.name) ?? [1, 1, ""];
+        const k = Math.min(w / W, h / H);
+        const el = make("path", { d, "fill-rule": "evenodd", transform: `translate(${x + (w - W * k) / 2} ${y + (h - H * k) / 2}) scale(${k})`, "stroke-width": 2.6 / k, "stroke-linecap": "round" }, group);
+        el.style.fill = el.style.stroke = "var(--ink)";
+        const length = d ? el.getTotalLength() : 1;
+        return [{
+          weight: 420,
+          // First its contours are drawn, then the ink spreads in them.
+          show: (p) => {
+            el.setAttribute("visibility", p > 0 ? "visible" : "hidden");
+            if (p >= 1) return void (el.style.stroke = "none", el.removeAttribute("fill-opacity"), el.removeAttribute("stroke-dasharray"));
+            el.setAttribute("stroke-dasharray", `${length * Math.min(1, p * 1.25)} ${length}`);
+            el.setAttribute("fill-opacity", String(Math.max(0, (p - 0.55) / 0.45)));
+          },
+          tip: (p) => { const q = el.getPointAtLength(length * Math.min(1, p * 1.25)); return [x + (w - W * k) / 2 + q.x * k, y + (h - H * k) / 2 + q.y * k]; },
+        }, wet];
       }
       case "marker": {
         const line = make("path", { d: `M${item.from}L${item.to}`, "stroke-width": 26, fill: "none", opacity: 0.26 }, this.under);
@@ -233,6 +242,112 @@ export class BoardView {
         return [...frame, { weight: item.text.length * 9, show: (p) => { div.style.clipPath = `inset(0 0 ${100 - Math.ceil(p * lines) / lines * 100}% 0)`; } }];
       }
     }
+  }
+
+  private wash(d: string, pen: Pen, group: SVGGElement): Stroke {
+    const el = make("path", { d, stroke: "none", opacity: 0 }, group);
+    el.style.fill = color(pen);
+    return { weight: 45, show: (p) => el.setAttribute("opacity", String((pen === "ink" ? 0.09 : 0.24) * p)) };
+  }
+
+  /** A line that grows while the pen moves, thick where it is pressed. */
+  private inked(points: Inked[], pen: Pen, size: number, group: SVGGElement, dashed = false): Stroke {
+    const el = make("path", { stroke: "none" }, group);
+    el.style.fill = color(pen);
+    const n = points.length;
+    const until = (m: number) => {
+      if (!dashed) return brush(points.slice(0, m), size);
+      let d = "";
+      for (let i = 0; i < m; i += 5) d += brush(points.slice(i, Math.min(i + 3, m)).map(([x, y]) => [x, y, 0.5]), size);
+      return d;
+    };
+    let shown = -1;
+    return {
+      weight: n * 5,
+      show: (p) => {
+        const m = Math.ceil(p * n);
+        if (m === shown) return;
+        shown = m;
+        el.setAttribute("d", m > 1 ? until(m) : "");
+      },
+      tip: (p) => { const [x, y] = points[Math.min(n - 1, Math.floor(p * n))]!; return [x, y]; },
+    };
+  }
+
+  // ---- moving pictures ---------------------------------------------------
+
+  private moves = new Map<string, Move>();
+  private origin = new Map<string, Box>();
+  private chosen: string | null = null;
+  private grip: SVGGElement | null = null;
+
+  /** These can be moved by the student: pictures and free drawings. */
+  loose(id: string, box: Box) {
+    this.origin.set(id, box);
+    const m = this.moves.get(id);
+    if (m) this.shift(id, m);
+  }
+
+  private at(id: string): Box | null {
+    const box = this.origin.get(id);
+    return box ? moved(box, this.moves.get(id) ?? { dx: 0, dy: 0, k: 1 }) : null;
+  }
+
+  /** What lies under a point: the corner of the chosen picture, or a picture. */
+  beneath([x, y]: Point): { id: string; corner: boolean } | null {
+    const c = this.chosen && this.at(this.chosen);
+    const near = 16 / this.view.k;
+    if (c && Math.hypot(x - c.x - c.w, y - c.y - c.h) < near) return { id: this.chosen!, corner: true };
+    const id = [...this.origin.keys()].reverse().find((k) => { const b = this.at(k)!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; });
+    return id ? { id, corner: false } : null;
+  }
+
+  shift(id: string, m: Move) {
+    this.moves.set(id, m);
+    const b = this.origin.get(id);
+    if (!b) return;
+    for (const g of this.over.querySelectorAll(`[data-mark="${CSS.escape(id)}"]`)) {
+      g.setAttribute("transform", `translate(${b.x + m.dx} ${b.y + m.dy}) scale(${m.k}) translate(${-b.x} ${-b.y})`);
+    }
+    if (this.chosen === id) this.choose(id);
+  }
+  moveOf = (id: string): Move => this.moves.get(id) ?? { dx: 0, dy: 0, k: 1 };
+  originOf = (id: string) => this.origin.get(id) ?? null;
+
+  /** Shows where a picture can be made larger. */
+  choose(id: string | null) {
+    this.chosen = id;
+    this.grip?.remove();
+    this.grip = null;
+    const b = id && this.at(id);
+    if (!b) return;
+    this.grip = make("g", {}, this.root);
+    const r = 7 / this.view.k;
+    make("circle", { cx: b.x + b.w, cy: b.y + b.h, r, "stroke-width": 1.8 / this.view.k }, this.grip).style.cssText = "fill:var(--ground);stroke:var(--ink)";
+  }
+  get choice() { return this.chosen; }
+
+  /** Takes something off the board. */
+  drop(id: string) {
+    for (const g of this.over.querySelectorAll(`[data-mark="${CSS.escape(id)}"]`)) g.remove();
+    this.origin.delete(id);
+    for (let i = this.drawings.length - 1; i >= 0; i--) if (this.drawings[i]!.id === id) this.drawings.splice(i, 1);
+    if (this.chosen === id) this.choose(null);
+  }
+
+  /** Where a drawing lies now. */
+  boxNow(d: Drawing): Box {
+    const [m, from] = [this.moves.get(d.id), this.origin.get(d.id)];
+    return m && from ? moved(d.box, m, from) : d.box;
+  }
+
+  /** Everything as it lies now, for exports. */
+  shown(): Drawing[] {
+    return this.drawings.map((d) => {
+      const [m, from] = [this.moves.get(d.id), this.origin.get(d.id)];
+      if (!m || !from) return d;
+      return { ...d, box: moved(d.box, m, from), items: d.items.map((i) => ("box" in i ? { ...i, box: moved(i.box, m, from) } : i.t === "text" ? { ...i, x: from.x + m.dx + (i.x - from.x) * m.k, y: from.y + m.dy + (i.y - from.y) * m.k, size: i.size * m.k } : i)) };
+    });
   }
 
   private html(group: SVGGElement, b: Box): HTMLDivElement {
@@ -278,7 +393,7 @@ export class BoardView {
     };
   }
 
-  private path(d: string, pen: Pen, width: number, group: SVGGElement, o: { dashed?: boolean; quiet?: boolean }): Stroke {
+  private path(d: string, pen: Pen, width: number, group: SVGGElement, o: { quiet?: boolean }): Stroke {
     const el = make("path", { d, fill: "none", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" }, group);
     el.style.stroke = o.quiet ? "var(--line)" : color(pen);
     const length = el.getTotalLength() || 1;
@@ -286,11 +401,7 @@ export class BoardView {
       weight: length,
       show: (p) => {
         el.setAttribute("visibility", p > 0 ? "visible" : "hidden");
-        if (o.dashed) {
-          const on: number[] = [];
-          for (let at = 0; at < length * p; at += 17) on.push(Math.min(9, length * p - at), 8);
-          el.setAttribute("stroke-dasharray", [...on, 0, length].join(" "));
-        } else if (p >= 1) el.removeAttribute("stroke-dasharray");
+        if (p >= 1) el.removeAttribute("stroke-dasharray");
         else el.setAttribute("stroke-dasharray", `${length * p} ${length}`);
       },
       tip: (p) => { const q = el.getPointAtLength(length * p); return [q.x, q.y]; },
@@ -346,7 +457,9 @@ export class BoardView {
   visit(b: Box) {
     this.free();
     this.focus = b;
-    this.look(b);
+    // On a phone a whole panel would be too small to read, so its first column comes first.
+    if (b.w > 700 && this.svg.clientWidth < 700) this.look({ x: b.x, y: b.y, w: 590, h: Math.min(b.h, 720) });
+    else this.look(b);
   }
 
   /** The space for the board has changed. */
@@ -428,15 +541,4 @@ export class BoardView {
     const r = this.svg.getBoundingClientRect();
     return [(x - r.left - this.view.x) / this.view.k, (y - r.top - this.view.y) / this.view.k];
   }
-}
-
-/** The outline of a pen line that gets thinner where the hand is fast. */
-function outline(points: Point[]): string {
-  const o = getStroke(points, { size: 6, thinning: 0.45, smoothing: 0.6, streamline: 0.4 });
-  if (o.length < 3) return "";
-  const [first, ...rest] = o as Point[];
-  return `M${first![0].toFixed(1)} ${first![1].toFixed(1)}Q${[...rest, first!].flatMap((p, i, all) => {
-    const n = all[i + 1] ?? first!;
-    return [`${p[0].toFixed(1)} ${p[1].toFixed(1)} ${((p[0] + n[0]) / 2).toFixed(1)} ${((p[1] + n[1]) / 2).toFixed(1)}`];
-  }).join(" ")}Z`;
 }

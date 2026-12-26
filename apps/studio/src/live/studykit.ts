@@ -4,7 +4,7 @@ import {
 } from "@eklavya/engine";
 import type { Classroom } from "./classroom";
 import { settings } from "./settings";
-import { store, type Lesson } from "./store";
+import { store, type Lesson, type QuizResult } from "./store";
 
 export type Part = "notes" | "cards" | "quiz" | "podcast";
 export type Work = "making" | "failed" | undefined;
@@ -112,7 +112,7 @@ export class StudyKit {
         notes && translateNotes(settings.route(), notes, language, to, signal),
         cards && translateCards(settings.route(), cards, language, to, signal),
       ]);
-      lesson.kit = { language: to, ...(podcast && { podcast }), ...(n && { notes: n }), ...(c && cards && { cards: cards.map((card, i) => ({ ...card, ...c[i]! })) }) };
+      lesson.kit = { language: to, ...(podcast && { podcast }), ...(lesson.kit.result && { result: lesson.kit.result }), ...(n && { notes: n }), ...(c && cards && { cards: cards.map((card, i) => ({ ...card, ...c[i]! })) }) };
       await store.save(lesson);
       this.show("translate", undefined);
     } catch (e) {
@@ -128,6 +128,13 @@ export class StudyKit {
     lesson.kit.cards = lesson.kit.cards.map((c) => (c.id === id ? answer(c, a) : c));
     this.changed();
     await store.save(lesson).catch(() => this.room.set({ notice: "storage" }));
+  }
+
+  saveResult(result: QuizResult) {
+    const lesson = this.room.lesson;
+    if (!lesson) return;
+    lesson.kit.result = result;
+    void store.save(lesson).catch(() => this.room.set({ notice: "storage" }));
   }
 
   async podcast(): Promise<Blob | null> {

@@ -127,6 +127,16 @@ export class BoardView {
     return { nodes, box };
   }
 
+  /** Makes a still picture of it that fits into any frame. */
+  crop(b: Box) {
+    gsap.killTweensOf(this.view);
+    this.root.removeAttribute("transform");
+    this.tip.remove();
+    this.svg.setAttribute("viewBox", `${b.x} ${b.y} ${b.w} ${b.h}`);
+    this.svg.parentElement?.style.removeProperty("background-size");
+    this.svg.parentElement?.style.removeProperty("background-position");
+  }
+
   /** Call on every frame. */
   frame() {
     const now = this.clock();
@@ -203,6 +213,12 @@ export class BoardView {
         div.style.cssText += `transform:scale(${item.scale});transform-origin:0 0;color:${color(item.pen)}`;
         div.innerHTML = renderMath(item.tex);
         return [this.wipe(div, w, [x, y + h * 0.5])];
+      }
+      case "image": {
+        const { x, y, w, h } = item.box;
+        const el = make("image", { x, y, width: w, height: h, href: item.src, preserveAspectRatio: "xMidYMid slice", role: "img", "aria-label": item.text }, group);
+        // It appears like a print in its bath: everywhere at once, from faint to clear.
+        return [{ weight: 900, show: (p) => { el.style.opacity = String(Math.min(1, p * 1.05)); el.style.filter = p >= 1 ? "" : `saturate(${p}) brightness(${1.35 - 0.35 * p})`; } }];
       }
       case "code": {
         const frame = this.item({ t: "shape", shape: "round", box: item.box, pen: "ink" }, group, seed);

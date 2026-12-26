@@ -1,20 +1,23 @@
 import {
-  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, costLimit, cut, embed, find, languageOf, look, readDocument, readSkill, readStroke, searchWeb, textOf, toLanguage,
+  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, languageOf, look, readDocument, readSkill, readStroke, searchWeb, textOf, toLanguage,
   type Beat, type Language, type Mark, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
 } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 import { Microphone } from "./microphone";
+import { fromFile, fromWeb } from "./photo";
 import { desktop, settings } from "./settings";
 import { Speaker } from "./speaker";
-import { store, type Lesson, type PenStroke, type StoredBeat } from "./store";
+import { store, type Lesson, type LessonPicture, type PenStroke, type StoredBeat } from "./store";
 import { StudyKit } from "./studykit";
 
 export type Section = { title: string; panel: number };
 export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "storage";
 export type RoomState = {
   phase: "start" | "lesson";
+  /** Which lesson is on the board. */
+  id: string | null;
   orb: OrbState;
   title: string;
   sections: Section[];
@@ -36,7 +39,7 @@ export type RoomState = {
 export type Caption = { text: string; start: number; end: number; by: "teacher" | "student" };
 
 const EMPTY: RoomState = {
-  phase: "start", orb: "idle", title: "", sections: [], current: 0, following: true, microphone: false, language: toLanguage(localStorage.getItem("language") ?? undefined),
+  phase: "start", id: null, orb: "idle", title: "", sections: [], current: 0, following: true, microphone: false, language: toLanguage(localStorage.getItem("language") ?? undefined),
   notice: null, reading: null, material: null, replaying: false, complete: false, version: 0,
 };
 const ORB: Record<Phase, OrbState> = { idle: "idle", thinking: "thinking", teaching: "speaking", held: "held", listening: "listening", over: "idle" };
@@ -80,6 +83,10 @@ export class Classroom {
   private saving: ReturnType<typeof setTimeout> | undefined;
   private replayed: Map<string, string> | null = null;
   private asked = 0;
+  /** The images on the board, by the names of their marks. */
+  private images = new Map<string, string>();
+  /** A picture the student brought before there was a board to put it on. */
+  private waiting: { src: string; w: number; h: number; name: string; seen: string }[] = [];
   private reading: AbortController | null = null;
 
   constructor() {
@@ -172,14 +179,16 @@ export class Classroom {
     const language = this.state.language ?? spoken ?? languageOf(question);
     const now = Date.now();
     this.lesson = {
-      id: crypto.randomUUID(), title: question, question, language, created: now, updated: now, seconds: 0, beats: [], sketches: {}, strokes: [], sources: [],
+      id: crypto.randomUUID(), title: question, question, language, created: now, updated: now, seconds: 0, beats: [], sketches: {}, strokes: [], sources: [], pictures: {},
       material: this.material?.id ?? null, memory: [], plan: null, left: [], kit: { language },
     };
     this.lessonStart = this.speaker.now();
     this.clearBoard();
     this.bulbul.language = language;
     this.bulbul.warm();
-    this.set({ phase: "lesson", title: question, complete: false, orb: "thinking" });
+    this.images.clear();
+    this.bulbul.pace = settings.pace;
+    this.set({ phase: "lesson", id: this.lesson.id, title: question, complete: false, orb: "thinking" });
     const learner = await store.learner().catch(() => ({ hard: [] }));
     const hard = learner.hard.slice(-4).map((h) => h.what).join("; ");
     if (!this.lesson) return;
@@ -208,6 +217,7 @@ export class Classroom {
       },
       onTurn: (text) => this.record(text),
       onSketch: (id, sketch) => this.onSketch(id, sketch),
+      onPicture: (id, query) => void this.findPicture(id, query),
       onSources: (sources) => {
         const known = this.lesson?.sources;
         for (const s of sources) if (known && !known.some((k) => k.url === s.url && k.title === s.title && k.page === s.page)) known.push(s);
@@ -320,7 +330,8 @@ export class Classroom {
     this.reading?.abort();
     const abort = new AbortController();
     this.reading = abort;
-    const show = (done: number, all: number) => this.set({ reading: { name: file.name, done, all } });
+    const name = file.name || "Picture";
+    const show = (done: number, all: number) => this.set({ reading: { name, done, all } });
     this.set({ notice: null });
     show(0, 0);
     try {
@@ -328,18 +339,30 @@ export class Classroom {
       if (!plain && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) return this.set({ notice: "file" });
       if (!plain && !desktop && file.size > 4_300_000) return this.set({ notice: "large" });
       const language = this.state.language ?? this.tutor?.language ?? "en-IN";
-      const pages = plain ? [{ page: 1, text: await file.text() }] : await readDocument(settings.route(), file, file.name, language, abort.signal, show);
-      const pieces = cut(pages, file.name);
+      const image = !plain && !/\.pdf$/i.test(name) ? await fromFile(file).catch(() => null) : null;
+      // A photo is put on the board, looked at, and read, if there is something to read.
+      const [read, seen] = await Promise.all([
+        plain ? [{ page: 1, text: await file.text() }] : readDocument(settings.route(), file, name, language, abort.signal, show).catch((e) => { if (!image || (e instanceof SarvamError && e.kind !== "refused")) throw e; return []; }),
+        image ? look(settings.route(), image.src, "", AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]), true).catch(() => "") : "",
+      ]);
+      if (abort.signal.aborted) return;
+      const pages = seen ? [...read, { page: 1, text: `What the picture shows: ${seen}` }] : read;
+      if (image) {
+        this.waiting.push({ ...image, name, seen });
+        if (this.tutor) this.putPictures();
+        if (!pages.length) return;
+      }
+      const pieces = cut(pages, name);
       if (!pieces.length) return this.set({ notice: "file" });
       // Without vectors the search by words still works.
       const vectors = await embed(settings.route(), pieces.map((p) => asDocument(p.text)), abort.signal).catch(() => []);
       pieces.forEach((p, i) => { const v = vectors[i]; if (v) p.vector = v; });
       if (abort.signal.aborted) return;
-      const material: Material = { id: crypto.randomUUID(), name: file.name, pages: pages.length, pieces, added: Date.now() };
+      const material: Material = { id: crypto.randomUUID(), name, pages: read.length || 1, pieces, added: Date.now() };
       await store.saveMaterial(material).catch(() => this.set({ notice: "storage" }));
       this.useMaterial(material);
       if (this.lesson) this.lesson.material = material.id;
-      if (this.tutor) this.tutor.note(`nothing, but added the document "${file.name}" with ${pages.length} pages. Use @material to look into it`);
+      if (this.tutor) this.tutor.note(`nothing, but added the document "${name}" with ${read.length || 1} pages. Use @material to look into it`);
     } catch (e) {
       if (abort.signal.aborted) return;
       if (e instanceof SarvamError && e.status === 413) this.set({ notice: "large" });
@@ -349,7 +372,67 @@ export class Classroom {
     }
   }
 
+  /** Puts what the student brought on the board. */
+  private putPictures() {
+    const { lesson, tutor } = this;
+    if (!lesson || !tutor) return;
+    for (const p of this.waiting.splice(0)) {
+      const id = `your_picture${Object.keys(lesson.pictures ?? {}).filter((k) => k.startsWith("your_picture")).length || ""}`;
+      const mark: Mark = { kind: "picture", id, query: "", text: "Your picture" };
+      this.keepPicture(id, p.src, { w: p.w, h: p.h, title: p.name, credit: "", url: "" });
+      const now = this.speaker.now() - this.lessonStart;
+      if (this.current) this.current.marks.push(mark);
+      else lesson.beats.push({ id: this.nextId(), say: "", marks: [mark], start: now, end: now, panel: this.state.current, by: "teacher" });
+      tutor.put(mark);
+      this.show(mark, this.speaker.now(), 1);
+      tutor.note(`nothing, but put a picture on the board, with the name ${id}.${p.seen ? ` It shows: ${p.seen}` : ""}`);
+    }
+    this.saveSoon();
+  }
+
+  /** Looks for a real picture while the lesson goes on. When there is none, it is drawn. */
+  private async findPicture(id: string, query: string) {
+    const { lesson, tutor } = this;
+    if (!lesson || !tutor) return;
+    try {
+      if (!settings.pictures) throw new Error("Pictures are turned off");
+      const signal = AbortSignal.timeout(16_000);
+      const found = await findPictures(query, signal);
+      const images = (await Promise.all(found.map((p) => fromWeb(p.src, signal).then((image) => ({ ...p, ...image }), () => null)))).filter((p) => !!p);
+      if (!images.length) throw new Error("Nothing was found");
+      const best = await choosePicture(settings.route(), images.map((p) => p.small), query, lesson.title, signal);
+      const p = best === null ? null : images[best];
+      if (!p) throw new Error("Nothing fits");
+      if (this.lesson !== lesson) return;
+      this.keepPicture(id, p.src, { w: p.w, h: p.h, title: p.title, credit: p.credit, url: p.url });
+      if (this.layout?.boxOf(id)) this.drawPicture(id, 1.6);
+      this.set({ version: this.state.version + 1 });
+      this.saveSoon();
+    } catch {
+      if (this.lesson === lesson) tutor.drawInstead(id, query);
+    }
+  }
+
+  private keepPicture(id: string, src: string, about: LessonPicture) {
+    if (!this.lesson) return;
+    this.images.set(id, src);
+    (this.lesson.pictures ??= {})[id] = about;
+    void store.savePicture(`${this.lesson.id}/${id}`, src).catch(() => this.set({ notice: "storage" }));
+  }
+
+  private drawPicture(id: string, seconds: number) {
+    const [src, about] = [this.images.get(id), this.lesson?.pictures?.[id]];
+    const drawing = src && about && this.layout?.picture(id, { src, w: about.w, h: about.h, credit: about.credit });
+    if (drawing) this.view?.add(drawing, this.speaker.now(), seconds, drawing.panel === this.layout!.panels - 1);
+  }
+
+  /** Something from an earlier day, to be taught from again. */
+  takeMaterial(m: Material) {
+    this.useMaterial(m);
+  }
+
   dropMaterial() {
+    this.waiting = [];
     this.reading?.abort();
     this.material = null;
     delete this.tools.material;
@@ -386,22 +469,32 @@ export class Classroom {
   /** Shows a stored lesson. It can be replayed, or continued by asking. */
   async openLesson(id: string) {
     const lesson = await store.lesson(id);
-    if (!lesson) return;
+    if (!lesson) return false;
+    const images = await Promise.all(Object.keys(lesson.pictures ?? {}).map(async (k) => [k, await store.picture(`${id}/${k}`).catch(() => undefined)] as const));
     this.leave();
     this.lesson = lesson;
+    for (const [k, src] of images) if (src) this.images.set(k, src);
     this.material = null;
     const material = lesson.material ? await store.material(lesson.material).catch(() => undefined) : undefined;
-    if (this.lesson !== lesson) return;
+    if (this.lesson !== lesson) return true;
     if (material) this.material = material;
     this.bulbul.language = lesson.language;
     this.lessonStart = this.speaker.now() - lesson.seconds;
     this.clearBoard();
-    this.set({ phase: "lesson", title: lesson.title, complete: true, orb: "listening", material: material ? { name: material.name, pages: material.pages } : null, version: this.state.version + 1 });
+    this.bulbul.pace = settings.pace;
+    this.set({ phase: "lesson", id, title: lesson.title, complete: true, orb: "listening", material: material ? { name: material.name, pages: material.pages } : null, version: this.state.version + 1 });
     this.restore(lesson.beats);
     this.tutor = this.newTutor(lesson.language, "");
     this.tutor.resume(lesson.question, lesson.memory, lesson.beats.flatMap((b) => b.marks), lesson.plan, lesson.left);
     this.set({ complete: !lesson.left.length });
     if (!this.view?.overview(0)) this.goTo(0);
+    return true;
+  }
+
+  /** The next sentence is spoken at the new speed. */
+  setPace(p: number) {
+    settings.setPace(p);
+    this.bulbul.pace = p;
   }
 
   private restore(beats: StoredBeat[]) {
@@ -449,6 +542,7 @@ export class Classroom {
     this.tutor = null;
     this.lesson = null;
     this.caption = null;
+    this.images.clear();
     this.dropMaterial();
     this.clearBoard();
     this.set({ ...EMPTY, language: this.state.language, microphone: this.state.microphone, orb: this.state.microphone ? "listening" : "idle", version: this.state.version + 1 });
@@ -545,10 +639,13 @@ export class Classroom {
     this.targets.set(mark.id, { id: mark.id, text: textOf(mark), panel: drawing.panel });
     const sketch = this.lesson?.sketches[mark.id];
     if (sketch) this.drawSketch(mark.id, sketch, duration ? 3 : 0);
+    if (mark.kind === "picture" && this.images.has(mark.id)) this.drawPicture(mark.id, duration ? 1.6 : 0);
     if (mark.kind === "panel") {
       const sections = [...this.state.sections, { title: mark.text, panel: drawing.panel }];
       this.set({ sections, current: sections.length - 1 });
       if (this.current) this.current.panel = sections.length - 1;
+      // Now there is a board to put it on.
+      if (this.waiting.length) queueMicrotask(() => this.putPictures());
     }
   }
 
@@ -562,7 +659,7 @@ export class Classroom {
 
   private drawSketch(id: string, sketch: Sketch, seconds: number) {
     const drawing = this.layout?.sketch(id, sketch);
-    if (drawing) this.view?.add(drawing, this.speaker.now(), seconds, false);
+    if (drawing) this.view?.add(drawing, this.speaker.now(), seconds, drawing.panel === this.layout!.panels - 1);
   }
 
   goTo(i: number) {

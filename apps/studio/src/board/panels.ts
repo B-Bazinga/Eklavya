@@ -1,0 +1,65 @@
+import { Layout, type Box, type Drawing, type Mark } from "@eklavya/engine";
+import { store, type Lesson } from "../live/store";
+import { BoardView } from "./BoardView";
+import { createMeasure } from "./measure";
+
+/** One panel of a stored lesson. `drawn` means that it holds more than text. */
+export type Panel = { panel: number; title: string; drawn: boolean };
+
+let measure: ReturnType<typeof createMeasure> | null = null;
+const known = new WeakMap<Lesson, { panels: Panel[]; drawings: Placed[] }>();
+const WORDS: Mark["kind"][] = ["panel", "heading", "bullet", "note"];
+type Placed = { d: Drawing; words: boolean };
+const shown = ({ d, words }: Placed) => !words && (d.box.x - Layout.panelBox(d.panel).x > 500 || d.box.w > 700);
+
+function layOut(lesson: Lesson, images?: Map<string, string>) {
+  measure ??= createMeasure();
+  const layout = new Layout(measure);
+  const drawings: Placed[] = [];
+  const titles = new Map<number, string>();
+  for (const m of lesson.beats.flatMap((b) => b.marks)) {
+    const d = layout.place(m);
+    if (!d) continue;
+    if (m.kind === "panel") titles.set(d.panel, m.text);
+    drawings.push({ d, words: WORDS.includes(m.kind) });
+    const about = lesson.pictures?.[m.id];
+    const src = images?.get(m.id);
+    const more = about ? src && layout.picture(m.id, { src, w: about.w, h: about.h, credit: about.credit }) : lesson.sketches[m.id] && layout.sketch(m.id, lesson.sketches[m.id]!);
+    if (more) drawings.push({ d: more, words: false });
+  }
+  const all = [...new Set(drawings.map((p) => p.d.panel))];
+  let title = lesson.title;
+  const panels = all.map((panel) => ({ panel, title: (title = titles.get(panel) ?? title), drawn: drawings.some((p) => p.d.panel === panel && shown(p)) }));
+  return { panels, drawings };
+}
+
+/** What is on the boards of a lesson, without drawing it. The fonts must be loaded. */
+export function panelsOf(lesson: Lesson): Panel[] {
+  let k = known.get(lesson);
+  if (!k) known.set(lesson, (k = layOut(lesson)));
+  return k.panels;
+}
+
+/** Draws one panel of a stored lesson into an empty svg. `part` leaves the text column out. */
+export async function drawPanel(svg: SVGSVGElement, lesson: Lesson, panel: number, part = false) {
+  const names = Object.keys(lesson.pictures ?? {});
+  const images = new Map<string, string>();
+  for (const n of names) {
+    const src = await store.picture(`${lesson.id}/${n}`).catch(() => undefined);
+    if (src) images.set(n, src);
+  }
+  const drawings = (names.length ? layOut(lesson, images).drawings : (panelsOf(lesson), known.get(lesson)!.drawings)).filter((p) => p.d.panel === panel);
+  const some = part ? drawings.filter(shown) : drawings;
+  const wanted = (some.length ? some : drawings).map((p) => p.d);
+  const view = new BoardView(svg, () => 0);
+  for (const d of wanted) view.add(d, 0, 0, false);
+  const page = Layout.panelBox(panel);
+  for (const s of lesson.strokes) if (s.points[0]![0] > page.x - 80 && s.points[0]![0] < page.x + page.w + 80) view.addStroke(s);
+  view.crop(around(wanted.map((d) => d.box), part ? 26 : 20));
+}
+
+function around(boxes: Box[], air: number): Box {
+  if (!boxes.length) return Layout.panelBox(0);
+  const [x, y] = [Math.min(...boxes.map((b) => b.x)) - air, Math.min(...boxes.map((b) => b.y)) - air];
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) + air - x, h: Math.max(...boxes.map((b) => b.y + b.h)) + air - y };
+}

@@ -1,0 +1,49 @@
+/** The pens on the board. Meanings are listed in docs/DESIGN.md. */
+export const PENS = ["ink", "peacock", "leaf", "turmeric", "sindoor", "jamun"] as const;
+export type Pen = (typeof PENS)[number];
+
+export const SHAPES = ["box", "round", "circle", "diamond", "plain", "cloud"] as const;
+export type Shape = (typeof SHAPES)[number];
+
+export type Cell = { col: number; row: number };
+
+/** Something drawn on the board. `id` is unique within a lesson. */
+export type Mark =
+  | { kind: "panel"; id: string; text: string }
+  | { kind: "heading"; id: string; text: string; pen: Pen }
+  | { kind: "note"; id: string; text: string; pen: Pen }
+  | { kind: "bullet"; id: string; text: string; pen: Pen }
+  | { kind: "math"; id: string; tex: string; pen: Pen }
+  | { kind: "code"; id: string; text: string }
+  | { kind: "divider"; id: string }
+  | { kind: "table"; id: string; head: string[] }
+  | { kind: "row"; id: string; table: string; cells: string[] }
+  | { kind: "diagram"; id: string; cols: number; rows: number; text: string }
+  | { kind: "node"; id: string; diagram: string; text: string; cell: Cell; shape: Shape; pen: Pen }
+  | { kind: "edge"; id: string; diagram: string; from: string; to: string; text: string; pen: Pen; dashed: boolean }
+  | { kind: "cycle"; id: string; text: string; steps: number }
+  | { kind: "step"; id: string; cycle: string; text: string; index: number; pen: Pen }
+  | { kind: "timeline"; id: string; text: string; events: number }
+  | { kind: "event"; id: string; timeline: string; when: string; text: string; index: number; pen: Pen }
+  | { kind: "plot"; id: string; fn: string; from: number; to: number; text: string; pen: Pen }
+  | { kind: "sketch"; id: string; brief: string }
+  | { kind: "circle"; id: string; target: string; pen: Pen }
+  | { kind: "underline"; id: string; target: string; pen: Pen }
+  | { kind: "highlight"; id: string; target: string; pen: Pen }
+  | { kind: "strike"; id: string; target: string; pen: Pen }
+  | { kind: "point"; id: string; target: string; pen: Pen }
+  | { kind: "arrow"; id: string; from: string; to: string; text: string; pen: Pen };
+
+export type MarkKind = Mark["kind"];
+
+/** One line of chalk script, understood. */
+export type Line =
+  | { type: "say"; text: string }
+  | { type: "mark"; mark: Mark }
+  | { type: "ask"; text: string }
+  | { type: "tool"; name: "search" | "material" | "recall"; query: string };
+
+/** One spoken sentence and the marks drawn while it is spoken. */
+export type Beat = { id: number; say: string; marks: Mark[]; ask?: boolean };
+
+export type Trouble = { line: string; reason: string; fixed: boolean };

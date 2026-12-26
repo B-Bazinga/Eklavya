@@ -20,7 +20,8 @@ export type Voice = {
 export type ConductorEvents = {
   beat?(beat: Beat, start: number): void;
   mark?(mark: Mark, start: number, duration: number): void;
-  beatEnd?(beat: Beat, start: number, end: number): void;
+  /** `sound` is what was heard; it is empty when there was no voice. */
+  beatEnd?(beat: Beat, start: number, end: number, sound: Float32Array[]): void;
   /** Everything given so far has been said and drawn. */
   done?(): void;
   /** The voice failed; the lesson goes on in writing. */
@@ -35,6 +36,7 @@ type Playing = {
   sound: number;
   complete: boolean;
   requested: boolean;
+  silent: boolean;
   start: number | null;
   nextMark: number;
   marksEnd: number;
@@ -96,7 +98,7 @@ export class Conductor {
 
   add(beat: Beat) {
     this.queue.push({
-      beat, marks: [...beat.marks], pieces: [], scheduled: 0, sound: 0, complete: !beat.say, requested: !beat.say,
+      beat, marks: [...beat.marks], pieces: [], scheduled: 0, sound: 0, complete: !beat.say, requested: !beat.say, silent: !beat.say,
       start: null, nextMark: 0, marksEnd: 0, soundEnd: 0,
     });
     this.wasBusy = true;
@@ -156,7 +158,7 @@ export class Conductor {
         if (!p.complete || !allDrawn || now < end - 0.03) return;
       }
       this.free = end + (p.beat.say ? GAP : 0);
-      this.on.beatEnd?.(p.beat, p.start, Math.max(p.soundEnd, p.marksEnd));
+      this.on.beatEnd?.(p.beat, p.start, Math.max(p.soundEnd, p.marksEnd), p.silent ? [] : p.pieces);
       this.queue.shift();
       this.request();
     }
@@ -225,6 +227,7 @@ export class Conductor {
 
   /** Without a voice the sentence still gets the time to be read. */
   private silent(p: Playing) {
+    p.silent = true;
     p.pieces.push(new Float32Array(Math.round(guess(p.beat.say) * this.voice.rate)));
     p.complete = true;
     if (this.mute) queueMicrotask(() => this.request());

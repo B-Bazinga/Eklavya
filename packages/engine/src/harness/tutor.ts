@@ -30,6 +30,10 @@ export type TutorOptions = {
   onSketch?(id: string, sketch: Sketch): void;
   onSources?(sources: Source[]): void;
   /** The student explained something well (1) or not at all (0). */
+  /** These words of the student became part of the lesson; "hmm" and the like do not. */
+  onTurn?(text: string): void;
+  /** The last planned section is over and the final question was asked. */
+  onComplete?(): void;
   onUnderstood?(question: string, score: number): void;
   onPhase?(phase: Phase): void;
   onPlan?(plan: Plan): void;
@@ -83,11 +87,12 @@ export class Tutor {
   }
 
   /** Continues a lesson that was stored. */
-  resume(question: string, messages: Message[], drawn: Mark[], plan: Plan | null = null) {
+  resume(question: string, messages: Message[], drawn: Mark[], plan: Plan | null = null, left: Section[] = []) {
     this.question = question;
     this.messages = messages.map((m) => ({ ...m }));
     this.drawn = [...drawn];
     this.plan = plan;
+    this.todo = left.map((s) => ({ ...s, again: true }));
     this.reader.restore(drawn);
     this.enter("listening");
   }
@@ -104,6 +109,33 @@ export class Tutor {
     return this.drew.splice(0).join("; ");
   }
 
+  /** Stops talking and keeps the rest of the plan for later. */
+  rest() {
+    this.opening++;
+    this.todo.unshift(...this.stopTurn());
+    this.enter("listening");
+  }
+
+  /** Parts of the plan that were not taught to their end. */
+  get left(): Section[] {
+    const now = this.o.conductor.busy || this.turn?.streaming ? [this.previous?.section, this.turn?.section].filter((s) => !!s) : [];
+    return [...now, ...this.todo].map(({ title, goal, draw }) => ({ title, goal, draw }));
+  }
+
+  /** Takes up the plan again after a pause. */
+  goOn() {
+    if (this.held) return this.release();
+    if (this.o.conductor.busy || this.turn?.streaming || this.phase === "over") return;
+    const section = this.plan && this.todo.shift();
+    if (section && this.plan) this.speak("section", ask.section(section, this.plan, !this.todo.length, !!section.again, this.facts), section);
+    else void this.open(this.question);
+  }
+
+  /** The language of the next answer. */
+  useLanguage(language: Language) {
+    this.o.language = language;
+  }
+
   /** The next sentence is in the new language. */
   setLanguage(language: Language) {
     if (language === this.o.language) return;
@@ -116,6 +148,7 @@ export class Tutor {
 
   private async open(question: string) {
     const turn = ++this.opening;
+    this.complete = false;
     this.facts = "";
     this.enter("thinking");
     const student = this.o.student ?? "";
@@ -127,6 +160,7 @@ export class Tutor {
     this.speak("opening", ask.opening(question, this.facts, student));
   }
   private opening = 0;
+  private complete = false;
 
   /** Runs a tool and remembers where its facts come from. */
   private async collect(name: ToolName, query: string, limit: number, signal?: AbortSignal): Promise<Source[]> {
@@ -191,10 +225,14 @@ export class Tutor {
     if (!/[\p{L}\p{N}]/u.test(text)) return this.release();
     if (this.phase === "idle" || this.phase === "over") return this.start(text);
     const during = this.held || this.o.conductor.busy || !!this.turn?.streaming;
-    if (!during) return this.reply(text);
+    if (!during) {
+      this.o.onTurn?.(text);
+      return this.reply(text);
+    }
     const { kind, confidence } = await this.kindOf(text);
     await this.hooks.run("interrupt", { text, kind, confidence });
     if (kind === "agreement") return this.release();
+    this.o.onTurn?.(text);
     const cutOff = this.stopTurn();
     if (kind === "stop") {
       this.todo.unshift(...cutOff);
@@ -278,6 +316,11 @@ export class Tutor {
     if (this.turn?.streaming) return this.enter("thinking");
     this.next();
     if (this.turn?.streaming) return;
+    if (!this.complete && this.turn?.asked && !this.todo.length && !this.planning) {
+      this.complete = true;
+      void this.hooks.run("lesson:end", { title: this.plan?.title ?? this.question });
+      this.o.onComplete?.();
+    }
     this.enter(this.waitingForPlan() ? "thinking" : "listening");
   }
 

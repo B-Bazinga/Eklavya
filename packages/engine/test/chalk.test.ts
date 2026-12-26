@@ -117,6 +117,12 @@ describe("beats", () => {
     expect(beats.at(-1)?.ask).toBe(true);
   });
 
+  it("a new panel waits until the sentence before it is over", () => {
+    const maker = new BeatMaker();
+    const beats = read('> One.\n@note "a"\n@panel "Two"\n> Two.').lines.flatMap((l) => maker.take(l)).flatMap((e) => (e.type === "beat" ? [e.beat] : []));
+    expect(beats.map((b) => [b.say, b.marks.length])).toEqual([["One.", 1], ["", 1], ["Two.", 0]]);
+  });
+
   it("goes on correctly after a lesson was opened again", () => {
     const first = read('@diagram d 2x1\n@node a "A" 1,1');
     const again = new ChalkReader();

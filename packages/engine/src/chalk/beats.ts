@@ -18,7 +18,8 @@ export class BeatMaker {
     if (line.type === "tool") return [line];
     if (line.type === "mark") {
       // Marks before the first sentence are drawn in a beat without words.
-      const opened = this.current ? [] : this.open("");
+      // So is a new panel: the eye must not leave before the sentence is over.
+      const opened = this.current && !(line.mark.kind === "panel" && this.current.say) ? [] : this.open("");
       this.current!.marks.push(line.mark);
       return [...opened, { type: "mark", beat: this.current!.id, mark: line.mark }];
     }

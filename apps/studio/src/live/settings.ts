@@ -1,10 +1,7 @@
 import { DIRECT, type Route } from "@eklavya/engine";
+import { desktop } from "./desktop";
 
-/** What the Windows app offers to the page. The key itself never comes back. */
-type Desktop = { hasKey(): Promise<boolean>; setKey(key: string): Promise<boolean>; /** Calls back when the talk key was pressed anywhere in Windows. */ onTalk?(f: () => void): () => void };
-declare global { interface Window { eklavya?: Desktop } }
-
-export const desktop = window.eklavya ?? null;
+export { desktop };
 const KEY = "sarvam-key";
 const EXA = "exa-key";
 let onDesktop = false;
@@ -36,9 +33,9 @@ export const settings = {
   get pictures() { return localStorage.getItem("pictures") !== "no"; },
   setPictures(on: boolean) { on ? localStorage.removeItem("pictures") : localStorage.setItem("pictures", "no"); },
 
-  /** The Windows app and an own key go straight to Sarvam, the free demo through our gateway. */
+  /** The Windows app asks through its shell, an own key goes straight to Sarvam, the free demo through our gateway. */
   route(): Route {
-    if (desktop) return { ...DIRECT };
+    if (desktop) return desktop.route;
     const { protocol, host, origin } = location;
     const gateway = { http: `${origin}/api/sarvam`, ws: `${protocol === "https:" ? "wss" : "ws"}://${host}/api/sarvam` };
     const key = localStorage.getItem(KEY);

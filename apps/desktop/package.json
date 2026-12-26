@@ -1,53 +1,13 @@
 {
   "name": "@eklavya/desktop",
-  "productName": "Eklavya",
-  "version": "0.4.0",
-  "description": "A teacher that talks, draws and listens",
-  "author": "Eklavya",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
-  "main": "main.mjs",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win nsis --publish never"
+    "dev": "tauri dev",
+    "dist": "tauri build"
   },
   "devDependencies": {
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
-  },
-  "build": {
-    "appId": "app.eklavya.desktop",
-    "productName": "Eklavya",
-    "artifactName": "Eklavya-Setup.${ext}",
-    "directories": {
-      "output": "release",
-      "buildResources": "build"
-    },
-    "files": [
-      "main.mjs",
-      "preload.cjs",
-      "build/icon.png",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "../studio/dist",
-        "to": "studio"
-      }
-    ],
-    "npmRebuild": false,
-    "electronLanguages": [
-      "en-US"
-    ],
-    "win": {
-      "target": "nsis",
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "createDesktopShortcut": true,
-      "shortcutName": "Eklavya"
-    }
+    "@tauri-apps/cli": "^2.13.1"
   }
 }

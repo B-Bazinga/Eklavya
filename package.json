@@ -1,18 +1,19 @@
 {
   "name": "eklavya",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "license": "MIT",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "vite apps/studio",
     "build": "vite build apps/studio",
-    "desktop": "vite build apps/studio && node apps/desktop/node_modules/electron/cli.js apps/desktop",
-    "installer": "vite build apps/studio && node apps/desktop/node_modules/electron-builder/cli.js --projectDir apps/desktop --win --publish never",
+    "desktop": "vite build apps/studio && cargo run --manifest-path apps/desktop/src-tauri/Cargo.toml",
+    "installer": "node tools/installer.mjs",
     "test": "vitest run",
     "types": "tsc --noEmit -p .",
-    "check": "tsc --noEmit -p . && vitest run && vite build apps/studio"
+    "check": "tsc --noEmit -p . && vitest run && vite build apps/studio",
+    "check:desktop": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml"
   },
   "dependencies": {
     "ws": "^8.23.4"

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Eklavya",
+  "mainBinaryName": "Eklavya",
+  "identifier": "app.eklavya.desktop",
+  "build": { "frontendDist": "../../studio/dist" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' data: ipc: http://ipc.localhost https://ipc.localhost https://mcp.exa.ai https://*.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; base-uri 'self'; form-action 'self'",
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "publisher": "Eklavya",
+    "category": "Education",
+    "shortDescription": "A teacher that talks, draws and listens",
+    "windows": { "nsis": { "installMode": "currentUser", "startMenuFolder": "Eklavya" } }
+  }
+}

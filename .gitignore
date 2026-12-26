@@ -16,3 +16,7 @@ coverage/
 design/doop/
 design/assets/raw/
 .claude/
+
+# Rust
+target/
+apps/desktop/src-tauri/gen/

@@ -63,7 +63,7 @@ export function Player({ lines, seconds, now, bands, shape, playing, onToggle, o
       </ol>
       <div className={`mx-auto w-full shrink-0 ${small ? "max-w-[25rem]" : "max-w-[46rem]"}`}>
         <div className="relative h-12">
-          <div aria-hidden className="flex h-full items-center gap-[2px]">
+          <div aria-hidden className={`flex h-full items-center gap-[2px] ${shape.length > 100 ? "max-sm:[&>:nth-child(even)]:hidden" : ""}`}>
             {shape.map((v, i) => <span key={i} className="min-w-px flex-1 rounded-full" style={{ height: `${Math.max(7, v * 100)}%`, background: "currentColor", opacity: (i + 0.5) / shape.length <= second / seconds ? 1 : 0.32 }} />)}
           </div>
           {!still && <input type="range" aria-label="Position" aria-valuetext={minutes(second)} min={0} max={seconds} step={0.1} value={Math.min(seconds, now())} onChange={(e) => onJump(Number(e.target.value))} className="absolute inset-0 size-full cursor-pointer opacity-0" />}

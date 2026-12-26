@@ -18,4 +18,6 @@ export const Mark = ({ size = 28 }: { size?: number }) => (
   </svg>
 );
 
+/** The one thing to do next. */
+export const strong = "inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[16px] font-medium text-ground transition-opacity duration-150 hover:opacity-85 disabled:opacity-40";
 export const pill = "inline-flex h-11 items-center rounded-full border-[1.5px] border-line bg-ground px-4 text-[16px] leading-none font-medium transition-colors duration-150 hover:border-ink-2";

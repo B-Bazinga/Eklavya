@@ -1,12 +1,70 @@
-import { useState } from "react";
+import { ArrowDown01Icon, Cancel01Icon, ComputerIcon, Database01Icon, Key01Icon, KeyboardIcon, Moon02Icon, Search01Icon, Sun03Icon, TeacherIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { LANGUAGES, type Language } from "@eklavya/engine";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Classroom } from "../live/classroom";
-import { desktop, settings } from "../live/settings";
-import { Drawer } from "./Drawer";
-import { pill } from "./Icon";
+import { PACES, desktop, settings, type Ground } from "../live/settings";
+import { store, type Learner } from "../live/store";
+import { Icon, IconButton, pill } from "./Icon";
 
-export function Settings({ room, onClose }: { room: Classroom; onClose: () => void }) {
+const PARTS = [["Sarvam key", Key01Icon], ["Teacher", TeacherIcon], ["Look", Sun03Icon], ["Search", Search01Icon], ["Keyboard", KeyboardIcon], ["Your data", Database01Icon]] as const;
+export type SettingsPart = (typeof PARTS)[number][0];
+
+const field = "h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-line bg-transparent px-5 text-[17px] outline-none placeholder:text-ink-2 focus:border-ink-2";
+const quiet = "border-b-[1.5px] border-line text-ink-2 transition-colors duration-150 hover:text-ink";
+
+/** Opens over the page. The browser keeps the focus inside and gives it back afterwards. */
+export function Settings({ room, start, onClose, onGround, onChanged }: { room: Classroom; start: SettingsPart; onClose: () => void; onGround: () => void; onChanged: () => void }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const [part, setPart] = useState<SettingsPart>(start);
+  useEffect(() => { box.current!.showModal(); }, []);
+  const close = () => {
+    const el = box.current!;
+    el.close();
+    // The closing movement of the style sheet takes this long.
+    setTimeout(onClose, 180);
+  };
+  return (
+    <dialog ref={box} aria-label="Settings" onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === box.current) close(); }}
+      className="popup m-auto h-[min(620px,100dvh-3rem)] w-[min(880px,100vw-3rem)] overflow-hidden rounded-3xl border-[1.5px] border-line bg-raised p-0 text-ink shadow-[0_30px_90px_rgb(0_0_0/0.22)] max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0">
+      <div className="grid h-full grid-cols-[230px_1fr] max-md:grid-cols-1 max-md:grid-rows-[auto_1fr]">
+        <div className="border-line p-4 max-md:border-b-[1.5px] max-md:px-3 max-md:pb-0 md:border-r-[1.5px]">
+          <h2 className="px-3 pt-2 pb-4 text-[24px] leading-[1.2] font-semibold max-md:pb-2">Settings</h2>
+          <div role="tablist" aria-label="Settings" className="flex gap-0.5 overflow-x-auto [scrollbar-width:none] md:flex-col max-md:pb-2">
+            {PARTS.map(([name, icon]) => (
+              <button key={name} type="button" role="tab" aria-selected={part === name} onClick={() => setPart(name)}
+                className={`flex h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[17px] transition-colors duration-150 ${part === name ? "bg-line/70 font-medium" : "text-ink-2 hover:text-ink"}`}><span className="max-md:hidden"><Icon icon={icon} size={20} /></span>{name}</button>
+            ))}
+          </div>
+        </div>
+        <div className="absolute top-3 right-3 z-10"><IconButton icon={Cancel01Icon} label="Close" onClick={close} /></div>
+        <div role="tabpanel" aria-label={part} className="min-h-0 overflow-y-auto px-9 pt-7 pb-9 text-[17px] leading-[1.6] max-sm:px-6">
+          <h3 className="pr-12 text-[24px] leading-[1.2] font-semibold">{part}</h3>
+          {part === "Sarvam key" ? <Key room={room} /> : part === "Teacher" ? <Teacher room={room} /> : part === "Look" ? <Look onGround={onGround} /> : part === "Search" ? <Search /> : part === "Keyboard" ? <Keyboard /> : <Data room={room} onChanged={onChanged} />}
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+const Row = ({ name, note, children }: { name: string; note?: string; children: ReactNode }) => (
+  <div className="grid gap-x-6 gap-y-3 border-b-[1.5px] border-line py-6 last:border-0 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="font-medium">{name}</p>{note && <p className="text-[16px] leading-[1.5] text-ink-2">{note}</p>}</div>{children}</div>
+);
+
+/** One of a few. */
+function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [string, T, ReactNode?])[]; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex w-fit rounded-full border-[1.5px] border-line p-0.5">
+      {options.map(([name, v, icon]) => (
+        <button key={name} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`flex h-10 items-center gap-2 rounded-full px-4 text-[16px] transition-colors duration-150 ${value === v ? "bg-ink font-medium text-ground" : "text-ink-2 hover:text-ink"}`}>{icon}{name}</button>
+      ))}
+    </div>
+  );
+}
+
+function Key({ room }: { room: Classroom }) {
   const [own, setOwn] = useState(settings.hasOwnKey);
   const [failed, setFailed] = useState(false);
+  const [saved, setSaved] = useState(false);
   const save = async (form: HTMLFormElement) => {
     const key = String(new FormData(form).get("key") ?? "");
     if (!key.trim()) return;
@@ -14,44 +72,103 @@ export function Settings({ room, onClose }: { room: Classroom; onClose: () => vo
     form.reset();
     setOwn(settings.hasOwnKey);
     setFailed(!settings.hasOwnKey);
+    setSaved(settings.hasOwnKey);
     room.bulbul.close();
     room.set({ notice: null });
   };
-  const field = "h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-line bg-transparent px-5 text-[17px] outline-none placeholder:text-ink-2 focus:border-ink-2";
   return (
-    <Drawer label="Settings" onClose={onClose}>
-      <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-8 text-[17px] leading-[1.6] max-sm:px-5">
-        <h2 className="pr-12 text-[29px] leading-[1.15] font-semibold">Settings</h2>
-        <h3 className="mt-7 text-[19px] font-semibold">Your Sarvam key</h3>
-        <p className="mt-1 text-ink-2">
-          {own ? `Your own key is in use. ${desktop ? "Windows keeps it encrypted on this computer." : "It is kept in this browser and sent only to Sarvam."}`
-            : `${desktop ? "Eklavya needs a key from Sarvam to teach." : "Without a key you have a few free lessons a day."} You get one with free credit at Sarvam.`}
-        </p>
-        {!own && <a href="https://indus.sarvam.ai" target="_blank" rel="noreferrer" className="mt-1 inline-block border-b-[1.5px] border-line font-medium hover:border-peacock">Get a key</a>}
-        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(e.currentTarget); }}>
-          <input name="key" type="password" autoComplete="off" spellCheck={false} aria-label="Sarvam key" placeholder={own ? "Replace the key" : "Paste your key"} className={field} />
-          <button type="submit" className={`${pill} !h-12`}>Save</button>
-        </form>
-        {failed && <p role="alert" className="mt-2 text-sindoor">Windows could not store the key.</p>}
-        {own && <button type="button" className="mt-3 border-b-[1.5px] border-line text-ink-2 hover:text-ink" onClick={() => void settings.setKey("").then(() => { setOwn(false); room.bulbul.close(); })}>Remove the key</button>}
+    <>
+      <p className="mt-3 max-w-[36em] text-ink-2">
+        {own ? `Your own key is in use. ${desktop ? "Windows keeps it encrypted on this computer." : "It is kept in this browser and sent only to Sarvam."}`
+          : `${desktop ? "Eklavya needs a key from Sarvam to teach." : "Without a key you have a few free lessons a day."} Sarvam gives you a key with some free credit.`}
+      </p>
+      <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(e.currentTarget); }}>
+        <input name="key" type="password" autoComplete="off" spellCheck={false} aria-label="Sarvam key" placeholder={own ? "Replace the key" : "Paste your key"} onChange={() => setSaved(false)} className={field} />
+        <button type="submit" className={`${pill} !h-12`}>Save</button>
+      </form>
+      {failed && <p role="alert" className="mt-3 text-sindoor">Windows could not store the key.</p>}
+      {saved && <p role="status" className="mt-3 flex items-center gap-2"><Icon icon={Tick02Icon} size={20} />Saved. Ask your first question.</p>}
+      <p className="mt-5 flex gap-6">
+        {own ? <button type="button" className={quiet} onClick={() => void settings.setKey("").then(() => { setOwn(false); setSaved(false); room.bulbul.close(); })}>Remove the key</button>
+          : <a href="https://indus.sarvam.ai" target="_blank" rel="noreferrer" className="border-b-[1.5px] border-line font-medium hover:border-peacock">Get a key</a>}
+      </p>
+    </>
+  );
+}
 
-        <h3 className="mt-9 text-[19px] font-semibold">Web search</h3>
-        <p className="mt-1 text-ink-2">Works without a key, through Exa and Wikipedia. With an own Exa key you are not slowed down when many people search.</p>
-        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); settings.setExaKey(String(new FormData(e.currentTarget).get("exa") ?? "")); e.currentTarget.reset(); setOwn(settings.hasOwnKey); }}>
-          <input name="exa" type="password" autoComplete="off" spellCheck={false} aria-label="Exa key" placeholder={settings.exaKey ? "Key is saved. Empty removes it" : "Exa key, if you have one"} className={field} />
-          <button type="submit" className={`${pill} !h-12`}>Save</button>
-        </form>
+function Teacher({ room }: { room: Classroom }) {
+  const [pace, setPace] = useState<number>(settings.pace);
+  const [pictures, setPictures] = useState(settings.pictures);
+  return (
+    <div className="mt-1">
+      <Row name="Language" note="By itself the teacher answers in the language you ask in.">
+        <span className="relative flex w-fit items-center"><select aria-label="Language" value={room.state.language ?? ""} onChange={(e) => room.setLanguage((e.target.value || null) as Language | null)} className={`${pill} appearance-none bg-raised !pr-11`}>
+          <option value="">As you ask</option>
+          {(Object.keys(LANGUAGES) as Language[]).map((l) => <option key={l} value={l}>{LANGUAGES[l].name === LANGUAGES[l].english ? LANGUAGES[l].name : `${LANGUAGES[l].name}, ${LANGUAGES[l].english}`}</option>)}
+        </select><span className="pointer-events-none absolute right-3"><Icon icon={ArrowDown01Icon} size={18} /></span></span>
+      </Row>
+      <Row name="Speed of the voice" note="From the next sentence on."><Choice label="Speed" value={pace} options={PACES} onChange={(p) => { room.setPace(p); setPace(p); }} /></Row>
+      <Row name="Real pictures" note="The teacher may show photographs and maps from Wikipedia and Wikimedia Commons. Without them, things are drawn."><Choice label="Real pictures" value={pictures ? "yes" : "no"} options={[["Show", "yes"], ["Only draw", "no"]]} onChange={(v) => { settings.setPictures(v === "yes"); setPictures(v === "yes"); }} /></Row>
+    </div>
+  );
+}
 
-        <h3 className="mt-9 text-[19px] font-semibold">Keys on your keyboard</h3>
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5">
-          {[["Space, held", "Talk while you hold it"], ["Escape", "The teacher stops"], ["Any letter", "Start typing"], ["Ctrl + Z", "Take back a pen line"], ["Ctrl + .", "Show delays and cost"]].map(([k, v]) => (
-            <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd className="text-ink-2">{v}</dd></div>
-          ))}
-        </dl>
+function Look({ onGround }: { onGround: () => void }) {
+  const [ground, setGround] = useState<Ground>(settings.ground);
+  const all = [["Paper", "paper", Sun03Icon, "#fcfdfd", "#14201d", "#0b6e86"], ["Slate", "slate", Moon02Icon, "#111917", "#eef3f0", "#5cc6db"], ["Like this computer", "auto", ComputerIcon, "linear-gradient(115deg,#fcfdfd 50%,#111917 50%)", "#5b6965", "#0b6e86"]] as const;
+  return (
+    <div role="radiogroup" aria-label="Look" className="mt-6 grid gap-5 sm:grid-cols-3">
+      {all.map(([name, v, icon, back, ink, blue]) => (
+        <button key={v} type="button" role="radio" aria-checked={ground === v} onClick={() => { settings.setGround(v); setGround(v); onGround(); }} className="group text-left">
+          <span aria-hidden className={`block h-32 rounded-2xl border-[1.5px] p-5 ${ground === v ? "border-ink outline-2 outline-ink" : "border-line group-hover:border-ink-2"}`} style={{ background: back }}>
+            <svg viewBox="0 0 120 74" className="size-full" fill="none" strokeLinecap="round" strokeWidth="2.4"><path d="M4 10c22-3 40 2 62-1M4 26c14 2 26-2 40 0M4 40c10-1 20 1 32 0" stroke={ink} /><path d="M78 40a18 15 0 1 0 36 0 18 15 0 1 0-36 0M52 52c8 6 16 4 24-4" stroke={blue} /></svg>
+          </span>
+          <span className="mt-3 flex items-center gap-2"><Icon icon={icon} size={20} />{name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
-        <h3 className="mt-9 text-[19px] font-semibold">Where your things are</h3>
-        <p className="mt-1 text-ink-2">Lessons, files and notes stay on this device. What you say, type and upload goes to Sarvam to be answered, and search words go to the search service. Nobody counts or watches what you learn.</p>
-      </div>
-    </Drawer>
+function Search() {
+  const [saved, setSaved] = useState(!!settings.exaKey);
+  return (
+    <>
+      <p className="mt-3 max-w-[36em] text-ink-2">The teacher looks things up on the web when a lesson needs recent facts. This works without a key, through Exa and Wikipedia. With an Exa key of your own you are not slowed down when many people search.</p>
+      <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); settings.setExaKey(String(new FormData(e.currentTarget).get("exa") ?? "")); e.currentTarget.reset(); setSaved(!!settings.exaKey); }}>
+        <input name="exa" type="password" autoComplete="off" spellCheck={false} aria-label="Exa key" placeholder={saved ? "A key is saved. Empty removes it" : "Exa key, if you have one"} className={field} />
+        <button type="submit" className={`${pill} !h-12`}>Save</button>
+      </form>
+    </>
+  );
+}
+
+const KEYS = [["Any letter", "Start typing"], ["Space, held", "Talk while you hold it"], ["Escape", "The teacher stops"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card while you practise"], ["Ctrl + .", "Show delays and cost"]] as const;
+const Keyboard = () => <dl className="mt-3">{KEYS.map(([k, v]) => <div key={k} className="grid grid-cols-[9rem_1fr] items-center border-b-[1.5px] border-line py-3 last:border-0"><dt><kbd className="rounded-lg border-[1.5px] border-line px-2.5 py-1 font-sans text-[15px] font-medium">{k}</kbd></dt><dd>{v}</dd></div>)}</dl>;
+
+function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
+  const [learner, setLearner] = useState<Learner>({ hard: [] });
+  const [used, setUsed] = useState("");
+  const [asking, setAsking] = useState(false);
+  const count = () => void navigator.storage?.estimate?.().then(({ usage = 0 }) => setUsed(usage > 1e6 ? `${Math.round(usage / 1e6)} MB` : "less than 1 MB"));
+  useEffect(() => { void store.learner().then(setLearner, () => {}); count(); }, []);
+  const forget = (l: Learner) => { setLearner(l); void store.saveLearner(l).then(onChanged); };
+  return (
+    <>
+      <p className="mt-3 max-w-[36em] text-ink-2">Lessons, files and notes stay on this device{used && ` and take ${used}`}. What you say, type and upload goes to Sarvam to be answered. Search words go to the search service, and words for pictures to Wikipedia. Nobody counts or watches what you learn.</p>
+      <h4 className="mt-8 text-[19px] font-semibold">What the teacher remembers</h4>
+      {learner.hard.length ? (
+        <>
+          <p className="text-ink-2">These questions were hard, so they are explained with more care. Remove what is no longer true.</p>
+          <ul className="mt-2">{learner.hard.map((h) => <li key={h.at} className="flex items-center gap-1 border-b-[1.5px] border-line text-[16px]"><span className="flex-1 py-2.5 leading-[1.45]">{h.what}</span><IconButton icon={Cancel01Icon} label="Forget this" onClick={() => forget({ hard: learner.hard.filter((x) => x !== h) })} /></li>)}</ul>
+        </>
+      ) : <p className="text-ink-2">Nothing yet.</p>}
+      <h4 className="mt-8 text-[19px] font-semibold">Start from nothing</h4>
+      {asking ? (
+        <div className="mt-1 flex flex-wrap items-center gap-x-6"><p className="w-full">All lessons, books, cards and voices are deleted from this device. This cannot be undone.</p>
+          <button type="button" autoFocus className="h-11 font-medium" onClick={() => setAsking(false)}>Keep them</button>
+          <button type="button" className="h-11 font-medium text-sindoor" onClick={() => { room.leave(); void store.removeAll().then(() => { setAsking(false); setLearner({ hard: [] }); count(); onChanged(); }); }}>Delete everything</button></div>
+      ) : <button type="button" className={`${quiet} mt-1`} onClick={() => setAsking(true)}>Delete everything on this device</button>}
+    </>
   );
 }

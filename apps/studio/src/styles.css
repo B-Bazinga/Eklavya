@@ -44,3 +44,15 @@ form input:focus-visible { outline: none; }
 .board .katex, .picture .katex { font-size: 30px; color: inherit; white-space: nowrap; }
 .board pre, .picture pre { margin: 0; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
+
+.dots { background-image: radial-gradient(var(--line) 1.1px, transparent 1.2px); background-size: 22px 22px; }
+.picture { font-family: var(--hand); }
+/* The painting has its own white paper; this lets the page through. */
+.shelf { mix-blend-mode: multiply; mask-image: radial-gradient(closest-side, black 74%, transparent); }
+[data-ground="slate"] .shelf { mix-blend-mode: normal; filter: brightness(0.82); }
+
+.popup { opacity: 0; transform: translateY(12px) scale(0.985); transition: opacity 0.18s, transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), overlay 0.18s allow-discrete, display 0.18s allow-discrete; }
+.popup[open] { opacity: 1; transform: none; }
+.popup::backdrop { background: rgb(8 16 14 / 0); transition: background 0.18s, overlay 0.18s allow-discrete, display 0.18s allow-discrete; }
+.popup[open]::backdrop { background: rgb(8 16 14 / 0.42); }
+@starting-style { .popup[open] { opacity: 0; transform: translateY(12px) scale(0.985); } .popup[open]::backdrop { background: rgb(8 16 14 / 0); } }

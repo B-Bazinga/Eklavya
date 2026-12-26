@@ -1,1 +1,1 @@
-document.documentElement.dataset.ground = localStorage.getItem("ground") || "paper";
+(() => { const g = localStorage.getItem("ground") || "paper"; document.documentElement.dataset.ground = g !== "auto" ? g : matchMedia("(prefers-color-scheme: dark)").matches ? "slate" : "paper"; })();

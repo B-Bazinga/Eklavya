@@ -3,17 +3,18 @@ import { useEffect, useRef } from "react";
 import type { RoomState } from "../live/classroom";
 import { Icon } from "./Icon";
 
-type Props = { start: string; material: RoomState["material"]; reading: RoomState["reading"]; onSend: (text: string) => void; onClose: () => void; onFile: () => void; onDrop: () => void };
+type Props = { start: string; /** On the first page the field is always there and waits. */ waits?: boolean; material: RoomState["material"]; reading: RoomState["reading"]; onSend: (text: string) => void; onClose: () => void; onFile: () => void; onDrop: () => void };
 
-export function TypeBar({ start, material, reading, onSend, onClose, onFile, onDrop }: Props) {
+export function TypeBar({ start, waits, material, reading, onSend, onClose, onFile, onDrop }: Props) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    if (waits) return;
     const el = input.current!;
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
-  }, []);
+  }, [waits]);
   return (
-    <div className="w-[min(38rem,92vw)]">
+    <div className="w-[min(38rem,calc(100vw-2.5rem))] max-w-full">
       {(reading || material) && (
         <p role="status" className="mb-1.5 flex items-center gap-2 pl-5 text-[16px]">
           <span className="truncate font-medium">{reading?.name ?? material!.name}</span>

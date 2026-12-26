@@ -13,14 +13,15 @@ import { Orb } from "./orb/Orb";
 import "./styles.css";
 import { DOWNLOAD, Footer, Nav, plain, strong, wide } from "./site/Site";
 import { Icon } from "./ui/Icon";
+import { Figure, Ink, type InkName } from "./ui/Ink";
 import { Vault, type Shelf } from "./ui/Vault";
 
 gsap.registerPlugin(ScrollTrigger);
-const h2 = "text-[clamp(38px,4.9vw,62px)] leading-[1.04] font-[520] tracking-[-0.022em] text-balance [font-stretch:104%]";
+const h3 = "text-[clamp(32px,3.7vw,50px)] leading-[1.06] font-[520] tracking-[-0.022em] text-balance [font-stretch:104%]";
 const lead = "text-[clamp(18px,1.6vw,21px)] leading-[1.5] text-ink-2";
 
 /** A board on which a lesson plays by itself, with orb and caption under it. */
-function Board({ script, sketches, pictures, children, crop = 0 }: { script: string; sketches?: ConstructorParameters<typeof Stage>[2]; pictures?: ConstructorParameters<typeof Stage>[4]; children?: (stage: Stage, state: StageState) => ReactNode; /** The part of the board below that stays empty. */ crop?: number }) {
+function Board({ script, sketches, pictures, children, crop = 0, low }: { script: string; sketches?: ConstructorParameters<typeof Stage>[2]; pictures?: ConstructorParameters<typeof Stage>[4]; children?: (stage: Stage, state: StageState) => ReactNode; /** The part of the board below that stays empty. */ crop?: number; /** For lessons that are wide rather than high. */ low?: boolean }) {
   const svg = useRef<SVGSVGElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   useEffect(() => {
@@ -36,7 +37,7 @@ function Board({ script, sketches, pictures, children, crop = 0 }: { script: str
   }, [script, sketches, crop, pictures]);
   return (
     <div>
-      <div className="relative h-[min(48vw,540px)] max-md:h-[92vw] max-md:max-h-[540px]"><svg ref={svg} className="board !touch-pan-y" role="group" aria-label="A lesson that draws itself" /></div>
+      <div className={`relative max-md:h-[92vw] max-md:max-h-[540px] ${low ? "h-[min(37vw,440px)]" : "h-[min(48vw,540px)]"}`}><svg ref={svg} className="board !touch-pan-y" role="group" aria-label="A lesson that draws itself" /></div>
       {stage && <Under stage={stage}>{children}</Under>}
     </div>
   );
@@ -81,7 +82,7 @@ function Languages() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = gsap.context(() => {
       for (const line of gsap.utils.toArray<HTMLElement>("p", box.current!)) {
-        gsap.fromTo(line, { clipPath: "inset(-20% 100% -20% 0%)" }, { clipPath: "inset(-20% -5% -20% 0%)", ease: "none", scrollTrigger: { trigger: line, start: "top 92%", end: "top 58%", scrub: 0.4 } });
+        gsap.fromTo(line, { clipPath: "inset(-20% 100% -20% 0%)" }, { clipPath: "inset(-20% -5% -20% 0%)", duration: 1.2, ease: "power1.inOut", scrollTrigger: { trigger: line, start: "top 88%", once: true } });
       }
     }, box);
     return () => ctx.revert();
@@ -93,6 +94,17 @@ function Languages() {
       ))}
     </div>
   );
+}
+
+/** A word in large letters that is written when it is reached. */
+function Word({ name, label, className = "" }: { name: InkName; label: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const see = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { ref.current!.classList.add("on"); see.disconnect(); } }, { rootMargin: "0px 0px -18% 0px" });
+    see.observe(ref.current!.parentElement!);
+    return () => see.disconnect();
+  }, []);
+  return <h2 className={`text-[var(--pen)] ${/\bw-/.test(className) ? "w-full" : "w-fit"}`}><Ink ref={ref} name={name} label={label} className={`written ${className}`} /></h2>;
 }
 
 function Page() {
@@ -126,28 +138,97 @@ function Card() {
   );
 }
 
-function Story() {
-  const image = useRef<HTMLImageElement>(null);
+const INSIDE = [["Hears you", "Saaras V4", "in real time, also when you mix languages"], ["Thinks", "Sarvam 105B", "writes what is said and what is drawn, in one stream"], ["Speaks", "Bulbul V4 Flash", "starts before the sentence is written to its end"], ["Knows when to stop", "Sarvam Prism", "tells a question from a nod in a moment"], ["Reads your book", "Document AI", "scans and photos too, page by page"], ["Translates", "Sarvam Translate", "your notes, into any of the eleven languages"]] as const;
+
+const ASKED = [
+  ["Does it cost anything?", "Eklavya is free and open source. The website gives you a few free lessons a day. For more, add your own key from Sarvam, which comes with some free credit."],
+  ["What can I learn with it?", "Whatever can be explained: school subjects, exam topics, how UPI works, why bread rises. For recent facts it searches the web and names its sources."],
+  ["Can it be wrong?", "Yes, like every teacher. It shows where a fact comes from when it looked it up, and the page when it teaches from your book. For an exam, check what matters."],
+  ["Which languages does it speak?", "English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia. You can mix two of them, as people do."],
+  ["Where are my lessons?", "On your own device. There are no accounts and nobody counts what you learn. What you say, type and upload goes to Sarvam to be answered."],
+  ["Do I need a microphone?", "No. You can type every question and read every sentence. Talking is only quicker."],
+] as const;
+
+/** He stands in front of the words, and his arrow leaves when the page is scrolled. */
+function Hero() {
+  const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = gsap.fromTo(image.current, { yPercent: -6 }, { yPercent: 6, ease: "none", scrollTrigger: { trigger: image.current!.parentElement, start: "top bottom", end: "bottom top", scrub: true } });
-    return () => { t.scrollTrigger?.kill(); t.kill(); };
+    const ctx = gsap.context(() => {
+      gsap.from("[data-archer]", { xPercent: 9, opacity: 0, duration: 1.1, delay: 0.35, ease: "power3.out" });
+      gsap.to("[data-archer]", { yPercent: 7, ease: "none", scrollTrigger: { trigger: box.current, start: "top top", end: "bottom top", scrub: true } });
+    }, box);
+    return () => ctx.revert();
   }, []);
   return (
-    <section id="story" className="pt-44 max-sm:pt-28">
-      <div className="h-[min(56vw,720px)] overflow-hidden max-sm:h-[72vw]"><img ref={image} src="/art/eklavya.webp" width="1332" height="738" loading="lazy" alt="Eklavya, a young archer, draws his bow in a forest clearing in front of a clay statue of his teacher" className="h-[114%] w-full -translate-y-[6%] object-cover object-[50%_70%]" /></div>
-      <div className={`${wide} mt-14 grid gap-x-24 gap-y-6 md:grid-cols-[1fr_1.2fr]`}>
-        <h2 className={h2}>He had no teacher, so he made one</h2>
-        <div className="text-[clamp(18px,1.6vw,21px)] leading-[1.6]">
-          <p>In the Mahabharata, the great Drona refused to teach Eklavya, because of the family he was born into. So Eklavya shaped a statue of Drona from clay, set it up in the forest and practised before it every day, until few archers could match him.</p>
-          <p className="mt-5">Many people still have the will and not the teacher. The class is too full, the tuition too expensive, the book in the wrong language. This is for them.</p>
+    <section ref={box} className="relative overflow-hidden">
+      <div className={`${wide} relative flex min-h-[calc(100svh-4.5rem)] flex-col justify-center pt-4 pb-14 lg:min-h-[min(calc(100svh-4.5rem),900px)] max-lg:justify-start max-lg:pt-8 max-lg:pb-0`}>
+        <Word1 />
+        <div className="relative z-2 mt-[clamp(22px,2.4vw,36px)] max-w-[36rem]">
+          <p className={lead}>Eklavya talks, draws on the board while it talks, and stops the moment you interrupt. You bring the question. In eleven languages.</p>
+          <div className="mt-7 flex flex-wrap gap-3"><a href={DOWNLOAD} className={plain}>Download for Windows</a></div>
+        </div>
+        <div data-archer className="absolute right-[1%] bottom-0 z-1 h-[96%] max-h-[800px] max-lg:relative max-lg:right-auto max-lg:mt-6 max-lg:ml-auto max-lg:mr-[4%] max-lg:h-auto max-lg:max-h-none max-lg:w-[66%] sm:max-lg:w-[44%]"><Figure name="archer" label="Eklavya, a young archer with a peacock feather in his hair, draws his bow" className="h-full max-lg:h-auto max-lg:w-full" /></div>
+      </div>
+    </section>
+  );
+}
+
+function Word1() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => { const t = setTimeout(() => ref.current?.classList.add("on"), 120); return () => clearTimeout(t); }, []);
+  return <h1 className="relative w-fit text-[var(--pen)]"><Ink ref={ref} name="teach" label="Teach yourself anything" className="written h-[clamp(330px,min(60svh,49vw),600px)] max-lg:h-auto max-lg:w-[min(90vw,620px)]" /></h1>;
+}
+
+function Story() {
+  return (
+    <section id="story" className={`${wide} scroll-mt-24 pt-40 max-sm:pt-28`}>
+      <div className="grid items-end gap-x-16 gap-y-12 lg:grid-cols-[1.08fr_1fr]">
+        <Figure name="clay" label="Eklavya kneels and shapes a teacher out of clay" className="w-full max-w-[640px] max-lg:order-2 max-lg:mx-auto" />
+        <div className="lg:pb-10">
+          <Word name="taught" label="He taught himself" className="w-[min(100%,560px)] lg:-ml-24 lg:w-[660px]" />
+          <div className="mt-10 max-w-[31rem] text-[clamp(18px,1.6vw,21px)] leading-[1.6]">
+            <p>Eklavya wanted to master the bow. So he shaped a teacher out of clay, stood it in the forest, and practised in front of it every single day. The clay never said a word. He became one of the finest archers of the Mahabharata.</p>
+            <p className="mt-5">The wish to learn was always enough. This is for everyone who has it: a teacher of your own, made for your question. Only this one answers.</p>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-const INSIDE = [["Hears you", "Saaras V4", "in real time, also when you mix languages"], ["Thinks", "Sarvam 105B", "writes what is said and what is drawn, in one stream"], ["Speaks", "Bulbul V4 Flash", "starts before the sentence is written to its end"], ["Knows when to stop", "Sarvam Prism", "tells a question from a nod in a moment"], ["Reads your book", "Document AI", "scans and photos too, page by page"], ["Translates", "Sarvam Translate", "your notes, into any of the eleven languages"]] as const;
+/** One more arrow, along the same line as the one before. */
+function Practise() {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = gsap.context(() => {
+      const t = gsap.timeline({ scrollTrigger: { trigger: box.current, start: "top 45%", toggleActions: "restart none none none" } });
+      t.fromTo("[data-arrow]", { x: () => -box.current!.clientWidth * 0.8 }, { x: 0, duration: 0.5, ease: "power1.in" })
+        .fromTo("[data-arrow]", { rotate: 0 }, { keyframes: { rotate: [0, 1.6, -1.2, 0.6, 0] }, duration: 0.5, ease: "none" })
+        .fromTo("[data-tree]", { x: 0 }, { keyframes: { x: [0, 5, -3, 1, 0] }, duration: 0.35, ease: "none" }, "<");
+    }, box);
+    return () => ctx.revert();
+  }, []);
+  return (
+    <section id="practise" className="scroll-mt-10 overflow-hidden pt-36 max-sm:pt-24">
+      <div ref={box} className="relative">
+        <div data-tree className="ml-auto w-[min(100%,1500px)] [mask-image:linear-gradient(transparent,black_16%)] max-md:w-[150%] max-md:-ml-[50%]"><Ink name="tree" label="An old tree with a target on it, full of arrows" /></div>
+        <div className="absolute top-0 right-0 aspect-[2400/1440] w-[min(100%,1500px)] max-md:w-[150%]"><span data-arrow className="absolute block origin-right" style={{ right: "35.4%", top: "47.6%", width: "17.4%" }}><Ink name="arrow" /></span></div>
+        <div className="absolute inset-x-0 top-0 max-md:static">
+          <div className={wide}>
+            <Word name="practise" label="Practise" className="w-[min(100%,clamp(280px,46vw,680px))]" />
+            <p className={`${lead} mt-7 max-w-[25rem] lg:max-w-[29rem]`}>He shot one arrow after another until they met in the same place. After each lesson your notes, cards, a quiz and a podcast are ready, and the cards come back just before you would forget them.</p>
+          </div>
+        </div>
+      </div>
+      <div className={`${wide} mt-16 grid items-center gap-x-24 gap-y-10 max-sm:mt-10 md:grid-cols-[1fr_1.25fr]`}>
+        <Card />
+        <dl>{KIT.map(([name, text]) => <div key={name} className="grid gap-x-6 gap-y-1 border-t-[1.5px] border-line py-5 sm:grid-cols-[7.5rem_1fr]"><dt className="text-[24px] leading-[1.3] font-[560]">{name}</dt><dd className="text-[18px] leading-[1.5] text-ink-2">{text}</dd></div>)}</dl>
+      </div>
+    </section>
+  );
+}
 
 /** The library of the app itself, with the three written lessons in it. */
 function Library() {
@@ -159,12 +240,12 @@ function Library() {
     void fontsReady().then(() => setReady(true));
   }, []);
   return (
-    <section id="library" className="scroll-mt-18 pt-44 max-sm:pt-24">
-      <div className={`${wide} grid items-end gap-x-24 gap-y-6 md:grid-cols-2`}>
-        <h2 className={h2}>Every lesson has a place on your shelf</h2>
-        <p className={lead}>Your lessons, notes, cards, quizzes, podcasts and every drawing, one click away. Go through them here: these three are open for you.</p>
+    <section id="library" className={`${wide} scroll-mt-24 pt-40 max-sm:pt-24`}>
+      <div className="flex items-end justify-between gap-x-16 gap-y-8 max-md:flex-col max-md:items-start">
+        <Word name="keep" label="Keep" className="h-[clamp(150px,21vw,300px)]" />
+        <p className={`${lead} max-w-[29rem] pb-20 max-md:pb-0`}>Lessons, notes, cards, quizzes, podcasts and every drawing: all on your own shelf, one click away. Go through it here. These three are open for you.</p>
       </div>
-      <div className={`${wide} relative mt-14 h-[760px] overflow-hidden rounded-t-[2rem] border-x-[1.5px] border-t-[1.5px] border-line bg-ground pt-10 [mask-image:linear-gradient(black_82%,transparent)] max-sm:mt-10 max-sm:h-[660px] max-sm:rounded-t-3xl max-sm:pt-7`}>
+      <div className="relative -mt-[clamp(22px,3.4vw,50px)] h-[760px] overflow-hidden rounded-t-[2rem] border-x-[1.5px] border-t-[1.5px] border-line bg-ground pt-10 [mask-image:linear-gradient(black_82%,transparent)] max-md:mt-8 max-sm:h-[660px] max-sm:rounded-t-3xl max-sm:pt-7">
         {ready && <Vault things={things} shelf={shelf} onShelf={setShelf} reload={() => {}} onAsk={() => {}} onBook={() => {}} still
           onPractice={() => { location.href = "/learn#lesson/example-feather/cards"; }}
           onOpen={(id, part) => { location.href = `/learn#lesson/${id}${part ? `/${part.toLowerCase()}` : ""}`; }} />}
@@ -173,82 +254,48 @@ function Library() {
   );
 }
 
-function Night() {
+function Yours() {
   return (
-    <section data-ground="slate" className="relative mt-44 overflow-hidden bg-[#0b1a33] text-ink max-sm:mt-28">
-      <img src="/art/night.webp" width="1324" height="736" loading="lazy" alt="A young woman writes in her notebook on a roof at night, beside a small oil lamp" className="block h-[max(56.25vw,560px)] max-h-[900px] w-full object-cover object-[50%_100%] max-md:h-[190vw] max-md:object-[14%_100%]" />
-      <div className="absolute inset-x-0 top-0">
-        <div className={`${wide} pt-[clamp(56px,6.5vw,120px)] max-md:pt-14`}>
-          <div className="max-w-[31rem] md:ml-[42%] md:max-lg:max-w-[23rem]">
-            <h2 className={h2}>Ask it five times. Nobody sighs.</h2>
-            <p className="mt-6 text-[clamp(18px,1.6vw,21px)] leading-[1.55] text-[#c9d6e6]">It is there at eleven at night, before the exam, in your own language. Say “slower”, say “again”, say “I still don’t get it”, and it finds another way to explain.</p>
-          </div>
+    <section id="yours" className={`${wide} scroll-mt-24 pt-36 pb-44 max-sm:pt-24 max-sm:pb-28`}>
+      <div className="grid gap-x-24 gap-y-12 lg:grid-cols-[1fr_1.35fr]">
+        <div>
+          <Word name="yours" label="Yours" className="w-[min(100%,440px)]" />
+          <p className={`${lead} mt-9 max-w-[27rem]`}>Free, open source and on your own device. Hearing, thinking, speaking and reading run on models from Sarvam in Bengaluru, built for Indian languages from the start.</p>
+          <dl className="mt-8 max-w-[27rem]">{INSIDE.map(([what, model]) => <div key={what} className="flex justify-between gap-6 border-t-[1.5px] border-line py-2.5 text-[17px]"><dt className="text-ink-2">{what}</dt><dd className="font-medium">{model}</dd></div>)}</dl>
         </div>
+        <div>{ASKED.map(([q, a]) => (
+          <details key={q} name="asked" className="group border-t-[1.5px] border-line last:border-b-[1.5px]">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[21px] leading-[1.3] font-medium [&::-webkit-details-marker]:hidden">{q}<span className="shrink-0 transition-transform duration-200 group-open:rotate-45"><Icon icon={Add01Icon} /></span></summary>
+            <p className="max-w-[38em] pb-6 text-[18px] leading-[1.6] text-ink-2">{a}</p>
+          </details>
+        ))}<p className="mt-6 text-[17px] text-ink-2">The <a href="/docs" className="border-b-[1.5px] border-line text-ink hover:border-peacock">docs</a> explain everything else.</p></div>
       </div>
     </section>
   );
 }
 
-const ASKED = [
-  ["Does it cost anything?", "Eklavya is free and open source. The website gives you a few free lessons a day. For more, add your own key from Sarvam, which comes with some free credit."],
-  ["What can I learn with it?", "Whatever can be explained: school subjects, exam topics, how UPI works, why bread rises. For recent facts it searches the web and names its sources."],
-  ["Can it be wrong?", "Yes, like every teacher. It shows where a fact comes from when it looked it up, and the page when it teaches from your book. For an exam, check what matters."],
-  ["Which languages does it speak?", "English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia. You can mix two of them, as people do."],
-  ["Where are my lessons?", "On your own device. There are no accounts and nobody counts what you learn. What you say, type and upload goes to Sarvam to be answered."],
-  ["Do I need a microphone?", "No. You can type every question and read every sentence. Talking is only quicker."],
-] as const;
-
-function Asked() {
-  return (
-    <section className={`${wide} grid gap-x-24 gap-y-8 pt-44 max-sm:pt-24 md:grid-cols-[1fr_1.35fr]`}>
-      <div><h2 className={h2}>Before you ask</h2><p className={`${lead} mt-5`}>The <a href="/docs" className="border-b-[1.5px] border-line text-ink hover:border-peacock">docs</a> explain everything else.</p></div>
-      <div>{ASKED.map(([q, a]) => (
-        <details key={q} name="asked" className="group border-t-[1.5px] border-line last:border-b-[1.5px]">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[21px] leading-[1.3] font-medium [&::-webkit-details-marker]:hidden">{q}<span className="shrink-0 transition-transform duration-200 group-open:rotate-45"><Icon icon={Add01Icon} /></span></summary>
-          <p className="max-w-[38em] pb-6 text-[18px] leading-[1.6] text-ink-2">{a}</p>
-        </details>
-      ))}</div>
-    </section>
-  );
-}
-
-/** The painting has its own paper, so this part stays light. */
-function Closing() {
-  return (
-    <section data-ground="paper" className="mt-44 bg-[linear-gradient(var(--page),#f9f6f0_16%)] text-ink max-sm:mt-28">
-      <div className={`${wide} relative z-1 pt-24 text-center max-sm:pt-16`}>
-        <h2 className="mx-auto max-w-[14em] text-[clamp(38px,5.6vw,72px)] leading-[1.03] font-[520] tracking-[-0.026em] text-balance [font-stretch:104%]">What have you always wanted to understand?</h2>
-        <div className="mt-9 flex flex-wrap justify-center gap-3"><a href={DOWNLOAD} className={plain}>Download for Windows</a></div>
-      </div>
-      <img src="/art/banyan.webp" width="1336" height="744" loading="lazy" alt="People of every age read, write and draw under a huge banyan tree, with two peacocks beside them" className="-mt-[13vw] block w-full [mask-image:linear-gradient(transparent,black_34%)] max-md:mt-[-24vw] max-md:h-[118vw] max-md:object-cover max-md:object-[42%_100%]" />
-    </section>
-  );
-}
+const dots = <div aria-hidden className="absolute inset-0" style={{ backgroundImage: "radial-gradient(var(--line) 1.1px, transparent 1.2px)", backgroundSize: "26px 26px", maskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)" }} />;
 
 function Landing() {
   return (
     <MotionConfig reducedMotion="user">
       <Nav />
-
       <main>
-        <section className="pt-20 max-sm:pt-12">
-          <div className={`${wide} text-center`}>
-            <h1 className="mx-auto max-w-[12em] text-[clamp(44px,7.1vw,92px)] leading-[0.99] font-[520] tracking-[-0.03em] text-balance [font-stretch:106%]">A teacher for everyone who was turned away</h1>
-            <p className={`${lead} mx-auto mt-7 max-w-[36em] text-balance`}>Say what you want to understand. Eklavya talks, draws on the board as it talks, and stops the moment you interrupt. In eleven languages.</p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3"><a href={DOWNLOAD} className={plain}>Download for Windows</a></div>
+        <Hero />
+        <Story />
+
+        <section id="ask" className="scroll-mt-24 pt-40 max-sm:pt-28">
+          <div className={`${wide} flex items-end gap-x-14 gap-y-7 max-md:flex-col max-md:items-start`}>
+            <Word name="ask" label="Ask" className="h-[clamp(140px,19vw,270px)]" />
+            <p className={`${lead} max-w-[29rem] md:pb-7`}>Say it or type it, the way you would ask a friend. It starts to talk within a moment, and everything it says appears on the board while you listen.</p>
           </div>
-          <div className="relative mt-12 max-sm:mt-10">
-            <div aria-hidden className="absolute inset-0" style={{ backgroundImage: "radial-gradient(var(--line) 1.1px, transparent 1.2px)", backgroundSize: "26px 26px", maskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)" }} />
-            <div className="relative mx-auto max-w-[1280px]"><Board script={SKY} crop={0.32}>{(stage, state) => <Again stage={stage} state={state} note="An example lesson, without sound." />}</Board></div>
-          </div>
+          <div className="relative mt-8">{dots}<div className="relative mx-auto max-w-[1280px]"><Board script={SKY} crop={0.3} low>{(stage, state) => <Again stage={stage} state={state} note="An example lesson, without sound." />}</Board></div></div>
         </section>
 
-        <section id="interrupt" className={`${wide} scroll-mt-0 pt-40 max-sm:pt-24`}>
-          <div className="grid items-end gap-x-24 gap-y-6 md:grid-cols-2">
-            <h2 className={h2}>Go on, interrupt</h2>
-            <p className={lead}>The sound stops mid-word and the pen stops mid-line. You get your answer on the same board, and then the lesson goes on from where it was. Try it while it draws.</p>
-          </div>
-          <div className="mt-12">
+        <section id="interrupt" className={`${wide} scroll-mt-24 pt-40 max-sm:pt-24`}>
+          <Word name="interrupt" label="Interrupt" className="w-[min(100%,1000px)]" />
+          <p className={`${lead} mt-6 ml-auto max-w-[33rem] max-md:ml-0`}>The voice stops mid-word and the pen stops mid-line. You get your answer on the same board, and then the lesson goes on from where it was. Try it while it draws.</p>
+          <div className="mt-6">
             <Board script={KREBS} crop={0.2}>{(stage, state) => (
               <>
                 <div className="flex flex-wrap justify-center gap-x-8 gap-y-1">
@@ -260,50 +307,26 @@ function Landing() {
           </div>
         </section>
 
-        <section className={`${wide} pt-40 max-sm:pt-24`}>
-          <div className="grid items-end gap-x-24 gap-y-6 md:grid-cols-2">
-            <h2 className={h2}>Some things have to be seen</h2>
-            <p className={lead}>When a drawing is not enough, a real picture goes on the board: a heart, a fort, a cell under the microscope. The teacher finds a free one, checks that it fits, and shows you where to look. Or drop in your own.</p>
+        <section id="look" className={`${wide} scroll-mt-24 pt-40 max-sm:pt-24`}>
+          <div className="flex items-end justify-between gap-x-14 gap-y-7 max-md:flex-col max-md:items-start">
+            <p className={`${lead} max-w-[29rem] max-md:order-2 md:pb-7`}>Some things have to be seen: a heart, a fort, a cell under the microscope. When a drawing is not enough, a real picture goes on the board, and the teacher shows you where to look.</p>
+            <Word name="look" label="Look" className="h-[clamp(130px,18vw,250px)]" />
           </div>
-          <div className="mt-12"><Board script={FEATHER} pictures={FEATHER_PICTURE} crop={0.12}>{(stage, state) => state.over && <Again stage={stage} state={state} note="" />}</Board></div>
+          <div className="mt-10"><Board script={FEATHER} pictures={FEATHER_PICTURE} crop={0.12}>{(stage, state) => state.over && <Again stage={stage} state={state} note="" />}</Board></div>
+          <div className="mt-24 grid items-center gap-x-14 gap-y-12 lg:grid-cols-[0.62fr_1fr]">
+            <Page />
+            <div><h3 className={h3}>Bring the page you are stuck on</h3><p className={`${lead} mt-4 max-w-[32rem]`}>A chapter, a paper, or a photo of your textbook. Eklavya reads it, teaches from it, and tells you which page it is talking about.</p><div className="mt-4"><Board script={LEVER} sketches={LEVER_SKETCH} crop={0.1} /></div></div>
+          </div>
         </section>
 
-        <section id="languages" className={`${wide} pt-40 max-sm:pt-24`}>
-          <h2 className={`${h2} max-w-[13em]`}>It speaks the language you think in</h2>
+        <section id="languages" className={`${wide} scroll-mt-24 pt-36 max-sm:pt-24`}>
+          <h2 className={`${h3} max-w-[13em]`}>It speaks the language you think in</h2>
           <Languages />
         </section>
 
-        <Night />
-
-        <section className={`${wide} pt-44 max-sm:pt-24`}>
-          <div className="grid items-end gap-x-24 gap-y-6 md:grid-cols-2">
-            <h2 className={h2}>Bring the page you are stuck on</h2>
-            <p className={lead}>A chapter, a paper, or a photo of your textbook. Eklavya reads it, teaches from it, and tells you which page it is talking about.</p>
-          </div>
-          <div className="mt-14 grid items-center gap-10 lg:grid-cols-[0.62fr_1fr]"><Page /><Board script={LEVER} sketches={LEVER_SKETCH} crop={0.1} /></div>
-        </section>
-
+        <Practise />
         <Library />
-
-        <section className={`${wide} pt-44 max-sm:pt-24`}>
-          <h2 className={`${h2} max-w-[13em]`}>Learn it once, keep it for good</h2>
-          <div className="mt-12 grid items-center gap-x-24 gap-y-10 md:grid-cols-[1.25fr_1fr]">
-            <dl>{KIT.map(([name, text]) => <div key={name} className="grid gap-x-6 gap-y-1 border-t-[1.5px] border-line py-5 sm:grid-cols-[7.5rem_1fr]"><dt className="text-[24px] leading-[1.3] font-[560]">{name}</dt><dd className="text-[18px] leading-[1.5] text-ink-2">{text}</dd></div>)}</dl>
-            <Card />
-          </div>
-        </section>
-
-        <Story />
-
-        <section className={`${wide} pt-44 max-sm:pt-24`}>
-          <div className="grid items-start gap-x-24 gap-y-8 md:grid-cols-[1fr_1.35fr]">
-            <div><h2 className={h2}>Made in India, all the way down</h2><p className={`${lead} mt-5`}>Hearing, thinking, speaking and reading run on models from Sarvam in Bengaluru, built for Indian languages from the start.</p></div>
-            <dl>{INSIDE.map(([what, model, how]) => <div key={what} className="grid gap-x-6 border-t-[1.5px] border-line py-4 sm:grid-cols-[13rem_1fr]"><dt className="text-[18px] font-medium">{what}</dt><dd className="text-[17px] leading-[1.5] text-ink-2"><span className="text-ink">{model}</span>, {how}</dd></div>)}</dl>
-          </div>
-        </section>
-
-        <Asked />
-        <Closing />
+        <Yours />
       </main>
       <Footer />
     </MotionConfig>

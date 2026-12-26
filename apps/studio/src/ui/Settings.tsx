@@ -13,7 +13,7 @@ const field = "h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-line bg-tr
 const quiet = "border-b-[1.5px] border-line text-ink-2 transition-colors duration-150 hover:text-ink";
 
 /** Opens over the page. The browser keeps the focus inside and gives it back afterwards. */
-export function Settings({ room, start, onClose, onGround, onChanged }: { room: Classroom; start: SettingsPart; onClose: () => void; onGround: () => void; onChanged: () => void }) {
+export function Settings({ room, start, onClose, onChanged }: { room: Classroom; start: SettingsPart; onClose: () => void; onChanged: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const [part, setPart] = useState<SettingsPart>(start);
   useEffect(() => { box.current!.showModal(); }, []);
@@ -39,7 +39,7 @@ export function Settings({ room, start, onClose, onGround, onChanged }: { room: 
         <div className="absolute top-3 right-3 z-10"><IconButton icon={Cancel01Icon} label="Close" onClick={close} /></div>
         <div role="tabpanel" aria-label={part} className="min-h-0 overflow-y-auto px-9 pt-7 pb-9 text-[17px] leading-[1.6] max-sm:px-6">
           <h3 className="pr-12 text-[24px] leading-[1.2] font-semibold">{part}</h3>
-          {part === "Sarvam key" ? <Key room={room} /> : part === "Teacher" ? <Teacher room={room} /> : part === "Look" ? <Look onGround={onGround} /> : part === "Search" ? <Search /> : part === "Keyboard" ? <Keyboard /> : <Data room={room} onChanged={onChanged} />}
+          {part === "Sarvam key" ? <Key room={room} /> : part === "Teacher" ? <Teacher room={room} /> : part === "Look" ? <Look /> : part === "Search" ? <Search /> : part === "Keyboard" ? <Keyboard /> : <Data room={room} onChanged={onChanged} />}
         </div>
       </div>
     </dialog>
@@ -113,13 +113,13 @@ function Teacher({ room }: { room: Classroom }) {
   );
 }
 
-function Look({ onGround }: { onGround: () => void }) {
+function Look() {
   const [ground, setGround] = useState<Ground>(settings.ground);
-  const all = [["Paper", "paper", Sun03Icon, "#fcfdfd", "#14201d", "#0b6e86"], ["Slate", "slate", Moon02Icon, "#111917", "#eef3f0", "#5cc6db"], ["Like this computer", "auto", ComputerIcon, "linear-gradient(115deg,#fcfdfd 50%,#111917 50%)", "#5b6965", "#0b6e86"]] as const;
+  const all = [["Day", "paper", Sun03Icon, "#fcfdfd", "#14201d", "#0b6e86"], ["Night", "slate", Moon02Icon, "#111917", "#eef3f0", "#5cc6db"], ["Like this computer", "auto", ComputerIcon, "linear-gradient(115deg,#fcfdfd 50%,#111917 50%)", "#5b6965", "#0b6e86"]] as const;
   return (
     <div role="radiogroup" aria-label="Look" className="mt-6 grid gap-5 sm:grid-cols-3">
       {all.map(([name, v, icon, back, ink, blue]) => (
-        <button key={v} type="button" role="radio" aria-checked={ground === v} onClick={() => { settings.setGround(v); setGround(v); onGround(); }} className="group text-left">
+        <button key={v} type="button" role="radio" aria-checked={ground === v} onClick={() => { settings.setGround(v); setGround(v); }} className="group text-left">
           <span aria-hidden className={`block h-32 rounded-2xl border-[1.5px] p-5 ${ground === v ? "border-ink outline-2 outline-ink" : "border-line group-hover:border-ink-2"}`} style={{ background: back }}>
             <svg viewBox="0 0 120 74" className="size-full" fill="none" strokeLinecap="round" strokeWidth="2.4"><path d="M4 10c22-3 40 2 62-1M4 26c14 2 26-2 40 0M4 40c10-1 20 1 32 0" stroke={ink} /><path d="M78 40a18 15 0 1 0 36 0 18 15 0 1 0-36 0M52 52c8 6 16 4 24-4" stroke={blue} /></svg>
           </span>

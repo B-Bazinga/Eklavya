@@ -24,7 +24,7 @@ export const settings = {
   get exaKey() { return localStorage.getItem(EXA) || undefined; },
   setExaKey(key: string) { key.trim() ? localStorage.setItem(EXA, key.trim()) : localStorage.removeItem(EXA); },
 
-  get ground(): Ground { return (localStorage.getItem("ground") as Ground | null) ?? "paper"; },
+  get ground(): Ground { return (localStorage.getItem("ground") as Ground | null) ?? "auto"; },
   setGround(g: Ground) { localStorage.setItem("ground", g); this.showGround(); },
   showGround() { document.documentElement.dataset.ground = this.ground === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "slate" : "paper") : this.ground; },
 

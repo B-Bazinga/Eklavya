@@ -6,6 +6,7 @@ import { addExamples } from "../live/examples";
 import { store, type Learner, type Lesson } from "../live/store";
 import { Cover } from "./Cover";
 import { Icon, IconButton, pill, strong } from "./Icon";
+import { Figure } from "./Ink";
 import { minutes, type Tab } from "./KitDrawer";
 import { Rich } from "./Rich";
 import { waitingIn } from "./Reader";
@@ -36,20 +37,6 @@ const textOf = (l: Lesson) => `${l.title} ${l.question} ${l.beats.map((b) => b.s
 
 type Open = (id: string, part?: Tab, panel?: number) => void;
 
-/** What to go on with, beside the question for today. */
-export function GoOn({ lesson, onOpen }: { lesson: Lesson; onOpen: Open }) {
-  return (
-    <button type="button" onClick={() => onOpen(lesson.id)} className="group block w-full text-left">
-      <span className="dots relative block aspect-[16/10] overflow-hidden rounded-3xl border-[1.5px] border-line bg-raised p-6 transition-colors duration-150 group-hover:border-ink-2"><Cover lesson={lesson} /></span>
-      <span className="mt-4 flex items-start justify-between gap-5">
-        <span className="min-w-0"><span lang={lesson.language} className="block truncate text-[21px] leading-[1.3] font-semibold">{lesson.title}</span>
-          <span className="text-[16px] text-ink-2">{lesson.left.length ? `${many(lesson.left.length, "part")} still to come` : about(lesson)}</span></span>
-        <span className={`${pill} shrink-0 group-hover:border-ink-2`}>{lesson.left.length ? "Go on" : "Open it"}</span>
-      </span>
-    </button>
-  );
-}
-
 /** The library: every lesson, and everything that was made from one. */
 export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAsk, onBook, still }: {
   things: Things; reload: () => void; shelf: Shelf; onShelf: (s: Shelf) => void; onOpen: Open; onPractice: () => void; onAsk: (text: string) => void; onBook: (m: Material) => void; /** On the site it is only looked at. */ still?: boolean;
@@ -61,6 +48,7 @@ export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAs
   const foundBooks = books.filter((b) => !wanted || `${b.name} ${b.pieces.map((p) => p.text).join(" ")}`.toLowerCase().includes(wanted));
   const waiting = waitingIn(lessons).length;
   const hard = learner.hard.at(-1);
+  const recent = still ? undefined : lessons.find((l) => !l.example);
   const count: Record<Shelf, number> = {
     Lessons: lessons.length, Notes: lessons.filter((l) => l.kit.notes).length, Cards: lessons.reduce((n, l) => n + (l.kit.cards?.length ?? 0), 0), Quizzes: lessons.filter((l) => l.kit.quiz).length,
     Podcasts: lessons.filter((l) => l.kit.podcast).length, Drawings: lessons.reduce((n, l) => n + panelsOf(l).filter((p) => p.drawn).length, 0), Books: books.length,
@@ -70,10 +58,15 @@ export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAs
   const row = { lessons: found, onOpen };
   return (
     <section aria-label="Library" className="relative mx-auto w-[min(1240px,100%-3rem)] pb-28 max-sm:w-[calc(100%-2.5rem)]">
-      {(waiting > 0 || hard) && (
-        <div className="mb-14 grid border-y-[1.5px] border-line md:grid-flow-col md:auto-cols-fr md:divide-x-[1.5px] md:divide-line max-md:divide-y-[1.5px] max-md:divide-line max-sm:mb-9">
-          {waiting > 0 && <div className={`flex items-center justify-between gap-5 py-5 ${hard ? "md:pr-8" : ""}`}><p className="text-[19px] leading-[1.4]"><b className="font-semibold">{many(waiting, "card")}</b> {waiting === 1 ? "is" : "are"} waiting for you</p><button type="button" className={strong} onClick={onPractice}>Practise</button></div>}
-          {hard && <div className={`flex items-center justify-between gap-5 py-5 ${waiting ? "md:pl-8" : ""}`}><p className="line-clamp-2 text-[17px] leading-[1.45]"><span className="text-ink-2">This was hard for you: </span>{hard.what}</p><button type="button" className={`${pill} shrink-0`} onClick={() => onAsk(`Explain this to me again, in another way: ${hard.what}`)}>Try again</button></div>}
+      {(recent || waiting > 0 || hard) && (
+        <div className={`mb-14 grid divide-line lg:grid-flow-col lg:auto-cols-fr lg:divide-x-[1.5px] max-lg:divide-y-[1.5px] max-sm:mb-9 [&>*]:py-5 lg:[&>*]:px-8 lg:[&>*:first-child]:pl-0 lg:[&>*:last-child]:pr-0 border-b-[1.5px] ${still ? "border-line border-t-[1.5px]" : "border-line"}`}>
+          {recent && <button type="button" onClick={() => onOpen(recent.id)} className="group flex min-w-0 items-center gap-5 text-left max-sm:gap-4">
+            <span className="dots block h-21 w-32 shrink-0 overflow-hidden rounded-xl border-[1.5px] border-line bg-raised p-2 transition-colors duration-150 group-hover:border-ink-2 max-sm:w-26"><Cover lesson={recent} part /></span>
+            <span className="min-w-0 flex-1"><span lang={recent.language} className="block truncate text-[19px] leading-[1.4] font-semibold">{recent.title}</span><span className="block truncate text-[16px] text-ink-2">{recent.left.length ? `${many(recent.left.length, "part")} still to come` : about(recent)}</span></span>
+            <span className={`${pill} shrink-0 group-hover:border-ink-2`}>{recent.left.length ? "Go on" : "Open it"}</span>
+          </button>}
+          {waiting > 0 && <div className="flex items-center justify-between gap-5"><p className="text-[19px] leading-[1.4]"><b className="font-semibold">{many(waiting, "card")}</b> {waiting === 1 ? "is" : "are"} waiting for you</p><button type="button" className={strong} onClick={onPractice}>Practise</button></div>}
+          {hard && <div className="flex items-center justify-between gap-5"><p className="line-clamp-2 text-[17px] leading-[1.45]"><span className="text-ink-2">This was hard for you: </span>{hard.what}</p><button type="button" className={`${pill} shrink-0`} onClick={() => onAsk(`Explain this to me again, in another way: ${hard.what}`)}>Try again</button></div>}
         </div>
       )}
       <div className={still ? "" : "sticky top-0 z-10 bg-ground pt-2"}>
@@ -265,10 +258,10 @@ function Books({ books, onBook, reload }: { books: Material[]; onBook: (m: Mater
 function Empty({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <section aria-label="Library" className="mx-auto grid w-[min(1000px,100%-3rem)] items-center gap-x-20 gap-y-6 pb-24 md:grid-cols-[0.8fr_1fr] max-sm:w-[calc(100%-2.5rem)]">
-      <img src="/art/shelf.webp" width="760" height="707" alt="A niche in a wall with notebooks, a lamp, a clay archer and a peacock feather" className="shelf mx-auto w-full max-w-[440px]" />
+    <section aria-label="Library" className="mx-auto grid w-[min(1000px,100%-3rem)] items-center gap-x-20 gap-y-8 pt-16 pb-24 md:grid-cols-[0.8fr_1fr] max-sm:w-[calc(100%-2.5rem)]">
+      <Figure name="clay" label="Eklavya shapes a teacher out of clay" className="mx-auto w-full max-w-[400px]" />
       <div>
-        <h2 className="text-[clamp(30px,3.4vw,42px)] leading-[1.1] font-semibold tracking-[-0.018em] text-balance">Your shelf is still empty</h2>
+        <h2 className="text-[clamp(30px,3.4vw,42px)] leading-[1.1] font-semibold tracking-[-0.018em] text-balance">Your first lesson will stand here</h2>
         <p className="mt-4 text-[19px] leading-[1.6] text-ink-2">Every lesson is kept here on this device: the board, the voice, your notes, cards, quizzes and podcasts.</p>
         <button type="button" disabled={busy} className={`${pill} mt-6`} onClick={() => { setBusy(true); void addExamples().then(onDone, onDone); }}>{busy ? "Putting them there" : "Put three example lessons there"}</button>
       </div>

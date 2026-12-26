@@ -165,7 +165,7 @@ export const PAGES: Page[] = [
   {
     slug: "whats-new", title: "What is new", group: "Behind it", intro: "Every version and what it brought.",
     parts: [
-      { title: "0.2.0", blocks: [p("26 December 2026"), list("**A library** on the first page, with every lesson, note, card, quiz, podcast, drawing and book.", "**Real pictures** on the board, and your own when you drop or paste them.", "**Practise** goes through the waiting cards of all lessons.", "Notes, cards and quizzes open on a page of their own.", "Settings open in a window of their own, with the speed of the voice and the look.", "Three example lessons to look around in.", "These docs.")] },
+      { title: "0.2.0", blocks: [p("26 December 2026"), list("**A library** on the first page, with every lesson, note, card, quiz, podcast, drawing and book.", "**Real pictures** on the board, and your own when you drop or paste them.", "**Practise** goes through the waiting cards of all lessons.", "Notes, cards and quizzes open on a page of their own.", "A new look: drawings in one ink, lettering by hand, and the peacock feather as the logo.", "**Day and night**, which follow your computer until you choose one.", "Settings open in a window of their own, with the speed of the voice and the look.", "Three example lessons to look around in.", "These docs.")] },
       { title: "0.1.0", blocks: [p("26 December 2026"), list("The first version: a teacher that talks, draws, listens and stops when you interrupt.", "Eleven languages.", "Lessons from your own books, and web search with sources.", "Notes, cards, a podcast and a quiz from every lesson.", "The Windows app.")] },
     ],
   },

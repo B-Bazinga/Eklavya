@@ -11,6 +11,8 @@ import { Orb } from "./orb/Orb";
 import "./styles.css";
 import { Caption } from "./ui/Caption";
 import { Icon, IconButton, Mark, pill } from "./ui/Icon";
+import { Ink } from "./ui/Ink";
+import { turn, useNight } from "./ui/ground";
 import { KitDrawer, TABS, type Tab } from "./ui/KitDrawer";
 import { LanguageMenu } from "./ui/LanguageMenu";
 import { Notice } from "./ui/Notice";
@@ -19,7 +21,7 @@ import { Practice, Reader } from "./ui/Reader";
 import { Settings, type SettingsPart } from "./ui/Settings";
 import { Surface } from "./ui/Surface";
 import { TypeBar } from "./ui/TypeBar";
-import { GoOn, SHELVES, Vault, useThings, type Shelf } from "./ui/Vault";
+import { SHELVES, Vault, useThings, type Shelf } from "./ui/Vault";
 
 const travel = { type: "spring", stiffness: 260, damping: 30 } as const;
 const PROMPTS = [["What shall we learn?", "en"], ["आज क्या सीखें?", "hi"], ["இன்று என்ன கற்கலாம்?", "ta"], ["আজ কী শিখব?", "bn"], ["ఈరోజు ఏం నేర్చుకుందాం?", "te"], ["आज काय शिकायचं?", "mr"]] as const;
@@ -46,7 +48,7 @@ function App() {
   const files = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const [ground, setGround] = useState(document.documentElement.dataset.ground);
+  const night = useNight();
   /** What is in the text field when it opens; null while it is closed. */
   const [typing, setTyping] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -153,10 +155,6 @@ function App() {
     setTyping(null);
     void room.say(text);
   };
-  const toggleGround = () => {
-    settings.setGround(ground === "slate" ? "paper" : "slate");
-    setGround(document.documentElement.dataset.ground);
-  };
   const addFile = (list: FileList | null | undefined) => {
     const file = list?.[0];
     if (!file) return;
@@ -175,7 +173,6 @@ function App() {
   const typeBar = <TypeBar key={typing === null ? "waits" : "on"} waits={typing === null} start={typing ?? ""} material={state.material} reading={state.reading} onSend={say} onClose={() => setTyping(null)} onFile={() => files.current?.click()} onDrop={() => room.dropMaterial()} />;
   const type = typing !== null && typeBar;
   const open = (id: string, part?: Tab, panel?: number) => { look.current = panel ?? null; go(lessonAt(id, part)); };
-  const recent = things?.lessons.find((l) => !l.example);
   const quiet = started && state.orb === "listening" && !state.replaying;
 
   return (
@@ -187,7 +184,7 @@ function App() {
         <input ref={files} type="file" accept={FILES} hidden aria-hidden onChange={(e) => { addFile(e.target.files); e.target.value = ""; }} />
 
         <div className="absolute inset-0" inert={!!place.part || place.practice} style={drawer && !phone ? { right: "min(440px, 50vw)" } : undefined}>
-          <div className="absolute inset-0 overflow-hidden" style={{ backgroundImage: "radial-gradient(var(--line) 1.1px, transparent 1.2px)", backgroundSize: "26px 26px" }}>
+          <div className="absolute inset-0 overflow-hidden" style={started ? { backgroundImage: "radial-gradient(var(--line) 1.1px, transparent 1.2px)", backgroundSize: "26px 26px" } : undefined}>
             <Surface svg={svg} room={room} pen={pen} />
           </div>
 
@@ -200,7 +197,7 @@ function App() {
             </div>
             <div className="flex shrink-0 items-center gap-1.5 max-sm:gap-0.5">
               {started && <IconButton icon={Home01Icon} label="Library" onClick={() => go("")} />}
-              <IconButton icon={ground === "slate" ? Sun03Icon : Moon02Icon} label={ground === "slate" ? "Paper" : "Slate"} onClick={toggleGround} />
+              <IconButton icon={night ? Sun03Icon : Moon02Icon} label={night ? "Day" : "Night"} onClick={(e) => turn(e.currentTarget)} />
               <IconButton icon={Settings01Icon} label="Settings" onClick={() => setPopup("Teacher")} />
               <LanguageMenu value={state.language} onChange={(l) => room.setLanguage(l)} />
             </div>
@@ -212,23 +209,23 @@ function App() {
           <AnimatePresence>
             {!started && ready && (
               <motion.div key="start" ref={scroller} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="absolute inset-0 top-21 overflow-y-auto bg-ground max-sm:top-17">
-                <div aria-hidden className="dots pointer-events-none absolute inset-x-0 top-0 h-[78dvh] [mask-image:linear-gradient(black_55%,transparent)]" />
-                <section aria-label="Ask" className={`relative mx-auto grid items-center px-6 max-sm:px-5 ${recent ? "min-h-[min(80dvh,580px)] w-[min(1288px,100%)] gap-x-20 gap-y-14 pt-8 pb-16 lg:grid-cols-[1.25fr_1fr]" : things?.lessons.length ? "min-h-[66dvh] pt-6 pb-10" : "min-h-[74dvh] pt-6 pb-10"}`}>
-                  <div className={`flex min-w-0 flex-col items-center ${recent ? "lg:items-start" : ""}`}>
-                    {orb(recent ? Math.min(210, innerWidth * 0.5, innerHeight * 0.3) : Math.min(280, innerWidth * 0.6, innerHeight * 0.34))}
-                    <Rotating left={!!recent} />
-                    <div className={`mt-4 flex w-full flex-col gap-3 ${recent ? "items-center lg:items-start" : "items-center"}`}>
+                <section aria-label="Ask" className="relative overflow-hidden lg:h-[clamp(610px,47vw,780px)]">
+                  <Ink name="land" label="A boy draws under a huge banyan tree in front of a small clay statue" className="!absolute bottom-0 left-0 w-full max-lg:hidden" />
+                  <div className="relative ml-auto flex min-w-0 flex-col items-center px-5 pt-4 lg:pt-0 lg:mr-[max(4%,calc(50%-620px))] lg:w-[min(52%,660px)]">
+                    {orb(Math.min(184, innerWidth * 0.46, innerHeight * 0.21))}
+                    <Rotating />
+                    <div className="mt-3 flex w-full flex-col items-center gap-3">
                       {typeBar}
                       {state.microphone && <p role="status" className="text-[17px] text-ink-2">I am listening.</p>}
                       <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} />
                     </div>
-                    <div className={`mt-5 flex flex-wrap gap-x-8 gap-y-1 font-hand text-[22px] max-sm:text-[19px] ${recent ? "justify-center lg:justify-start" : "justify-center"}`}>
+                    <div className="mt-4 flex flex-wrap justify-center gap-x-7 gap-y-1 font-hand text-[21px] max-sm:text-[19px]">
                       {["Why is the sky blue?", "क्रेब्स चक्र समझाओ", "UPI எப்படி வேலை செய்கிறது?"].map((s) => (
                         <button key={s} type="button" onClick={() => say(s)} className="border-b-2 border-line px-1 py-1.5 text-ink-2 transition-colors duration-150 hover:border-peacock hover:text-ink">{s}</button>
                       ))}
                     </div>
                   </div>
-                  {recent && <GoOn lesson={recent} onOpen={open} />}
+                  <Ink name="land" className="mt-6 w-[190%] sm:w-[130%] lg:hidden" />
                 </section>
                 {things && <Vault things={things} reload={reload} shelf={place.shelf} onShelf={(s) => { history.replaceState(null, "", `#${s.toLowerCase()}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onOpen={open} onPractice={() => go("practise")} onAsk={say} onBook={(m) => { room.takeMaterial(m); setTyping(""); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); }} />}
               </motion.div>
@@ -277,7 +274,7 @@ function App() {
           {place.part && place.lesson === state.id && <Reader key="reader" room={room} tab={place.part} onTab={(t) => { history.replaceState(null, "", `#${lessonAt(place.lesson!, t)}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onBoard={() => go(lessonAt(place.lesson!))} onBack={() => go("")} />}
           {place.practice && things && <Practice key="practice" lessons={things.lessons} onBack={() => go("cards")} onLesson={(id) => open(id)} />}
         </AnimatePresence>
-        {popup && <Settings room={room} start={popup} onClose={() => setPopup(null)} onGround={() => setGround(document.documentElement.dataset.ground)} onChanged={reload} />}
+        {popup && <Settings room={room} start={popup} onClose={() => setPopup(null)} onChanged={reload} />}
 
         {dropping && (
           <div className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-3xl border-2 border-dashed border-ink bg-ground/90">
@@ -291,7 +288,7 @@ function App() {
 
 const Name = ({ small }: { small?: boolean }) => <span className={`text-[21px] leading-none font-semibold [font-stretch:112%] ${small ? "max-sm:hidden" : "max-[400px]:hidden"}`}>Eklavya</span>;
 
-function Rotating({ left }: { left: boolean }) {
+function Rotating() {
   const [i, setI] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setI((n) => (n + 1) % PROMPTS.length), 3600);
@@ -299,7 +296,7 @@ function Rotating({ left }: { left: boolean }) {
   }, []);
   const [text, lang] = PROMPTS[i]!;
   return (
-    <h1 className={`relative mt-6 grid h-[1.5em] w-full items-center text-[46px] ${left ? "justify-items-center text-center lg:justify-items-start lg:text-left" : "justify-items-center text-center"} leading-[1.5] font-medium tracking-[-0.018em] max-sm:text-[31px]`}>
+    <h1 className="relative mt-3 grid h-[1.45em] w-full items-center justify-items-center text-center font-hand text-[clamp(36px,3.9vw,56px)] leading-[1.45] font-bold text-[var(--pen)]">
       <AnimatePresence initial={false}>
         <motion.span key={lang} lang={lang} className="[grid-area:1/1]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35 }}>{text}</motion.span>
       </AnimatePresence>

@@ -22,4 +22,4 @@ export function murmur(t: number): Bands {
   const phrase = 0.62 + 0.38 * Math.sin(t * 1.9 + 1);
   return [beat * phrase, beat * phrase * (0.5 + 0.5 * Math.sin(t * 7.3)), phrase * Math.max(0, Math.sin(t * 23)) * 0.6];
 }
-export const shapeOf = (n: number) => Array.from({ length: n }, (_, i) => { const from = (i / n) * SECONDS; let s = 0; for (let k = 0; k < 8; k++) s += murmur(from + (k / 8) * (SECONDS / n))[0]; return Math.min(1, (s / 8) * 1.7); });
+export const PARTS = [{ title: "Marbles in the market", from: 0 }, { title: "Why the evening is red", from: 4 }];

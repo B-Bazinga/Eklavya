@@ -9,11 +9,11 @@ import { Cover } from "../ui/Cover";
 import { Deck } from "../ui/Deck";
 import { Icon, Mark } from "../ui/Icon";
 import { Ink } from "../ui/Ink";
-import { Tabs, type Tab } from "../ui/KitDrawer";
+import { Sleeve, Tabs, type Tab } from "../ui/KitDrawer";
 import { Player } from "../ui/Player";
 import { Question } from "../ui/QuizPlay";
 import { KREBS, LEVER, LEVER_SKETCH, QUESTIONS, SKY } from "./lessons";
-import { LINES, SECONDS, murmur, shapeOf } from "./podcast";
+import { LINES, PARTS, SECONDS, murmur } from "./podcast";
 import { Stage } from "./Stage";
 
 type Lesson = { asked: string; title: string; script: string; sketches?: Record<string, Sketch>; /** A page of a book is dropped in first. */ file?: string; /** Seconds after which the student has a question. */ breaks?: number; /** The part of the board below that stays empty. */ crop: number };
@@ -63,7 +63,6 @@ export function Demo() {
   return (
     <div>
       <div ref={box} className="relative isolate flex h-[min(47rem,calc(100svh-7.5rem))] min-h-[36rem] flex-col overflow-hidden rounded-[1.4rem] border-[1.5px] border-line bg-ground shadow-[0_50px_130px_rgb(0_0_0/0.17)] max-sm:h-[40rem]" role="img" aria-label={`Eklavya at work: ${chapter.about}`}>
-        <Bar title={chapter.lesson?.title ?? "Why the sky is blue"} />
         <div className="relative min-h-0 flex-1" inert>
           {chapter.lesson ? <Play key={round} lesson={chapter.lesson} seen={seen} press={press} onStage={setStage} onEnd={() => go(at + 1)} /> : <Keep key={round} seen={seen} press={press} onEnd={() => go(at + 1)} />}
         </div>
@@ -84,12 +83,13 @@ export function Demo() {
   );
 }
 
-/** The bar of the window, as it is on Windows. */
-const Bar = ({ title }: { title: string }) => (
-  <div aria-hidden className="flex h-10 shrink-0 items-center gap-2.5 border-b-[1.5px] border-line bg-raised pl-4 text-[14px]">
-    <Mark size={19} /><span className="truncate">Eklavya<span className="text-ink-2 max-sm:hidden">, {title}</span></span>
-    <span className="ml-auto flex h-full text-ink-2">{[MinusSignIcon, SquareIcon, Cancel01Icon].map((i, n) => <span key={n} className="grid w-12 place-items-center max-sm:w-9"><Icon icon={i} size={n === 1 ? 13 : 16} /></span>)}</span>
-  </div>
+/** The bar of the application, which on Windows is the bar of its window too. */
+const Top = ({ title, begun }: { title: string; begun: boolean }) => (
+  <header aria-hidden className="absolute inset-x-0 top-0 z-2 flex h-11 items-center gap-2 border-b-[1.5px] border-line bg-ground pl-4 text-[15px]">
+    <Mark size={22} /><span className="leading-none font-semibold [font-stretch:112%]">Eklavya</span>
+    {begun && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ml-1.5 min-w-0 truncate border-l-[1.5px] border-line pl-3.5 leading-[1.5] text-ink-2 max-sm:hidden">{title}</motion.span>}
+    <span className="ml-auto flex h-full items-center">{[...(begun ? [Home01Icon] : []), Moon02Icon, Settings01Icon].map((i, n) => <span key={n} className="grid size-9 place-items-center"><Icon icon={i} size={18} /></span>)}<span className="ml-2 flex h-full text-ink-2">{[MinusSignIcon, SquareIcon, Cancel01Icon].map((i, n) => <span key={n} className="grid w-11 place-items-center max-sm:w-8"><Icon icon={i} size={n === 1 ? 13 : 16} /></span>)}</span></span>
+  </header>
 );
 
 function Pointer({ hand, box }: { hand: Hand; box: RefObject<HTMLDivElement | null> }) {
@@ -152,7 +152,7 @@ function Play({ lesson, seen, press, onStage, onEnd }: { lesson: Lesson; seen: b
     let stop = () => {};
     void fontsReady().then(() => {
       if (gone) return;
-      const s = new Stage(svg.current!, lesson.script, lesson.sketches, lesson.crop, {}, { top: 74, right: 34, bottom: 184, left: 34 });
+      const s = new Stage(svg.current!, lesson.script, lesson.sketches, lesson.crop, {}, { top: 58, right: 34, bottom: 184, left: 34 });
       setStage(s);
       onStage(s);
       stop = s.watch();
@@ -164,7 +164,7 @@ function Play({ lesson, seen, press, onStage, onEnd }: { lesson: Lesson; seen: b
     <div className="absolute inset-0">
       <div aria-hidden className="dots absolute inset-0" />
       <svg ref={svg} className="board" />
-      <header className="absolute inset-x-0 top-0 z-2 flex h-15 items-center gap-2 px-5 max-sm:px-4"><Mark size={29} /><span className="text-[19px] leading-none font-semibold [font-stretch:112%]">Eklavya</span>{begun && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ml-1.5 truncate text-[16px] text-ink-2">{lesson.title}</motion.span>}<span className="ml-auto flex">{begun && icon(Home01Icon)}{icon(Moon02Icon)}{icon(Settings01Icon)}</span></header>
+      <Top title={lesson.title} begun={begun} />
       <AnimatePresence>
         {!begun && (
           <motion.div key="ask" exit={{ opacity: 0, scale: 1.03 }} transition={{ duration: 0.35 }} className="absolute inset-0 overflow-hidden bg-ground">
@@ -247,7 +247,6 @@ function Keep({ seen, press, onEnd }: { seen: boolean; press: Press; onEnd: () =
   const start = useMemo(() => lesson.kit.cards!.map((card) => ({ lesson, card })), [lesson]);
   const began = useRef(0);
   const now = useCallback(() => (performance.now() - began.current) / 1000, []);
-  const shape = useMemo(() => shapeOf(64), []);
   useRun(seen, async (signal) => {
     await nap(900, signal);
     await press("[data-do=book]", signal);
@@ -271,19 +270,19 @@ function Keep({ seen, press, onEnd }: { seen: boolean; press: Press; onEnd: () =
   return (
     <div className="absolute inset-0">
       <div aria-hidden className="dots absolute inset-0" />
-      <header className="absolute inset-x-0 top-0 flex h-15 items-center gap-2 px-5"><Mark size={29} /><span className="text-[19px] leading-none font-semibold [font-stretch:112%]">Eklavya</span><span className="ml-1.5 truncate text-[16px] text-ink-2 max-sm:hidden">{lesson.title}</span></header>
+      <Top title={lesson.title} begun />
       <motion.div initial={false} animate={{ right: open ? 440 : 0 }} transition={{ type: "spring", stiffness: 200, damping: 30 }} className="absolute inset-y-0 left-0 max-md:!right-0">
         <div className="absolute inset-x-[7%] top-[12%] bottom-[25%]"><Cover lesson={lesson} /></div>
         <div className="absolute inset-x-0 bottom-3 flex justify-center"><Tools><span className="size-22"><Orb state="idle" level={still} /></span></Tools></div>
       </motion.div>
       <AnimatePresence>
         {open && (
-          <motion.aside initial={{ x: "100%" }} animate={{ x: 0 }} transition={{ type: "spring", stiffness: 220, damping: 30 }} className="absolute inset-y-0 right-0 flex w-[min(440px,100%)] flex-col border-l-[1.5px] border-line bg-raised [--deck:18.5rem]">
-            <div role="tablist" className="mx-7 mt-3 flex gap-5 overflow-hidden border-b-[1.5px] border-line"><Tabs tab={tab} onTab={setTab} /></div>
+          <motion.aside initial={{ x: "100%" }} animate={{ x: 0 }} transition={{ type: "spring", stiffness: 220, damping: 30 }} className="absolute top-11 right-0 bottom-0 flex w-[min(440px,100%)] flex-col border-l-[1.5px] border-line bg-raised [--deck:18.5rem]">
+            <div role="tablist" className="flex gap-0.5 overflow-hidden border-b-[1.5px] border-line px-3 py-2.5"><Tabs tab={tab} onTab={setTab} /></div>
             <div className={`min-h-0 flex-1 overflow-hidden ${tab === "Podcast" ? "" : "px-7 pt-6"}`}>
               {tab === "Cards" && <Deck start={start} onAnswer={() => {}} end={() => null} keys={false} />}
               {tab === "Quiz" && <Question item={lesson.kit.quiz![0]!} seed={3} timed onDone={() => {}} onNext={() => {}} last={false} />}
-              {tab === "Podcast" && <Player lines={LINES} seconds={SECONDS} now={now} bands={murmur} shape={shape} playing onToggle={() => {}} onJump={() => {}} lang="en" small still />}
+              {tab === "Podcast" && <Player title={lesson.title} parts={PARTS} cover={<Sleeve lesson={lesson} />} lines={LINES} seconds={SECONDS} now={now} bands={murmur} playing onToggle={() => {}} onJump={() => {}} lang="en" small still />}
             </div>
           </motion.aside>
         )}

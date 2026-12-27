@@ -1,35 +1,50 @@
-import { PlayIcon } from "@hugeicons/core-free-icons";
-import { LANGUAGES, due, type Card, type Language, type Notes as NotesType, type QuizItem } from "@eklavya/engine";
+import { ArrowExpand01Icon, BookOpen01Icon, Cards01Icon, Download04Icon, HeadphonesIcon, Link01Icon, Note01Icon, PlayIcon, QuizIcon, Refresh01Icon, TranslateIcon } from "@hugeicons/core-free-icons";
+import { LANGUAGES, due, partsOfPodcast, type Card, type Language, type Notes as NotesType, type QuizItem } from "@eklavya/engine";
 import { motion } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Classroom } from "../live/classroom";
-import { at, bars, type Envelope } from "../live/envelope";
+import { at, type Envelope } from "../live/envelope";
+import type { FileKind } from "../live/files";
+import type { Lesson } from "../live/store";
 import type { Part } from "../live/studykit";
-import { Deck } from "./Deck";
+import { Cover } from "./Cover";
+import { Deck, toneOf } from "./Deck";
 import { Doodle } from "./Doodle";
 import { Drawer } from "./Drawer";
-import { Icon, pill, strong } from "./Icon";
+import { Icon, IconButton, pill, strong } from "./Icon";
 import { Markdown } from "./Markdown";
-import { Player } from "./Player";
+import { Player, minutes, type PlayerPart } from "./Player";
 import { QuizPlay } from "./QuizPlay";
 import { Rich } from "./Rich";
 
 export const TABS = ["Notes", "Cards", "Quiz", "Podcast", "Sources"] as const;
 export type Tab = (typeof TABS)[number];
+export const TAB_ICONS = { Notes: Note01Icon, Cards: Cards01Icon, Quiz: QuizIcon, Podcast: HeadphonesIcon, Sources: Link01Icon } as const;
 
+/** In a few letters, how far a part of the kit is. Empty when there is nothing of it yet. */
+export function stateOf(l: Lesson, tab: Tab): string {
+  const { kit } = l;
+  if (tab === "Notes") return kit.notes ? "Ready" : "";
+  if (tab === "Cards") { const n = kit.cards ? due(kit.cards).length : 0; return kit.cards ? (n ? `${n} waiting` : `${kit.cards.length}`) : ""; }
+  if (tab === "Quiz") return kit.quiz ? (kit.result ? `${kit.result.right} of ${kit.result.of}` : `${kit.quiz.length} questions`) : "";
+  if (tab === "Podcast") return kit.podcast ? minutes(kit.podcast.seconds) : "";
+  const n = l.sources.length + Object.values(l.pictures ?? {}).filter((p) => p.credit).length;
+  return n ? String(n) : "";
+}
+
+/** The parts of the kit as a row, beside the board and on phones. */
 export const Tabs = ({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) => TABS.map((t) => (
   <button key={t} role="tab" type="button" data-do={t} aria-selected={tab === t} onClick={() => onTab(t)}
-    className={`relative h-11 shrink-0 text-[17px] transition-colors duration-150 ${tab === t ? "font-semibold text-ink after:absolute after:inset-x-0 after:-bottom-[1.5px] after:h-[2px] after:bg-ink" : "text-ink-2 hover:text-ink"}`}>{t}</button>
+    className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[15px] transition-colors duration-150 ${tab === t ? "bg-ink font-medium text-ground" : "text-ink-2 hover:bg-line/60 hover:text-ink"}`}><Icon icon={TAB_ICONS[t]} size={18} />{t}</button>
 ));
 
 /** Beside the board. */
 export function KitDrawer({ room, tab, onTab, onLarge, onClose }: { room: Classroom; tab: Tab; onTab: (t: Tab) => void; onLarge: () => void; onClose: () => void }) {
   return (
-    <Drawer label="Study kit" onClose={onClose}>
-      <div role="tablist" aria-label="Study kit" className="mx-7 mt-4 flex gap-5 overflow-x-auto border-b-[1.5px] border-line pr-10 [scrollbar-width:none] max-sm:mx-5 max-sm:gap-4"><Tabs tab={tab} onTab={onTab} /></div>
-      <div role="tabpanel" aria-label={tab} className={`min-h-0 flex-1 overflow-y-auto ${plays(room, tab) ? "" : "px-7 pt-6 pb-8 max-sm:px-5"}`}>
+    <Drawer label="Study kit" onClose={onClose} action={<IconButton icon={ArrowExpand01Icon} label="Open as a page" onClick={onLarge} />}>
+      <div role="tablist" aria-label="Study kit" className="flex shrink-0 gap-0.5 overflow-x-auto border-b-[1.5px] border-line px-4 pb-3 [scrollbar-width:none]"><Tabs tab={tab} onTab={onTab} /></div>
+      <div role="tabpanel" aria-label={tab} className={`min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] ${plays(room, tab) ? "" : "px-6 pt-5 pb-8"}`}>
         <KitPart room={room} tab={tab} />
-        {!plays(room, tab) && <button type="button" onClick={onLarge} className="mt-8 border-b-[1.5px] border-line text-[16px] text-ink-2 hover:text-ink">Open as a page</button>}
       </div>
     </Drawer>
   );
@@ -38,21 +53,56 @@ export function KitDrawer({ room, tab, onTab, onLarge, onClose }: { room: Classr
 /** The podcast fills its place to the edges. */
 export const plays = (room: Classroom, tab: Tab) => tab === "Podcast" && !!room.lesson?.kit.podcast;
 
-/** One part of the kit, in the drawer or on a page of its own. */
-export function KitPart({ room, tab, large }: { room: Classroom; tab: Tab; large?: boolean }) {
+/** One part of the kit, in the drawer or on a page of its own. `others`: lessons whose podcasts can be heard next. */
+export function KitPart({ room, tab, large, others = [], onOther }: { room: Classroom; tab: Tab; large?: boolean; others?: Lesson[]; onOther?: (id: string) => void }) {
   const kit = room.lesson?.kit;
   const enough = (room.lesson?.beats.filter((b) => b.say && b.by === "teacher").length ?? 0) >= 4;
   useEffect(() => { if (enough) room.kit.prepare(); }, [room, enough]);
-  return !kit || !enough ? <p className="text-[17px] text-ink-2">Your notes, cards and podcast are made from the lesson. Come back when the teacher has said a little more.</p>
+  return !kit || !enough ? <Nothing name="seedling" title="Not yet">Your notes, cards and podcast are made from the lesson. Come back when the teacher has said a little more.</Nothing>
     : tab === "Notes" ? <Made room={room} part="notes" wait="Writing your notes">{kit.notes && <Notes room={room} notes={kit.notes} large={large} />}</Made>
     : tab === "Cards" ? <Made room={room} part="cards" wait="Writing your cards">{kit.cards && <Cards key={room.lesson!.id} room={room} cards={kit.cards} />}</Made>
-    : tab === "Podcast" ? <Podcast room={room} large={large} />
+    : tab === "Podcast" ? <Podcast key={room.lesson!.id} room={room} large={large} others={others} onOther={onOther} />
     : tab === "Quiz" ? <Quiz room={room} items={kit.quiz} large={large} />
     : <Sources room={room} />;
 }
 
+/** A place where something could be. */
+const Nothing = ({ name, title, children, action }: { name: string; title: string; children: ReactNode; action?: ReactNode }) => (
+  <div className="grid max-w-[30em] justify-items-start gap-3 text-[17px]">
+    <Doodle name={name} className="-ml-2 size-28 text-peacock" />
+    <h2 className="text-[24px] leading-[1.25] font-semibold">{title}</h2>
+    <p className="leading-[1.6] text-ink-2">{children}</p>
+    {action && <div className="mt-2">{action}</div>}
+  </div>
+);
+
+/** A button that offers a part as a file, in one or more forms. */
+export function Download({ room, files, label = "Download" }: { room: Classroom; files: (readonly [FileKind, string, string])[]; label?: string }) {
+  const id = useId().replace(/\W/g, "");
+  const menu = useRef<HTMLDivElement>(null);
+  const work = room.kit.work.file;
+  const look = `${pill} gap-2 !h-10 !px-3.5 !text-[15px]`;
+  const inside = <><Icon icon={Download04Icon} size={18} />{work === "making" ? "Packing it" : work === "failed" ? "Try again" : label}</>;
+  if (files.length === 1) return <button type="button" disabled={work === "making"} className={look} onClick={() => void room.kit.export(files[0]![0])}>{inside}</button>;
+  return (
+    <>
+      <button type="button" disabled={work === "making"} popoverTarget={id} className={look} style={{ anchorName: `--${id}` }}>{inside}</button>
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} style={{ positionAnchor: `--${id}` }}
+        className="fixed inset-auto top-[calc(anchor(bottom)+6px)] right-[anchor(right)] m-0 w-72 rounded-2xl border-[1.5px] border-line bg-raised p-1.5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.12)] [position-try-fallbacks:flip-block]">
+        {files.map(([what, name, about]) => (
+          <button key={what} type="button" role="menuitem" onClick={() => { menu.current?.hidePopover(); void room.kit.export(what); }} className="block w-full rounded-xl px-3 py-2 text-left hover:bg-line/60"><span className="block text-[16px] leading-[1.35] font-medium">{name}</span><span className="block text-[14px] leading-[1.4] text-ink-2">{about}</span></button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** What one can do with a part, always at the same place above it. */
+const Actions = ({ children }: { children: ReactNode }) => <div className="mb-6 flex flex-wrap items-center gap-2">{children}</div>;
+const small = `${pill} gap-2 !h-10 !px-3.5 !text-[15px]`;
+
 /** Something that is being made, was made, or could not be made. */
-function Made({ room, part, wait, children }: { room: Classroom; part: Part; wait: string; children: React.ReactNode }) {
+function Made({ room, part, wait, children }: { room: Classroom; part: Part; wait: string; children: ReactNode }) {
   const work = room.kit.work[part];
   if (children) return children;
   if (work === "failed") return (
@@ -61,7 +111,14 @@ function Made({ room, part, wait, children }: { room: Classroom; part: Part; wai
       <button type="button" className={strong} onClick={() => void room.kit.make(part, true)}>Try again</button>
     </div>
   );
-  return <p role="status" className="flex items-center gap-3 text-[17px] text-ink-2"><Dots />{wait}{part === "podcast" && room.kit.progress > 0 && `, ${Math.round(room.kit.progress * 100)} %`}</p>;
+  const p = part === "podcast" ? room.kit.progress : 0;
+  return (
+    <div role="status" className="grid max-w-[30em] gap-4">
+      <p className="flex items-center gap-3 text-[17px] text-ink-2"><Dots />{wait}{p > 0 && `, ${Math.round(p * 100)} %`}</p>
+      {p > 0 ? <span className="block h-1.5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-peacock transition-[width] duration-500" style={{ width: `${p * 100}%` }} /></span>
+        : <span aria-hidden className="grid gap-3">{[92, 100, 76, 0, 96, 64].map((w, i) => <span key={i} className="h-3.5 animate-pulse rounded-full bg-line" style={{ width: `${w}%`, animationDelay: `${i * 0.12}s` }} />)}</span>}
+    </div>
+  );
 }
 const Dots = () => (
   <span aria-hidden className="flex gap-1">{[0, 1, 2].map((i) => <motion.span key={i} className="size-1.5 rounded-full bg-ink-2" animate={{ opacity: [0.25, 1, 0.25] }} transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.18 }} />)}</span>
@@ -72,37 +129,36 @@ function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; larg
   const shown = new Set<number>();
   const { details } = room.kit.work;
   return (
-    <article className={large ? "text-[19px] leading-[1.65] [&_h3]:text-[34px] [&_section]:mt-14 [&_.picture]:my-7 [&_.picture]:max-h-[26rem]" : "text-[17px] leading-[1.6]"}>
-      <h2 className={`${large ? "text-[clamp(44px,6vw,78px)] leading-[1]" : "text-[34px] leading-[1.08]"} font-display text-balance`}>{lesson.title}</h2>
-      <p className="mt-3 text-[15px] text-ink-2">{Math.max(1, Math.round(lesson.seconds / 60))} min, {room.state.sections.length} {room.state.sections.length === 1 ? "panel" : "panels"}</p>
-      <p className={`mt-6 font-medium ${large ? "text-[24px] leading-[1.5]" : "text-[19px] leading-[1.5]"}`}><Rich>{notes.summary}</Rich></p>
+    <article lang={lesson.kit.language} className={large ? "text-[18px] leading-[1.7]" : "text-[16px] leading-[1.6]"}>
+      <Actions>
+        <button type="button" className={small} onClick={() => room.replay(0)}><Icon icon={PlayIcon} size={18} />Play the lesson</button>
+        <Translate room={room} />
+        {details !== "making" && !room.kit.work.notes && !lesson.example && notes.sections.some((s) => !s.detail) && <button type="button" className={small} onClick={() => void room.kit.detail()}>Write it out in detail</button>}
+        <Download room={room} files={[["notes", "Notes as a page", "Opens in any browser, and prints well"], ["notes-md", "Notes as text", "Markdown, for Notion or Obsidian"], ["picture", "The board as a picture", "PNG"], ["board", "The board to draw on", "For Excalidraw"]]} />
+      </Actions>
+      <h2 className={`font-display text-balance ${large ? "text-[clamp(34px,4.2vw,52px)] leading-[1.08]" : "text-[27px] leading-[1.15]"}`}>{lesson.title}</h2>
+      <p className={`mt-4 border-l-4 border-peacock pl-5 ${large ? "text-[20px] leading-[1.6]" : "text-[17px] leading-[1.55]"}`}><Rich>{notes.summary}</Rich></p>
       {notes.sections.map((s, i) => {
         const panel = lesson.beats.find((b) => b.id === s.beat)?.panel ?? 0;
         const picture = !shown.has(panel) && shown.add(panel);
         return (
-          <section key={i} className="mt-7">
-            <h3 className="font-display text-[25px] leading-[1.15]"><Rich>{s.title}</Rich></h3>
+          <section key={i} className={large ? "mt-12" : "mt-8"}>
+            <h3 className={`flex gap-3 font-semibold ${large ? "text-[26px] leading-[1.25]" : "text-[20px] leading-[1.3]"}`}><span className="text-peacock tabular-nums">{i + 1}</span><span><Rich>{s.title}</Rich></span></h3>
             {s.paragraphs.map((p, k) => (
-              <button key={k} type="button" title="Play this part" onClick={() => room.replay(p.beat)} className="-mx-3 mt-1 block rounded-xl px-3 py-1.5 text-left transition-colors duration-150 hover:bg-line/50"><Rich>{p.text}</Rich></button>
+              <button key={k} type="button" title="Play this part" onClick={() => room.replay(p.beat)} className="group -mx-3 mt-1.5 block rounded-xl px-3 py-1.5 text-left transition-colors duration-150 hover:bg-line/50"><Rich>{p.text}</Rich></button>
             ))}
             {picture && <Pictures room={room} section={panel} />}
-            {s.points.length > 0 && <ul className={`mt-4 grid gap-1.5 font-hand ${large ? "text-[26px]" : "text-[21px]"} leading-[1.35] text-peacock`}>{s.points.map((p, k) => <li key={k} className="flex gap-3"><svg aria-hidden viewBox="0 0 26 8" className="mt-[0.55em] h-2 w-6.5 shrink-0"><path d="M1 5C7 2 15 6.5 25 2.6L24.4 5.4C16 8.4 8 5 1.6 7Z" fill="currentColor" /></svg><span className="min-w-0"><Rich>{p}</Rich></span></li>)}</ul>}
+            {s.points.length > 0 && <ul className="mt-4 grid gap-2 rounded-2xl bg-line/40 px-5 py-4">{s.points.map((p, k) => <li key={k} className="flex gap-3"><span aria-hidden className="mt-[0.62em] size-1.5 shrink-0 rounded-full bg-peacock" /><span className="min-w-0"><Rich>{p}</Rich></span></li>)}</ul>}
             {s.detail ? (
-              <details open={large} className="group mt-5 border-t-[1.5px] border-line pt-1 [&_summary]:list-none">
+              <details className="group mt-3 [&_summary]:list-none">
                 <summary className="flex h-11 w-fit cursor-pointer items-center gap-2 font-medium text-peacock"><span aria-hidden className="transition-transform duration-150 group-open:rotate-90">›</span>In detail</summary>
-                <div className="max-w-[44em]"><Markdown>{s.detail}</Markdown></div>
+                <div className="border-l-[1.5px] border-line pl-5"><Markdown>{s.detail}</Markdown></div>
               </details>
-            ) : details === "making" && <p role="status" className="mt-4 flex items-center gap-3 text-[16px] text-ink-2"><Dots />Writing it out in detail</p>}
+            ) : details === "making" && <p role="status" className="mt-4 flex items-center gap-3 text-[15px] text-ink-2"><Dots />Writing it out in detail</p>}
           </section>
         );
       })}
-      {notes.confused && <section className={`mt-9 bg-[#b5432c] text-white ${large ? "rounded-[2rem] p-10 max-sm:p-7" : "rounded-3xl p-6"}`}><h3 className="font-display text-[25px] leading-[1.15]">Often confused</h3><p className="mt-3"><Rich>{notes.confused}</Rich></p></section>}
-      <div className="mt-9 flex flex-wrap gap-2">
-        {details !== "making" && !room.kit.work.notes && !lesson.example && notes.sections.some((s) => !s.detail) && <button type="button" className={pill} onClick={() => void room.kit.detail()}>Write it out in detail</button>}
-        <button type="button" className={strong} onClick={() => room.replay(0)}><Icon icon={PlayIcon} size={19} />Play the lesson</button>
-        <Translate room={room} />
-        <ExportMenu room={room} />
-      </div>
+      {notes.confused && <section className="mt-10 rounded-2xl border-[1.5px] border-sindoor/50 bg-sindoor/8 px-6 py-5"><h3 className="text-[18px] font-semibold text-sindoor">Often confused</h3><p className="mt-1.5"><Rich>{notes.confused}</Rich></p></section>}
     </article>
   );
 }
@@ -111,15 +167,15 @@ function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; larg
 function Pictures({ room, section }: { room: Classroom; section: number }) {
   const from = room.state.sections[section]?.panel;
   const copies = useMemo(() => (from === undefined ? [] : room.view?.copiesOf(from) ?? []), [room, from]);
-  return copies.map((c, i) => <svg key={i} role="img" aria-label="Drawing from the board" viewBox={`${c.box.x} ${c.box.y} ${c.box.w} ${c.box.h}`} ref={(el) => el?.replaceChildren(...c.nodes)} className="picture my-5 max-h-80 w-full" />);
+  return copies.map((c, i) => <svg key={i} role="img" aria-label="Drawing from the board" viewBox={`${c.box.x} ${c.box.y} ${c.box.w} ${c.box.h}`} ref={(el) => el?.replaceChildren(...c.nodes)} className="picture my-5 max-h-96 w-full" />);
 }
 
 function Translate({ room }: { room: Classroom }) {
   const now = room.lesson!.kit.language;
   const busy = room.kit.work.translate === "making";
   return (
-    <label className={`${pill} relative ${busy ? "opacity-50" : ""}`}>
-      {busy ? "Translating" : "Translate"}
+    <label className={`${small} relative focus-within:outline-2 focus-within:outline-peacock ${busy ? "opacity-50" : ""}`}>
+      <Icon icon={TranslateIcon} size={18} />{busy ? "Translating" : "Translate"}
       <select aria-label="Translate notes and cards" disabled={busy} value={now} onChange={(e) => void room.kit.translate(e.target.value as Language)} className="absolute inset-0 cursor-pointer opacity-0">
         {(Object.keys(LANGUAGES) as Language[]).map((l) => <option key={l} value={l}>{LANGUAGES[l].name}</option>)}
       </select>
@@ -127,41 +183,18 @@ function Translate({ room }: { room: Classroom }) {
   );
 }
 
-function ExportMenu({ room }: { room: Classroom }) {
-  const menu = useRef<HTMLDivElement>(null);
-  const { kit } = room.lesson!;
-  const all = [
-    ["notes", "Notes", "Markdown", !!kit.notes], ["cards", "Cards", "for Anki", !!kit.cards], ["podcast", "Podcast", "WAV", !!kit.podcast],
-    ["picture", "Board", "picture", true], ["board", "Board", "for Excalidraw", true],
-  ] as const;
-  return (
-    <>
-      <button type="button" popoverTarget="exports" className={`${pill} [anchor-name:--exports]`}>Export</button>
-      <div ref={menu} id="exports" popover="auto" role="menu" aria-label="Export"
-        className="fixed inset-auto m-0 w-60 rounded-2xl border-[1.5px] border-line bg-raised p-1.5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.12)] [bottom:calc(anchor(top)+8px)] [position-anchor:--exports] [right:anchor(right)]">
-        {all.filter((a) => a[3]).map(([what, name, kind]) => (
-          <button key={what} type="button" role="menuitem" onClick={() => { menu.current?.hidePopover(); void room.kit.export(what); }}
-            className="flex h-11 w-full items-center rounded-lg px-3 text-[17px] hover:bg-line/60"><span className="flex-1 text-left">{name}</span><span className="text-[15px] text-ink-2">{kind}</span></button>
-        ))}
-      </div>
-    </>
-  );
-}
-
 function Cards({ room, cards }: { room: Classroom; cards: Card[] }) {
   const lesson = room.lesson!;
-  const start = useMemo(() => due(cards).map((card) => ({ lesson, card })), []);
+  const [round, setRound] = useState(0);
+  // Again and again if one likes, not only when they are due.
+  const start = useMemo(() => (round ? cards : due(cards)).map((card) => ({ lesson, card })), [round]);
   const next = cards.reduce((a, c) => Math.min(a, +new Date(c.memory.due)), Infinity) - Date.now();
   const hours = Math.max(1, Math.round(next / 3_600_000));
-  return (
-    <Deck start={start} onAnswer={({ card }, g) => void room.kit.answerCard(card.id, g)} onHear={({ card }) => room.replay(card.beat)} end={(known, all) => (
-      <div className="grid justify-items-start gap-4 text-[18px]">
-        <Doodle name="bird" className="-ml-3 size-44" />
-        <h2 className="font-display text-[40px] leading-[1.04]">Done for now</h2>
-        <p className="leading-[1.55] text-ink-2">{all > 0 && `You knew ${known} of ${all} at once. `}{next < 3_600_000 ? "The next card comes back within the hour." : hours < 24 ? `The next card comes back in ${hours} ${hours === 1 ? "hour" : "hours"}.` : `The next card comes back in ${Math.round(hours / 24)} ${Math.round(hours / 24) === 1 ? "day" : "days"}.`}</p>
-        <button type="button" className={pill} onClick={() => void room.kit.export("cards")}>Take the cards to Anki</button>
-      </div>
-    )} />
+  return (<>
+    <Actions><Translate room={room} /><Download room={room} files={[["cards", "Cards as a page", "Turn them in any browser, or print and cut them out"], ["cards-anki", "Cards for Anki", "Import the file there"]]} /></Actions>
+    <Deck key={round} start={start} onAnswer={({ card }, g) => void room.kit.answerCard(card.id, g)} onHear={({ card }) => room.replay(card.beat)} end={(known, all) => (
+      <Nothing name="bird" title="Done for now" action={<button type="button" className={strong} onClick={() => setRound((r) => r + 1)}>Go through all of them again</button>}>{all > 0 && `You knew ${known} of ${all} at once. `}{next < 3_600_000 ? "The next card comes back within the hour." : hours < 24 ? `The next card comes back in ${hours} ${hours === 1 ? "hour" : "hours"}.` : `The next card comes back in ${Math.round(hours / 24)} ${Math.round(hours / 24) === 1 ? "day" : "days"}.`}</Nothing>
+    )} /></>
   );
 }
 
@@ -173,21 +206,33 @@ const Older = ({ room, part, children }: { room: Classroom; part: Part; children
 function Quiz({ room, items, large }: { room: Classroom; items: QuizItem[] | undefined; large?: boolean | undefined }) {
   const { quiz: work } = room.kit.work;
   if (!items && work !== "making" && work !== "failed") return (
-    <div className="grid justify-items-start gap-4 text-[18px]">
-      <h2 className="font-display text-[40px] leading-[1.04]">Did it stick?</h2>
-      <p className="leading-[1.55] text-ink-2">A few questions about this lesson, against the clock if you like. A wrong answer is explained at once, with a drawing if you want one.</p>
-      <button type="button" className={strong} onClick={() => void room.kit.make("quiz")}>Write the quiz</button>
-    </div>
+    <Nothing name="lens" title="Did it stick?" action={<button type="button" className={strong} onClick={() => void room.kit.make("quiz")}>Write the quiz</button>}>A few questions about this lesson, against the clock if you like. A wrong answer is explained at once, with a drawing if you want one.</Nothing>
   );
   if (!items || work === "making") return <Made room={room} part="quiz" wait="Thinking of questions">{null}</Made>;
-  return <><Older room={room} part="quiz">The lesson went on after this quiz was written.</Older><QuizPlay key={items[0]?.question} items={items} title={room.lesson!.title} large={large} onHear={(q) => room.replay(q.beat)}
+  return <><Actions><button type="button" className={small} onClick={() => void room.kit.make("quiz", true)}><Icon icon={Refresh01Icon} size={18} />New questions</button><Download room={room} files={[["quiz", "Quiz as a page", ""]]} /></Actions><Older room={room} part="quiz">The lesson went on after this quiz was written.</Older><QuizPlay key={items[0]?.question} items={items} title={room.lesson!.title} large={large} onHear={(q) => room.replay(q.beat)}
     onResult={(r) => room.kit.saveResult({ right: r.right, of: r.of, at: Date.now() })}
     onDraw={(q, chose) => void room.say(chose >= 0 ? `In the quiz I was asked "${q.question}" and chose "${q.options[chose]}". Draw me why "${q.options[q.answer]}" is right.` : `In the quiz I did not know this: "${q.question}". Draw it for me.`)}
     onNew={() => void room.kit.make("quiz", true)} /></>;
 }
 
-function Podcast({ room, large }: { room: Classroom; large?: boolean | undefined }) {
-  const podcast = room.lesson!.kit.podcast;
+/** The sleeve of a podcast: the drawing of its lesson, on a colour that is always the same for it. */
+export const Sleeve = ({ lesson }: { lesson: Lesson }) => (
+  <span aria-hidden className={`grid size-full place-items-center ${toneOf(lesson.id)}`}><span data-ground="paper" className="block h-[72%] w-[78%] -rotate-2 rounded-[8%] bg-raised text-ink p-[6%] shadow-[0_10px_30px_rgb(0_0_0/0.22)]"><Cover lesson={lesson} part /></span></span>
+);
+
+export const partsOfKit = (p: NonNullable<Lesson["kit"]["podcast"]>): PlayerPart[] => {
+  if (p.parts?.length) return p.parts;
+  const starts = partsOfPodcast(p.lines, p.seconds);
+  // An older one has no titles, so its parts are named by how they begin.
+  return starts.map((from) => ({ from, title: starts.length < 2 ? "" : `${p.lines[from]!.text.split(/\s+/).slice(0, 6).join(" ").replace(/[,.;:?!।]+$/, "")} …` }));
+};
+
+/** The podcast that is opened next begins to play by itself. */
+let goesOn = false;
+
+function Podcast({ room, large, others, onOther }: { room: Classroom; large?: boolean | undefined; others: Lesson[]; onOther?: ((id: string) => void) | undefined }) {
+  const lesson = room.lesson!;
+  const { podcast } = lesson.kit;
   const audio = useRef<HTMLAudioElement>(null);
   const [url, setUrl] = useState("");
   const [sound, setSound] = useState<Envelope | null>(null);
@@ -200,31 +245,36 @@ function Podcast({ room, large }: { room: Classroom; large?: boolean | undefined
     void room.kit.podcast().then((p) => { if (!p || gone) return; setUrl((made = URL.createObjectURL(p.file))); setSound(p.envelope); });
     return () => { gone = true; if (made) URL.revokeObjectURL(made); };
   }, [room, podcast]);
+  useEffect(() => { if (url && goesOn) { goesOn = false; void audio.current?.play().catch(() => {}); } }, [url]);
   const now = useCallback(() => audio.current?.currentTime ?? 0, []);
   const bands = useCallback((t: number) => (audio.current?.paused === false ? at(sound, t) : at(null, 0)), [sound]);
-  const shape = useMemo(() => (sound ? bars(sound, large ? 130 : 64) : Array.from({ length: large ? 130 : 64 }, () => 0)), [sound, large]);
+  const parts = useMemo(() => (podcast ? partsOfKit(podcast) : []), [podcast]);
   if (!podcast) {
     if (room.kit.work.podcast) return <Made room={room} part="podcast" wait={room.kit.progress ? "Recording" : "Writing the conversation"}>{null}</Made>;
-    return (
-      <div className="grid justify-items-start gap-4 text-[18px]">
-        <div aria-hidden className="flex gap-2"><Doodle name="bird" className="size-36 -scale-x-100" /><Doodle name="bird" className="size-36 text-peacock" /></div>
-        <h2 className="font-display text-[40px] leading-[1.04]">For the bus</h2>
-        <p className="leading-[1.55] text-ink-2">Two voices talk this lesson through in {LANGUAGES[room.lesson!.kit.language].name}, and you can read along word by word. Making it takes about a minute.</p>
-        <button type="button" className={strong} onClick={() => void room.kit.make("podcast")}>Make the podcast</button>
-      </div>
-    );
+    return <Nothing name="train" title="For the bus" action={<button type="button" className={strong} onClick={() => void room.kit.make("podcast")}>Make the podcast</button>}>Two voices talk this lesson through in {LANGUAGES[lesson.kit.language].name}, in short parts that you can hear one by one, and you can read along. Making it takes about a minute.</Nothing>;
   }
-  const other = podcast.language !== room.lesson!.kit.language;
+  const narrow = matchMedia("(max-width: 1023px)").matches;
+  const other = podcast.language !== lesson.kit.language;
+  const queue = others.filter((l) => l.kit.podcast && l.id !== lesson.id);
+  const go = (id: string) => { goesOn = true; onOther?.(id); };
   return (
     <div className="flex h-full flex-col">
       <audio ref={audio} src={url || undefined} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-      <div className="min-h-0 flex-1"><Player lines={podcast.lines} seconds={podcast.seconds} now={now} bands={bands} shape={shape} playing={playing} lang={podcast.language} small={!large} speed={speed}
+      <div className="min-h-0 flex-1"><Player title={lesson.title} lines={podcast.lines} parts={parts} seconds={podcast.seconds} now={now} bands={bands} playing={playing} lang={podcast.language} small={!large || narrow} speed={speed} cover={<Sleeve lesson={lesson} />}
         onToggle={() => { room.hush(); void (playing ? audio.current?.pause() : audio.current?.play()); }}
-        onJump={(to) => { if (audio.current) { audio.current.currentTime = Math.min(podcast.seconds, Math.max(0, to)); void audio.current.play(); } }}
-        onSpeed={() => { const s = speed >= 1.5 ? 0.75 : speed + 0.25; setSpeed(s); if (audio.current) audio.current.playbackRate = s; }}
-        onSave={() => void room.kit.export("podcast")} /></div>
+        onJump={(to) => { if (audio.current) { audio.current.currentTime = Math.min(podcast.seconds - 0.05, Math.max(0, to)); if (!playing) { room.hush(); void audio.current.play(); } } }}
+        onSpeed={() => { const s = speed >= 1.75 ? 0.75 : speed + 0.25; setSpeed(s); if (audio.current) audio.current.playbackRate = s; }}
+        onSave={() => void room.kit.export("podcast")} onNext={queue[0] && onOther ? () => go(queue[0]!.id) : undefined}
+        more={queue.length > 0 && onOther && (
+          <div className="mt-6 border-t-[1.5px] border-line pt-5">
+            <h3 className="mb-2 text-[15px] font-semibold text-ink-2">From your other sessions</h3>
+            <ul className="-mx-3 grid">{queue.map((l) => (
+              <li key={l.id}><button type="button" lang={l.kit.podcast!.language} onClick={() => go(l.id)} className="flex w-full items-center gap-3.5 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-line/40"><span className="block size-11 shrink-0 overflow-hidden rounded-lg"><Sleeve lesson={l} /></span><span className="min-w-0 flex-1 truncate text-[16px]">{l.title}</span><span className="text-[14px] text-ink-2 tabular-nums">{minutes(l.kit.podcast!.seconds)}</span></button></li>
+            ))}</ul>
+          </div>
+        )} /></div>
       {!other && <div className="shrink-0 px-6 empty:hidden [&>p]:my-3"><Older room={room} part="podcast">The lesson went on after this was recorded.</Older></div>}
-      {other && <div className="shrink-0 px-6 py-3">{room.kit.work.podcast ? <Made room={room} part="podcast" wait="Recording">{null}</Made> : <button type="button" className={pill} onClick={() => void room.kit.make("podcast", true)}>Make it in {LANGUAGES[room.lesson!.kit.language].name}</button>}</div>}
+      {other && <div className="shrink-0 px-6 py-3">{room.kit.work.podcast ? <Made room={room} part="podcast" wait="Recording">{null}</Made> : <button type="button" className={small} onClick={() => void room.kit.make("podcast", true)}>Make it in {LANGUAGES[lesson.kit.language].name}</button>}</div>}
     </div>
   );
 }
@@ -232,7 +282,7 @@ function Podcast({ room, large }: { room: Classroom; large?: boolean | undefined
 function Sources({ room }: { room: Classroom }) {
   const { sources, pictures = {} } = room.lesson!;
   const shown = Object.values(pictures).filter((p) => p.credit);
-  if (!sources.length && !shown.length) return <p className="text-[17px] leading-[1.6] text-ink-2">Nothing was looked up for this lesson. The teacher used general knowledge, so check important facts in your textbook.</p>;
+  if (!sources.length && !shown.length) return <Nothing name="book" title="Nothing was looked up">The teacher used general knowledge for this lesson, so check important facts in your textbook.</Nothing>;
   return (
     <ul className="grid gap-6">
       {shown.map((p) => (

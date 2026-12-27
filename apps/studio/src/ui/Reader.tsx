@@ -1,21 +1,44 @@
+import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { motion } from "motion/react";
 import type { Classroom } from "../live/classroom";
 import { store, type Lesson } from "../live/store";
 import { due, answer } from "@eklavya/engine";
 import { useState } from "react";
+import { Cover } from "./Cover";
 import { Deck, type Waiting } from "./Deck";
 import { Doodle } from "./Doodle";
-import { pill, strong } from "./Icon";
-import { KitPart, Tabs, plays, type Tab } from "./KitDrawer";
+import { Icon, pill, strong } from "./Icon";
+import { KitPart, TABS, TAB_ICONS, plays, stateOf, type Tab } from "./KitDrawer";
 import { Sheet } from "./Sheet";
 
-/** Notes, cards, quiz, podcast or sources of one lesson, on a page of their own. */
-export function Reader({ room, tab, onTab, onBoard, onBack }: { room: Classroom; tab: Tab; onTab: (t: Tab) => void; onBoard: () => void; onBack: () => void }) {
+/** A session on a page of its own: its parts at the left, one of them open. */
+export function Reader({ room, tab, lessons, onTab, onBoard, onBack, onOther }: { room: Classroom; tab: Tab; lessons: Lesson[]; onTab: (t: Tab) => void; onBoard: () => void; onBack: () => void; onOther: (id: string) => void }) {
+  const l = room.lesson!;
+  const work = room.kit.work as Record<string, string | undefined>;
+  const same = lessons.filter((x) => (x.subject ?? "") === (l.subject ?? ""));
   return (
-    <Sheet label="Study kit" back="Library" onBack={onBack} tabs={<Tabs tab={tab} onTab={onTab} />} action={<button type="button" onClick={onBoard} className={pill}>Open the board</button>}>
-      <div role="tabpanel" aria-label={tab} className={plays(room, tab) ? "min-h-0 flex-1" : `mx-auto ${tab === "Cards" ? "w-[min(560px,100%-2.5rem)] pt-8 pb-10" : tab === "Quiz" ? "w-[min(960px,100%-2.5rem)] pt-14 pb-24 max-sm:pt-9" : "w-[min(760px,100%-2.5rem)] pt-16 pb-24 max-sm:pt-9"}`}>
-        <KitPart room={room} tab={tab} large />
+    <motion.section data-sheet aria-label="Study kit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="absolute inset-x-0 top-12 bottom-0 z-20 grid bg-ground md:grid-cols-[264px_1fr] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)]">
+      <aside className="flex min-h-0 flex-col border-line px-3 pt-4 pb-4 max-md:border-b-[1.5px] max-md:pt-2 max-md:pb-2 md:border-r-[1.5px]">
+        <button type="button" onClick={onBack} className="flex h-10 w-fit items-center gap-1.5 rounded-full pr-3 pl-1.5 text-[15px] text-ink-2 hover:text-ink"><Icon icon={ArrowLeft01Icon} size={20} />Library</button>
+        <div className="px-3 max-md:hidden">
+          <button type="button" onClick={onBoard} aria-label="Open the board" className="dots mt-2 block aspect-[16/10] w-full overflow-hidden rounded-xl border-[1.5px] border-line bg-raised p-2.5 transition-colors duration-150 hover:border-ink-2"><Cover lesson={l} part /></button>
+          <h1 lang={l.language} className="mt-3 line-clamp-3 text-[17px] leading-[1.35] font-semibold">{l.title}</h1>
+          <button type="button" onClick={onBoard} className={`${pill} mt-3 !h-10 w-full justify-center !text-[15px]`}>Open the board</button>
+        </div>
+        <nav aria-label="Parts of this session" className="mt-4 grid gap-0.5 max-md:mt-0 max-md:flex max-md:overflow-x-auto [scrollbar-width:none]">
+          {TABS.map((t) => (
+            <button key={t} type="button" data-do={t} aria-current={tab === t ? "page" : undefined} onClick={() => onTab(t)} className={`flex h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[16px] transition-colors duration-150 ${tab === t ? "bg-line/70 font-semibold" : "text-ink-2 hover:bg-line/40 hover:text-ink"}`}>
+              <Icon icon={TAB_ICONS[t]} size={20} /><span className="flex-1">{t}</span><span className="text-[14px] font-normal text-ink-2 tabular-nums max-md:hidden">{work[t.toLowerCase()] === "making" ? "Being made" : stateOf(l, t)}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <div role="tabpanel" aria-label={tab} className={`min-h-0 ${plays(room, tab) ? "lg:px-[clamp(1.25rem,4vw,3.5rem)] lg:pt-8" : "overflow-y-auto"}`}>
+        <div className={plays(room, tab) ? "mx-auto h-full max-w-[1180px]" : `mx-auto pt-8 pb-24 ${tab === "Cards" ? "w-[min(480px,100%-2.5rem)] [--deck:min(25.5rem,calc((100dvh-20rem)*0.8))]" : tab === "Quiz" ? "w-[min(860px,100%-2.5rem)]" : "w-[min(740px,100%-2.5rem)]"}`}>
+          <KitPart room={room} tab={tab} large others={same} onOther={onOther} />
+        </div>
       </div>
-    </Sheet>
+    </motion.section>
   );
 }
 

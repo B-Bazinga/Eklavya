@@ -1,12 +1,14 @@
 import { due } from "@eklavya/engine";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { given } from "../board/panels";
 import { EXAMPLE_PICTURES, exampleLessons } from "../live/examples";
 import { Cover } from "../ui/Cover";
 import { Deck } from "../ui/Deck";
+import type { Lesson } from "../live/store";
+import { Sleeve } from "../ui/KitDrawer";
 import { Player } from "../ui/Player";
 import { Question } from "../ui/QuizPlay";
-import { LINES, SECONDS, murmur, shapeOf } from "./podcast";
+import { LINES, PARTS, SECONDS, murmur } from "./podcast";
 
 for (const [key, src] of EXAMPLE_PICTURES) given.set(key, src);
 
@@ -49,7 +51,7 @@ export function Kept() {
       <Panel box={quiz} name="Quiz" about="Against the clock if you like, and every wrong answer is explained." className="border-[1.5px] border-line bg-raised lg:col-span-7">
         <div onPointerMove={touch} onPointerDown={touch} onFocus={touch} className="min-h-[40rem] px-9 pt-9 pb-9 max-sm:min-h-[44rem] max-sm:px-6">{started && <Question key={asked} item={questions[asked % questions.length]!} seed={asked + 3} timed waits={!touched} onDone={() => {}} last={false} onNext={() => setAsked(asked + 1)} />}</div>
       </Panel>
-      <Listen />
+      <Listen lesson={sky} />
       <Panel name="Notes" about="Ready when the lesson ends, with its drawings." className="border-[1.5px] border-line bg-raised lg:col-span-5">
         <a href="/learn#lesson/example-feather/notes" className="relative mx-9 mt-7 block h-[34rem] overflow-hidden max-sm:mx-6">
           <span className="block font-display text-[30px] leading-[1.1] text-balance">{feather.title}</span>
@@ -64,7 +66,7 @@ export function Kept() {
   );
 }
 
-function Listen() {
+function Listen({ lesson }: { lesson: Lesson }) {
   const [box, seen] = useSeen<HTMLDivElement>();
   const [playing, setPlaying] = useState(true);
   const clock = useRef({ at: 0, since: 0 });
@@ -77,11 +79,10 @@ function Listen() {
   }, [runs]);
   const now = useCallback(() => { const { at, since } = clock.current; return (at + (since ? (performance.now() - since) / 1000 : 0)) % SECONDS; }, []);
   const bands = useCallback((t: number) => (clock.current.since ? murmur(t) : ([0, 0, 0] as [number, number, number])), []);
-  const shape = useMemo(() => shapeOf(96), []);
   return (
-    <article ref={box} data-ground="land" aria-label="Podcast" className="flex h-[44rem] flex-col overflow-hidden rounded-[2rem] bg-ground text-ink lg:col-span-7">
+    <article ref={box} data-ground="land" aria-label="Podcast" style={{ "--peacock": "#f2b63c", "--turmeric": "#8fd3e4" } as CSSProperties} className="flex h-[44rem] flex-col overflow-hidden rounded-[2rem] bg-ground text-ink lg:col-span-7">
       <header className="px-9 pt-8 max-sm:px-6 max-sm:pt-6"><h3 className="font-display text-[clamp(30px,2.7vw,40px)] leading-[1.1]">Podcast</h3><p className="mt-1.5 max-w-[27em] text-[17px] leading-[1.5] text-ink-2">Two voices talk the lesson through, and you read along. This page keeps quiet; the app does not.</p></header>
-      <div className="min-h-0 flex-1"><Player lines={LINES} seconds={SECONDS} now={now} bands={bands} shape={shape} playing={playing} lang="en" onToggle={() => setPlaying(!playing)}
+      <div className="min-h-0 flex-1 max-sm:-mx-0 sm:px-3"><Player small title={lesson.title} parts={PARTS} cover={<Sleeve lesson={lesson} />} lines={LINES} seconds={SECONDS} now={now} bands={bands} playing={playing} lang="en" onToggle={() => setPlaying(!playing)}
         onJump={(to) => { clock.current.at = Math.min(SECONDS - 0.1, Math.max(0, to)); if (clock.current.since) clock.current.since = performance.now(); }} /></div>
     </article>
   );

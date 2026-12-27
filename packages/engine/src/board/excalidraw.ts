@@ -31,7 +31,7 @@ export function toExcalidraw(drawings: Drawing[], /** A pictogram as a data addr
     switch (i.t) {
       case "text": return text(i.text, i.x, i.y - i.size * 0.95, i.size, i.pen, { start: "left", middle: "center", end: "right" }[i.anchor], group);
       case "line": return line(i.points, i.pen, group, { strokeWidth: i.width, strokeStyle: i.dashed ? "dashed" : "solid", opacity: i.quiet ? 30 : 100, ...(i.curved && { roundness: { type: 2 } }) });
-      case "area": return line([...i.points, i.points[0]!], i.pen, group, { roundness: { type: 2 }, backgroundColor: `${COLORS[i.pen]}22` });
+      case "area": return line([...i.points, i.points[0]!], i.pen, group, { roundness: { type: 2 }, backgroundColor: i.full ? COLORS[i.pen] : `${COLORS[i.pen]}22`, ...(i.clean && { roundness: null, roughness: 0, strokeWidth: 1 }) });
       case "marker": return line([i.from, i.to], i.pen, group, { strokeWidth: 24, opacity: 26, roughness: 0 });
       case "math": return text(i.tex, i.box.x, i.box.y, 24, i.pen, "left", group);
       case "code": return text(i.text, i.box.x + 24, i.box.y + 18, i.size, "ink", "left", group, 8);

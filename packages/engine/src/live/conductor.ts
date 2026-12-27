@@ -65,6 +65,8 @@ export function handTime(mark: Mark): number {
   const words = (s: string) => 0.25 + s.replace(/\p{M}/gu, "").length * 0.034;
   switch (mark.kind) {
     case "panel": case "heading": case "note": case "bullet": return Math.min(2.6, words(mark.text));
+    case "term": case "fact": return Math.min(2.8, words(mark.text + mark.means));
+    case "chart": return 1.6;
     case "math": return Math.min(2.4, 0.4 + mark.tex.length * 0.03);
     case "write": return Math.min(9, 0.6 + mark.text.length * 0.014);
     case "code": return Math.min(3.5, 0.4 + mark.text.length * 0.014);

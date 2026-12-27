@@ -1,6 +1,6 @@
 import { askJson, streamChat, writerFor, type Message, type Usage } from "../sarvam/chat";
 import type { NoteStyle } from "../chalk/types";
-import { LANGUAGES, type Language } from "../sarvam/languages";
+import { LANGUAGES, fits, languageOf, type Language } from "../sarvam/languages";
 import { DOODLE_NAMES } from "../board/doodles";
 import { decide, type Question } from "../sarvam/decide";
 import { SarvamError, post, type Route } from "../sarvam/route";
@@ -202,7 +202,11 @@ export function shuffled(n: number, seed: number): number[] {
 export async function makePodcast(j: Job): Promise<PodcastPart[]> {
   const { parts } = await ask<{ parts: PodcastPart[] }>(j, "podcast", object({ parts: list(object({ title: text, lines: list(object({ who: { type: "string", enum: ["A", "B"] }, text }), 6, 18) }), 2, 5) }),
     "Write a conversation between two people who talk the lesson through for somebody on a bus. A knows the subject and tells it with pictures from daily life. B is curious, asks what a listener would ask, and says things back in own words, once a little wrong so that A can put it right. They sound like friends: they react to each other, laugh about something once, and do not talk in turns of equal length. Start in the middle of a thought, not with a welcome.\nDivide it into 2 to 5 parts of about a minute each, one for each idea of the lesson, that can also be heard alone. title: what the part is about, at most 6 words, never \"Introduction\" or \"Part 1\". 3 to 6 minutes in all, each line at most 40 words. Spoken language only: no formulas, no signs, numbers as words, nothing that needs to be seen. The last part ends with the one thing to remember.", 9000);
-  return parts.map((p) => ({ title: p.title.trim(), lines: p.lines.map((l) => ({ ...l, text: spoken(l.text) })).filter((l) => l.text) })).filter((p) => p.lines.length);
+  const made = parts.map((p) => ({ title: p.title.trim(), lines: p.lines.map((l) => ({ ...l, text: spoken(l.text) })).filter((l) => l.text) })).filter((p) => p.lines.length);
+  // Now and then a line stays in the language of the lesson. Nobody the podcast is meant for would understand it.
+  const lost = made.flatMap((p) => p.lines).filter((l) => !fits(j.language, l.text) && (languageOf(l.text) !== "en-IN" || l.text.split(/\s+/).length > 5));
+  await Promise.all(lost.map(async (l) => { [l.text] = (await translate(j.route, [l.text], languageOf(l.text), j.language, j.signal).catch(() => [l.text])) as [string]; }));
+  return made;
 }
 
 /** Models copy the numbers of the lesson's sentences, "[12]", which nobody should hear. */
@@ -230,7 +234,9 @@ export async function translate(route: Route, texts: string[], from: Language, t
     const done: string[] = [];
     for (const part of parts) {
       const res = await post(route, "/translate", { input: part, source_language_code: from, target_language_code: to, model: "sarvam-translate:v1" }, signal);
-      done.push((await res.json() as { translated_text: string }).translated_text);
+      const { translated_text: t } = await res.json() as { translated_text: string };
+      // For very short texts it sometimes talks about translating instead. Then the text stays as it was.
+      done.push(!t || t.length > part.length * 3 + 60 || /\b(translation of|translated the|input text)\b/i.test(t) && !/translat/i.test(part) ? part : t);
     }
     return done.join("").replace(/\{\s*(\d+)\s*\}/g, (m, i) => kept[Number(i)] ?? m);
   };

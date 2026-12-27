@@ -13,7 +13,10 @@ export type StandinOptions = {
   /** What the judge says about every answer, 0 to 1. */
   judge?: number;
   /** What the teacher writes, instead of the prepared lesson. */
-  script?(last: string): string | null;
+  script?(last: string): string | null | undefined;
+  /** What the draughtsman and the scribe answer. */
+  drawing?: string;
+  notes?: { n: number; kind: string; text: string; means: string }[];
 };
 
 const RATE = 24000;
@@ -74,9 +77,10 @@ export function startStandin(o: StandinOptions = {}): Promise<Standin> {
     const shape = /one JSON object "(\w+)"/.exec(String(body.messages[0].content))?.[1];
     if (shape) {
       await sleep(1500 * delay);
-      return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(SHAPES[shape]) } }], usage });
+      return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(shape === "board_notes" ? { notes: o.notes ?? [] } : SHAPES[shape]) } }], usage });
     }
-    const script = o.script?.(last) ?? (last.startsWith("The student asks") || last.startsWith("Now you have read it") ? OPENING
+    // The draughtsman, who works beside the teacher.
+    const script = String(body.messages[0].content).startsWith("You draw the diagrams") ? o.drawing ?? "none" : o.script?.(last) ?? (last.startsWith("The student asks") || last.startsWith("Now you have read it") ? OPENING
       : last.startsWith("The student brought") ? MEET
       : last.startsWith("The student answers") ? (last.includes("still reading") ? MEANWHILE : STEER)
       : last.startsWith("The student interrupts") ? INTERRUPTION

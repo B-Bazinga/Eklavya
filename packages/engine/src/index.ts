@@ -32,4 +32,6 @@ export { drawIso, type IsoScene } from "./board/iso";
 export { look } from "./harness/look";
 export { choosePicture, findPictures, readPictures, type FoundPicture } from "./harness/pictures";
 export { PERSONAS, personaOf, type Persona, type PersonaId } from "./harness/personas";
+export { draught, isGood, type Ready } from "./harness/draughtsman";
+export { silent, takeNotes, type Spoken } from "./harness/scribe";
 export { mend, type Chart } from "./chalk/mermaid";

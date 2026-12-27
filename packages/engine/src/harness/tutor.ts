@@ -14,6 +14,8 @@ import { plan, solve, type Brief, type Plan, type Section } from "./planner";
 import type { Skill } from "./skills";
 import { illustrate, type Made } from "./illustrator";
 import { personaOf, type PersonaId } from "./personas";
+import { draught, type Ready } from "./draughtsman";
+import { asLine, silent, takeNotes, type Spoken } from "./scribe";
 import { quote, type Source } from "./web";
 import { USUAL, ask, describe, instructions, unfinished, type Depth, type ToolName } from "./teacher";
 
@@ -50,6 +52,8 @@ export type TutorOptions = {
   opening?: { name: string; ready: Promise<boolean> } | null;
   /** What the student's document holds, in about so many letters. */
   outline?(most: number): string;
+  /** A note was given to a sentence that is about to be heard. */
+  onNote?(beat: number, mark: Mark): void;
   /** A figure is ready. Null when it could not be made: then its place is given back. */
   onFigure?(id: string, made: Made | null): void;
   /** A picture is wanted. Whoever cannot find one calls `drawInstead`. */
@@ -75,6 +79,8 @@ type Turn = { abort: AbortController; reason: string; section: Todo | null; fail
 
 /** Turns that end with a question which is no test. */
 const CHAT = new Set(["meet", "opening", "crux"]);
+/** Turns during which the board stays as it is. */
+const WITHOUT_NOTES = new Set(["meet", "meanwhile", "goodbye", "language"]);
 const TEACHER = "sarvam-105b-conversations";
 /** Letters of a document's outline: for the teacher, who has little room, and for the planner, who has much. */
 const SHORT = 3500;
@@ -84,8 +90,8 @@ const AGREE = /^(h+m+|m+h*m*|uh ?huh|ok(ay)?|yes|yeah|right|got it|i see|go on|c
 const STOP = /^(stop|please stop|stop it|enough|bas|ruko|ruk jao|बस|रुको|रुक जाओ|थांब|நிறுத்து|ఆపు|থামো|ನಿಲ್ಲಿಸು|നിർത്തൂ|બસ|ਰੁਕੋ|ରୁହ)[\s.!,।]*$/iu;
 
 /** Words with which people end a conversation. */
-const BYE = /\b(i'?m (good|done|fine)|that'?s (all|it|enough)|(good ?)?bye|thanks?|thank you|see you|let'?s (stop|finish|end)|no more|enough for (now|today)|shukriya|dhanyava+d|alvida|bas itna)\b|धन्यवाद|शुक्रिया|अलविदा|आज के लिए (बस|इतना)|நன்றி|ధన్యవాద|ধন্যবাদ|ধন্যবাদ|ધન્યવાદ|આભાર|ಧನ್ಯವಾದ|നന്ദി|ਧੰਨਵਾਦ|ଧନ୍ୟବାଦ/iu;
-const isBye = (text: string) => BYE.test(text) && text.trim().split(/\s+/).length < 12 && !/[?？]|\b(but|what|why|how|explain|next|another|again|more about|make|tell|show)\b/i.test(text);
+const BYE = /\b(i'?m (good|done|fine)|that'?s (all|it|enough)|(good ?)?bye|thanks?|thank you|see you|let'?s (stop|finish|end)|(end|finish|stop|close|wrap up) (the |this |our |today'?s )?(session|class|lesson)|session (over|end)|we (can|could|should) (stop|end|finish)|i (have )?(understood|got) (it all|everything|all)|no more|enough for (now|today)|shukriya|dhanyava+d|alvida|bas itna)\b|धन्यवाद|शुक्रिया|अलविदा|(सब|सारा|पूरा) (कुछ )?समझ (गय[ाी]|आ गया)|(खत्म|ख़त्म|समाप्त|बंद) कर(ते हैं|ें| सकते| दो| दीजिए)|आज के लिए (बस|इतना)|நன்றி|ధన్యవాద|ধন্যবাদ|ধন্যবাদ|ધન્યવાદ|આભાર|ಧನ್ಯವಾದ|നന്ദി|ਧੰਨਵਾਦ|ଧନ୍ୟବାଦ/iu;
+const isBye = (text: string) => BYE.test(text) && text.trim().split(/\s+/).length < 24 && !/[?？]|\b(but|what|why|how|explain|next|another|again|more about|make|tell|show)\b/i.test(text);
 /** Questions that ask what the student wants, not what they understood. */
 export const isOffer = (question: string) => /\b(anything else|any (other )?questions?|would you like|do you want|want (me )?to|shall (we|i)|should (we|i)|ready (to|for)|does (that|this) make sense|which (part|side)|what would you)\b|और कुछ|कुछ और|क्या आप चाह/iu.test(question);
 
@@ -329,13 +335,25 @@ export class Tutor {
     return quote(await this.collect("material", query, 1500, undefined, 2));
   }
 
+  private looked = new Map<string, Promise<string>>();
+  /** What the material says about a part of the plan. Looked up once, for the drawing and for the talk. */
+  private factsFor(section: Section): Promise<string> {
+    const query = section.look || `${section.title}. ${section.goal}`;
+    let found = this.looked.get(query);
+    if (!found) this.looked.set(query, (found = this.collect("material", query, 4000).then(quote)));
+    return found;
+  }
+
   /** The next part of the plan, with what the material says about exactly this part. */
   private teach(section: Todo) {
     const p = this.plan!;
     const last = !this.todo.length;
     this.speak("section", async () => {
-      const found = this.o.tools?.material ? quote(await this.collect("material", section.look || `${section.title}. ${section.goal}`, 4000)) : "";
-      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth, section.again ? unfinished(this.drawn) : "");
+      const found = this.o.tools?.material ? await this.factsFor(section) : "";
+      // It is nearly always there by now. Nobody waits long for it.
+      const ready = section.again ? null : await Promise.race([this.drafts.get(section.title) ?? null, new Promise<null>((done) => setTimeout(() => done(null), this.o.conductor.busy ? 4000 : 700))]);
+      this.reader.prepare(ready?.marks ?? []);
+      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth, section.again ? unfinished(this.drawn) : "", ready?.holds);
     }, section);
   }
 
@@ -349,7 +367,8 @@ export class Tutor {
       },
     }, AbortSignal.any([signal, AbortSignal.timeout(1500)])).catch(() => ({ needs: { noul: 0 } }));
     if (needs.noul < 0.55) return "";
-    return (this.facts = quote(await this.collect("search", question, 6000, signal)));
+    const web = quote(await this.collect("search", question, 6000, signal));
+    return (this.facts = web && `(Found on the web just now, not brought by the student.)\n${web}`);
   }
 
   end() {
@@ -700,6 +719,7 @@ export class Tutor {
         this.plan = taught.length ? { ...p, title: old!.title, sections: [...taught, ...p.sections] } : p;
         this.before = [];
         this.todo.push(...p.sections);
+        this.draftAll(p.sections);
         if (p.worked) {
           const mine = this.plan;
           solve(this.o.route(), question, AbortSignal.any([this.sketching.signal, AbortSignal.timeout(40_000)]), (usage) => void this.hooks.run("usage", { model: "glm5.3-flash", usage }))
@@ -833,6 +853,8 @@ export class Tutor {
       tool = this.take(lines, turn, tools.length > 0);
     }
     this.reader.discard();
+    // While the first sentence is heard, somebody writes down what the others hold.
+    if (!tool) this.fill(turn);
     turn.answer = { role: "assistant", content: part.trim() || "(nothing)" };
     this.messages.push(turn.answer);
     await this.hooks.run("turn:after", { reason: turn.reason, script: part, firstWord, total: performance.now() - began });
@@ -849,6 +871,64 @@ export class Tutor {
     turn.streaming = false;
     if (!this.o.conductor.busy) this.allSaid();
     else this.next();
+  }
+
+  /** What is said in a turn, and whether the board moves with it. */
+  private spoken = new Map<number, Spoken>();
+
+  /**
+   * Gives the silent sentences of a turn their notes. The voice does not wait
+   * for it: a note comes to its sentence as long as that has not been heard.
+   */
+  private fill(turn: Turn) {
+    const spoken = [...this.spoken.values()].filter((s) => turn.beats.has(s.id));
+    this.spoken.clear();
+    if (WITHOUT_NOTES.has(turn.reason) || !silent(spoken).length) return;
+    const { signal } = turn.abort;
+    const { reader } = this;
+    const words = (this.o.board ?? USUAL).words, { english } = LANGUAGES[this.o.language];
+    const language = this.o.language === "en-IN" || words === "english" ? "Write in simple English, whatever language is spoken."
+      : words === "voice" ? `Write in ${english}, in its own script; technical names stay English.`
+      : `Write names, terms and numbers in English, in Latin letters, and the explaining words in ${english}, in its own script.`;
+    // Also what is written in this turn, but not drawn yet.
+    const there = reader.marks().slice(-60);
+    takeNotes(this.o.route(), { lesson: this.plan?.title ?? this.question, spoken, there, language, reader, signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]), onUsage: (usage) => void this.hooks.run("usage", { model: TEACHER, usage }) })
+      .then((notes) => {
+        if (signal.aborted || reader !== this.reader) return;
+        for (const { id, mark } of notes) {
+          // What was said already is not written afterwards.
+          if (!turn.beats.has(id)) continue;
+          this.o.conductor.mark(id, mark);
+          this.o.onNote?.(id, mark);
+          if (turn.answer) turn.answer.content = withNote(turn.answer.content, spoken.find((s) => s.id === id)!.say, asLine(mark));
+        }
+      }, () => { /* The lesson is good without them. */ });
+  }
+
+  /** Drawings of the sections to come, made while the ones before are taught. */
+  private drafts = new Map<string, Promise<Ready | null>>();
+  private known: string[] = [];
+  private draftAll(sections: Section[]) {
+    const { signal } = this.sketching;
+    let before: Promise<unknown> = Promise.resolve();
+    for (const section of sections) {
+      if (this.drafts.has(section.title)) continue;
+      const nth = this.drafts.size + 1;
+      const made = async () => {
+        const facts = this.o.tools?.material ? await this.factsFor(section) : this.facts;
+        const ready = await draught(this.o.route(), {
+          lesson: this.question, section, nth, facts, before: [...this.known], language: this.o.language, words: (this.o.board ?? USUAL).words,
+          signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]), onUsage: (usage) => void this.hooks.run("usage", { model: "glm5.3-flash", usage }), draw: this.o.onChart,
+        });
+        if (ready) this.known.push(ready.holds.slice(0, 90));
+        return ready;
+      };
+      // The first two at once, because the first is needed soon; then one after another.
+      const wait = nth > 2 ? before : Promise.resolve();
+      const job = wait.then(made).catch(() => null);
+      before = job;
+      this.drafts.set(section.title, job);
+    }
   }
 
   /** Diagrams are drawn before anything of them is played. */
@@ -876,7 +956,7 @@ export class Tutor {
         // After some searches it has to do with what it has found.
         if (e.type === "tool") { if (mayLook) return line as Extract<Line, { type: "tool" }>; continue; }
         if (e.type === "beat") {
-          if (e.beat.say) turn.beats.add(e.beat.id);
+          if (e.beat.say) { turn.beats.add(e.beat.id); this.spoken.set(e.beat.id, { id: e.beat.id, say: e.beat.say, marked: !!e.beat.ask }); }
           this.o.conductor.add({ ...e.beat, marks: [...e.beat.marks] });
         } else {
           if (e.mark.kind === "sketch") this.sketch(e.mark.id, e.mark.brief);
@@ -884,6 +964,8 @@ export class Tutor {
             if (this.o.onPicture) this.o.onPicture(e.mark.id, e.mark.query, e.mark.text);
             else this.sketch(e.mark.id, e.mark.query);
           }
+          const heard = this.spoken.get(e.beat);
+          if (heard) heard.marked = true;
           this.o.conductor.mark(e.beat, e.mark);
         }
       }
@@ -945,6 +1027,14 @@ export class Tutor {
     this.phase = phase;
     this.o.onPhase?.(phase);
   }
+}
+
+/** The script with one more line after a sentence. */
+function withNote(script: string, say: string, note: string): string {
+  const lines = script.split("\n");
+  const i = lines.findIndex((l) => /^\s*>/.test(l) && l.replace(/^\s*>/, "").replace(/[*_`#]+/g, " ").replace(/\s+/g, " ").trim() === say);
+  if (i >= 0) lines.splice(i + 1, 0, note);
+  return lines.join("\n");
 }
 
 /** The script up to the last sentence that was heard to its end. */

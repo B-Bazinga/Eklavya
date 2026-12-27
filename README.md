@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml"><img src="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml/badge.svg" alt="Checks"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.8.0-B07A1E" alt="Version 0.8.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.9.0-B07A1E" alt="Version 0.9.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2F7D4F" alt="MIT licence"></a>
 </p>
 
@@ -20,7 +20,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screens/app-night.webp">
-  <img src="docs/screens/app-lesson.webp" alt="A board with short notes on the left and a drawing on the right">
+  <img src="docs/screens/app-lesson.webp" alt="A board in three columns with a picture, a diagram, notes and a table">
 </picture>
 
 <p align="center"><sub>The pictures show the example lessons that come with the app.</sub></p>
@@ -34,11 +34,15 @@
 </tr>
 <tr>
 <td><img src="docs/screens/app-quiz.webp" alt="A quiz question with its explanation"><br><b>Practise</b><br>Cards that come back before you forget them, and a quiz that explains every wrong answer. Both are made from the lesson you had.</td>
-<td><img src="docs/screens/app-podcast.webp" alt="The podcast with two birds on a wire, and the words as they are spoken"><br><b>Keep it</b><br>Full notes with the drawings in place, and a podcast for two voices. Your library holds every lesson, to replay or to go on with.</td>
+<td><img src="docs/screens/app-podcast.webp" alt="The podcast with its parts, and the words as they are spoken"><br><b>Keep it</b><br>Full notes with the drawings in place, and a podcast in short parts. Everything can be downloaded; cards and quizzes become pages that open in any browser.</td>
 </tr>
 </table>
 
 **A conversation, not a lecture.** You get the core of the matter first, then what you need. Interrupt at any time: you get your answer on the same board, and the lesson goes on from where it was. Talk in the room that isn’t meant for the teacher should not stop it.
+
+**Teachers with a character.** A storyteller, a patient one, a coach before the exam: hear them and choose one.
+
+**Subjects.** Keep the sessions of a subject together, with documents that all of them use.
 
 **It shows the real thing.** Real pictures from the web come with their maker’s name. For recent facts it searches the web and lists its sources. You can circle something on the board and ask “what is this?”
 
@@ -88,7 +92,7 @@ More: [what it should do](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [d
 ## Good to know
 
 - **It can be wrong.** Like every language model, the teacher sometimes gets a fact wrong. For an exam, check with your book.
-- A lesson uses your Sarvam credit. The settings show what each day cost.
+- A lesson uses your Sarvam credit. You see how much is left, and what it went to.
 - The Windows app is tested on Windows 11.
 
 ## Join in

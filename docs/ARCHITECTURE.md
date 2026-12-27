@@ -70,7 +70,7 @@ Why not JSON tool calls? They can only be used when the closing bracket arrives,
 | Group | Commands |
 |---|---|
 | Structure | `panel`, `heading`, `note`, `bullet`, `math`, `code`, `table`/`row`, `divider` |
-| Diagram | `diagram`, `node`, `edge` |
+| Diagram | `mermaid`, `show`; `diagram`, `node`, `edge` in older lessons |
 | Special | `plot`, `timeline`/`event`, `cycle`/`step`, `figure`, `picture`, `write` |
 | Pointing | `circle`, `underline`, `highlight`, `strike`, `arrow`, `point` |
 | Teaching | `ask` (ends the turn and listens) |
@@ -186,7 +186,7 @@ Pieces from documents and web pages are marked as quoted material in the prompt.
 
 An own renderer on SVG, not Excalidraw or tldraw. Both are made for people who draw with a mouse. Neither can draw a stroke in step with a voice, and tldraw needs a paid licence without its watermark. The hand-drawn line comes from **rough.js**, the library Excalidraw itself uses, and lessons can be exported as an Excalidraw file.
 
-- **Layout** is computed by the board: panels one below the other, each as high as what it holds, drawings on the right and notes on the left. A second drawing stands beside the first when that side is free. The student chooses the kind of notes (key points, full sentences, for an exam) and the language of the board (mixed, English, the language spoken).
+- **Layout** is computed by the board: pages of three columns, filled one after another. A drawing takes the columns it needs to be readable; text goes on filling the column before it. The student chooses whether pictures or text lead, the kind of notes and the language of the board. Diagrams are written in Mermaid, checked and mended (`chalk/mermaid.ts`), drawn before the turn is played, and shown part by part with the sentences.
 - **Drawing**: outlines are revealed along their path; handwriting is revealed behind a moving pen tip.
 - **Camera** follows the pen with soft movement and stops following when the student moves the view.
 - **The student's pen** uses perfect-freehand. A finished stroke is translated into what it touches ("circled: Leaf cell") and given to the teacher.
@@ -194,7 +194,7 @@ An own renderer on SVG, not Excalidraw or tldraw. Both are made for people who d
 
 ## 9. Storage
 
-IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials and vectors, study kits with the last quiz result, card schedule (FSRS), pictures, memory. The library reads the same records: `board/panels.ts` lays a stored lesson out again and draws one panel of it as a still picture. What is open stands behind the `#` of the address (`#notes`, `#practise`, `#lesson/<id>/cards`), so that "back" and reloading work. Export: Markdown, Anki (CSV), WAV, PNG/SVG, Excalidraw. One file with everything moves it to another browser or the Windows app.
+IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials and vectors, study kits with the last quiz result, card schedule (FSRS), pictures, memory. The library reads the same records: `board/panels.ts` lays a stored lesson out again and draws one panel of it as a still picture. What is open stands behind the `#` of the address (`#documents`, `#subject/<id>`, `#practise`, `#lesson/<id>/cards`), so that "back" and reloading work. A subject is a record with a name and the ids of its documents; a lesson names its subject, and the teacher searches the documents of both. Export (`live/files.tsx`): notes, cards and quiz as single HTML files with their fonts and pictures inside, Markdown, Anki, WAV, PNG, Excalidraw. One file with everything moves it to another browser or the Windows app.
 
 The study kit is written only through `store.change`, in one transaction, so a podcast that finishes after the lesson was closed or continued overwrites nothing. Each part remembers the last sentence it knows. Notes and cards catch up by themselves and keep what was practised; quiz and podcast say that they are older than the lesson.
 

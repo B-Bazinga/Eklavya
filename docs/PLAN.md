@@ -108,6 +108,17 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 48 | Talk that is not meant for the teacher is ignored | 23 of 25 sentences told apart | Done with written sentences, not yet with a real room |
 | 49 | Upload area, mute button and Ctrl + M, headline on one line | Checked wide and on a phone | Done |
 
+## After the second live lesson, 27 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 50 | Board as large as the screen, read like a magazine, Mermaid diagrams | A real lesson fills it without scrolling inside a page | Done, with the real API |
+| 51 | Teachers with a character, balance of pictures and text in the settings | The choice changes the next answer | Done, with the real API |
+| 52 | Dictation into the question field | A Hindi question with English words is written correctly | Done, with the real API and a recorded voice |
+| 53 | Player with parts, new study kit | Jumping by line, part and sentence | Done, with the real API |
+| 54 | Downloads as HTML | They open without a network, by day and by night | Done |
+| 55 | Subjects, sessions that open, credit in percent | Wide and on a phone | Done |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

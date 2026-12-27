@@ -59,12 +59,12 @@ The first page is a place, not an empty sheet: a lotus lake with cranes and a pe
 
 - **Somebody new** finds a weaver bird building its nest where the library will be, with an offer to put three example lessons there.
 - **Somebody who comes back** finds the last lesson and the waiting cards first.
-- **The library** has seven shelves: Lessons, Notes, Cards, Quizzes, Podcasts, Drawings, Books. Each kind looks like what it is: a lesson is a small board, notes are a sheet, cards are a stack. The pictures of boards are drawn from the stored lesson, never from screenshots. One search field looks through everything.
+- **The library** is a list of sessions with the subjects at the left. A session opens in place and shows its board and everything made from it, each thing as a small picture of itself: notes are a sheet, cards a stack, a podcast has its sleeve. The pictures of boards are drawn from the stored lesson, never from screenshots. One search field looks through everything.
 
 ### During
 **A conversation, not a lecture.** The teacher gives the core in a few sentences and asks what is needed. The answer changes the plan. With a file, the talk begins while the pages are still being read.
 
-The orb moves down to the edge and becomes 84 px: the same object travelling, not a new one. Above it, the current sentence as a caption, spoken words in ink and coming words in grey. To its sides quiet buttons: microphone, pen, picture, type, add material, study kit. While the student speaks, the orb grows and its outline follows three bands of the voice. Top left the mark and the lesson's name. Top right language and study kit. On the left edge short ticks for the sections of the lesson, with names on hover. After three seconds without the mouse everything but orb and caption fades to 0.
+The orb moves down to the edge and becomes 76 px: the same object travelling, not a new one. Above it, the current sentence as a caption, spoken words in ink and coming words in grey. To its sides quiet buttons: microphone, pen, picture, type, add material, study kit. While the student speaks, the orb grows to 124 px and its outline follows three bands of the voice. One bar at the top holds the mark, the lesson's name, the credit that is left, day and night, settings and language. In the Windows app it is the title bar. On the left edge short ticks for the sections of the lesson, with names on hover. After three seconds without the mouse everything but orb and caption fades to 0.
 
 ### After
 The view moves out until the whole board is visible. The orb says one sentence. The study kit slides in from the right with notes and cards already there.
@@ -85,25 +85,25 @@ Tap space: microphone on or off. Hold space: talk (for noisy rooms). Ctrl, Shift
 
 ## 6. The board
 
-- Panels sit side by side, 1120 x 720 board units, like a long blackboard. Two columns, 56 units of air between blocks.
-- Titles 44, text 26, labels 22 board units. Nothing smaller than 18, so everything is readable at normal zoom.
-- One main idea per panel. A new idea gets a new panel.
-- **A drawing makes a point.** Its form follows the thought: a cycle for what returns, a balance for what weighs, a path for what travels. Boxes in a row are the last choice.
+- A board is as large as a screen, 1640 x 740 board units in three columns, and is read like a magazine: down a column, then on to the next. Large drawings stand across two or three columns. Thin lines separate columns and sections. A title never stands alone; it goes along with its drawing.
+- Titles 38, text 25, labels 22 board units. Nothing smaller than 18, so everything is readable at normal zoom.
+- One main idea per section, with a mix of drawing, passage and points.
+- **A drawing makes a point.** Its form follows the thought: a cycle for what returns, a balance for what weighs, a path for what travels. Processes and relations are Mermaid diagrams in the interface's own typeface and colours.
 - **Things look like themselves.** Eighty small ink drawings (sun, eye, cell, coins ...) stand where a box with a word would stand.
 - Lines are brush strokes: they swell, thin out and never quite close. Nodes sit a little off the grid and arrows swoop.
 - Colour is a loose wash that does not meet its outline. Shadows are hatched.
 - The pen tip is visible while it writes: a small dot in the pen's colour. No drawn hand.
 - Pictures have no frame. A caption by hand and their maker in small type stand below. They appear like a print in its bath, from faint to clear.
 - The student can add pictures from the web or the device, or have one drawn, and move, resize and remove any of them.
-- What is being talked about gets a highlighter stroke that fades after the sentence.
+- What is being talked about gets a mark that suits it: a line under words, a ring or a box around a part of a drawing.
 
 ## 7. Study kit
 
-Five parts: **Notes, Cards, Quiz, Podcast, Sources.** During a lesson they are in a drawer of 440 px beside the board. From the library they open as a page of their own, with one column that is good to read and a way to the board.
+Five parts: **Notes, Cards, Quiz, Podcast, Sources.** During a lesson they are in a drawer of 520 px beside the board. From the library they open as a page of their own, with the parts and their state at the left. What one can do with a part (translate, download) always stands above it.
 
 - **Notes** are typeset, not handwritten, with the board's drawings placed inside. Clicking a paragraph plays that part of the lesson.
 - **Cards** come in four kinds: a question with a small drawing, a gap, a drawing from the board with one word under a dab of yellow, and a picture. Each has one strong colour that always stays its own. They lie in a pile, turn with a short 3D flip, and can be thrown to the right (known) or left (again).
-- **Podcast** on the land colour. Two birds sit on a wire; the voice makes it swing, low tones in long waves and high ones in short, strongest beside the bird that speaks. Below, the words in display type, filled as they are spoken. A line can be clicked. The whole recording is the bar for jumping.
+- **Podcast** is a player: a sleeve with the drawing of the lesson on its own colour, a line divided into parts on which one can jump, ten seconds back and forward, the parts as a list, and what can be heard next. The text stands beside it at 16 px, and the words darken as they are spoken.
 - **Quiz**: one question at a time, with letters A to D and a ring that burns down (30 s for a choice, 20 s for true or false, 45 s for an order; it can be turned off). Green and red are always joined by a tick or a cross. A wrong answer says what is mistaken in it, then what is right.
 - **Sources**: page or site, what was taken from it, and who made each picture.
 - **Practise** takes the waiting cards of all lessons, one after another, with a thin line for how far one is.

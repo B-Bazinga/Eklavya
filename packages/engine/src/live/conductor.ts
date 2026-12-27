@@ -77,6 +77,8 @@ export function handTime(mark: Mark): number {
     case "diagram": case "cycle": case "sketch": return "text" in mark && mark.text ? 0.4 : 0.05;
     case "timeline": return 0.7;
     case "divider": return 0.25;
+    case "mermaid": return 0.5;
+    case "show": return 0.55;
     default: return 0.45;
   }
 }

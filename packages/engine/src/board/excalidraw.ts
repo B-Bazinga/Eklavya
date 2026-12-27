@@ -1,10 +1,10 @@
-import type { Pen } from "../chalk/types";
+import type { Drawn, Pen } from "../chalk/types";
 import type { Drawing, Item, Point } from "./layout";
 
 const COLORS: Record<Pen, string> = { ink: "#14201d", peacock: "#0b6e86", leaf: "#2f7d4f", turmeric: "#a56b00", sindoor: "#c2412d", jamun: "#6b3fa0" };
 
 /** The board as an Excalidraw file, every part of it editable. */
-export function toExcalidraw(drawings: Drawing[], /** A pictogram as a data address. */ art?: (name: string) => string | null): string {
+export function toExcalidraw(drawings: Drawing[], /** A pictogram as a data address. */ art?: (name: string) => string | null, /** A mermaid diagram as a data address. */ chart?: (d: Drawn) => string | null): string {
   let n = 0;
   const files: Record<string, object> = {};
   const base = (type: string, pen: Pen, x: number, y: number, width: number, height: number, group: string, more: object) => ({
@@ -40,6 +40,15 @@ export function toExcalidraw(drawings: Drawing[], /** A pictogram as a data addr
         if (!src) return [];
         files[i.name] = { id: i.name, mimeType: "image/svg+xml", dataURL: src, created: 1 };
         return base("image", "ink", i.box.x, i.box.y, i.box.w, i.box.h, group, { fileId: i.name, status: "saved", scale: [1, 1] });
+      }
+      case "part": return [];
+      case "frame": return base("rectangle", i.pen, i.box.x, i.box.y, i.box.w, i.box.h, group, { strokeWidth: 3, roundness: { type: 3 } });
+      case "chart": {
+        const src = chart?.(i.drawn);
+        if (!src) return [];
+        const id = `c${n}`;
+        files[id] = { id, mimeType: "image/svg+xml", dataURL: src, created: 1 };
+        return base("image", "ink", i.box.x, i.box.y, i.box.w, i.box.h, group, { fileId: id, status: "saved", scale: [1, 1] });
       }
       case "image": {
         const id = `f${n}`;

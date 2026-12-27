@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { startStandin, type Standin } from "../../../tools/standin/server.ts";
-import { ChalkReader, Layout, PANEL, askJson, toTex, makeDetails, streamChat, translateNotes, type Metered, type Notes } from "../src/index";
+import { ChalkReader, Layout, PAGE, askJson, toTex, makeDetails, streamChat, translateNotes, type Metered, type Notes } from "../src/index";
 import { instructions } from "../src/harness/teacher";
 import { fit, parseLoose, shapeOf } from "../src/sarvam/shape";
 import { tokens } from "../src/sarvam/meter";
@@ -23,11 +23,13 @@ test("a long passage is kept whole and finds room on the board", () => {
   expect(all).toContain("- a point with x");
   const layout = new Layout(measure);
   let end = 0;
+  let column = 0;
   for (const m of marks) {
     const d = layout.place(m)!;
+    if (d.box.x !== column) [column, end] = [d.box.x, 0];
     expect(d.box.y).toBeGreaterThanOrEqual(end);
     end = d.box.y + d.box.h;
-    expect(d.box.h).toBeLessThanOrEqual(PANEL.h);
+    expect(d.box.h).toBeLessThanOrEqual(PAGE.h);
   }
 });
 

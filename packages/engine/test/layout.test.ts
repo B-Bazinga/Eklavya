@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChalkReader, compile, flow, Layout, spread, readStroke, textOf, toExcalidraw, overlaps, withParts, PANEL, type Box, type Drawing, type Mark } from "../src";
+import { ChalkReader, compile, flow, Layout, spread, readStroke, textOf, toExcalidraw, overlaps, withParts, PAGE, type Box, type Drawing, type Mark } from "../src";
 
 const measure = {
   text: (t: string, size: number, bold?: boolean) => t.length * size * (bold ? 0.52 : 0.48),
@@ -25,13 +25,9 @@ function collisions(marks: Mark[], drawings: Map<string, Drawing>) {
   }));
   return hits;
 }
-const wide = (b: Box) => b.x >= -1 && b.x + b.w <= PANEL.w + 1;
-/** Everything of a panel lies above everything of the next one. */
-function apart(drawings: Map<string, Drawing>) {
-  const ends: [number, number][] = [];
-  for (const { panel, box } of drawings.values()) ends[panel] = [Math.min(ends[panel]?.[0] ?? Infinity, box.y), Math.max(ends[panel]?.[1] ?? 0, box.y + box.h)];
-  return ends.slice(1).every(([top], i) => top > ends[i]![1] + 10 && top < ends[i]![1] + 100);
-}
+const wide = (b: Box) => b.x >= -1 && b.x + b.w <= PAGE.w + 1;
+/** Everything stands on its page, and pages lie below each other. */
+const onPage = (d: Drawing) => d.box.y >= d.page * (PAGE.h + PAGE.gap) - 14 && d.box.y + d.box.h <= d.page * (PAGE.h + PAGE.gap) + PAGE.h + 40;
 
 const FULL = `@panel "Where the energy comes out"
 @note "One glucose is broken in three stages, and most of the energy comes out in the last one."
@@ -61,12 +57,14 @@ describe("layout", () => {
     for (const [id, d] of drawings) expect(wide(d.box), id).toBe(true);
   });
 
-  it("starts another panel when one is full", () => {
+  it("fills the columns of a page before it starts another", () => {
     const { marks, drawings, layout } = draw('@panel "Long"\n' + Array.from({ length: 40 }, (_, i) => `@note "Sentence number ${i} says something about the subject at some length."`).join("\n"));
-    expect(layout.panels).toBeGreaterThan(1);
+    expect(layout.pages).toBeGreaterThan(1);
+    expect(layout.panels).toBe(1);
+    expect(new Set([...drawings.values()].filter((d) => d.page === 0).map((d) => Math.round(d.box.x / 100))).size).toBe(3);
     expect(collisions(marks, drawings)).toEqual([]);
     for (const d of drawings.values()) expect(wide(d.box)).toBe(true);
-    expect(apart(drawings)).toBe(true);
+    for (const d of drawings.values()) expect(onPage(d)).toBe(true);
   });
 
   it("never moves what is already there", () => {
@@ -141,7 +139,7 @@ describe("layout", () => {
 @plot "x^2 - 2x" -2..4 "y = x² − 2x"`);
     expect(drawings.size).toBe(marks.length);
     expect(collisions(marks, drawings)).toEqual([]);
-    expect(PANEL.w).toBe(1120);
+    for (const d of drawings.values()) expect(onPage(d)).toBe(true);
   });
 
   it("draws what is added to a diagram later below it", () => {
@@ -150,7 +148,7 @@ describe("layout", () => {
     reader.restore(marks);
     const late = [...reader.feed('@node c "C"\n@edge b c "then"\n')].flatMap((l) => (l.type === "mark" ? [l.mark] : []));
     const [c, arrow] = late.map((m) => layout.place(m)!);
-    expect(c!.box.y).toBeGreaterThan(drawings.get("b")!.box.y + drawings.get("b")!.box.h);
+    expect(c!.box.y + 1000 * c!.box.x).toBeGreaterThan(drawings.get("b")!.box.y + drawings.get("b")!.box.h);
     expect(arrow!.items.some((i) => i.t === "text")).toBe(true);
   });
 

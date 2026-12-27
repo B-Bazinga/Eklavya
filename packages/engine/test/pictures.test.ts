@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import { startStandin, type Standin } from "../../../tools/standin/server.ts";
-import { ChalkReader, Layout, PANEL, choosePicture, readPictures, toExcalidraw } from "../src";
+import { ChalkReader, Layout, PAGE, choosePicture, readPictures, toExcalidraw } from "../src";
 
 const measure = { text: (t: string, size: number) => t.length * size * 0.48, math: (tex: string) => ({ w: tex.length * 13, h: 40 }) };
 const photo = { src: "data:image/jpeg;base64,AAAA", w: 960, h: 640, credit: "Somebody, CC BY-SA 4.0, Wikimedia Commons" };
@@ -39,7 +39,7 @@ test("a picture after a table becomes smaller and does not move to another panel
   const box = layout.boxOf("evening")!;
   expect(box.panel).toBe(0);
   expect(box.h).toBeGreaterThanOrEqual(240);
-  expect(box.y + box.h).toBeLessThanOrEqual(PANEL.h);
+  expect(box.y + box.h).toBeLessThanOrEqual(PAGE.h);
 });
 
 test("Excalidraw gets the image itself", () => {
@@ -74,6 +74,6 @@ test("marks go around the image, not around the place that was kept for it", () 
   const { layout } = board('@panel "How blood moves"\n@picture heart "human heart" "The heart"');
   const image = layout.picture("heart", { ...photo, w: 400, h: 900 })!.items.find((i) => i.t === "image")!;
   const ring = layout.place({ kind: "circle", id: "c", target: "heart", pen: "sindoor" })!;
-  expect(ring.box.x).toBeCloseTo(image.box.x - 16, 0);
-  expect(ring.box.w).toBeCloseTo(image.box.w + 32, 0);
+  expect(ring.box.x).toBeCloseTo(image.box.x - 8, 0);
+  expect(ring.box.w).toBeCloseTo(image.box.w + 16, 0);
 });

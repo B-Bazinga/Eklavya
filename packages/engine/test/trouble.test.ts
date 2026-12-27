@@ -78,9 +78,9 @@ describe("the student", () => {
     const judged: (() => void)[] = [];
     const prompts: string[] = [];
     const fetch: Route["fetch"] = async (url, init) => {
-      const body = JSON.parse(String(init!.body)) as { messages?: { content: string }[]; response_format?: unknown };
+      const body = JSON.parse(String(init!.body)) as { messages?: { content: string }[] };
       if (url.endsWith("systemone")) return new Promise((r) => { judged.push(() => r(json({ answers: { kind: { choice: "question", confidence: 1 } } }))); });
-      if (body.response_format) return json({}, 400);
+      if (/one JSON object "/.test(body.messages?.[0]?.content ?? "")) return json({}, 400);
       prompts.push(body.messages!.at(-1)!.content);
       return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: "> A long sentence that is being said.\n> And one more after it.\n" } }] })}\n\ndata: [DONE]\n\n`);
     };

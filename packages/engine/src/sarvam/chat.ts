@@ -1,3 +1,5 @@
+import { chatCost, kindOfModel, tokens } from "./meter";
+import { fit, parseLoose, shapeOf } from "./shape";
 import { SarvamError, post, type Route } from "./route";
 
 export type Message = { role: "system" | "user" | "assistant"; content: string };
@@ -7,7 +9,7 @@ export type ChatOptions = {
   messages: Message[];
   maxTokens?: number;
   temperature?: number;
-  effort?: "low" | "medium" | "high";
+  effort?: "low" | "high" | "max";
   signal?: AbortSignal;
   onUsage?(usage: Usage): void;
   /** The answer was longer than allowed, so its last line is not whole. */
@@ -51,37 +53,67 @@ export async function* streamChat(route: Route, o: ChatOptions): AsyncGenerator<
 }
 
 async function* words(route: Route, o: ChatOptions, alive: () => void): AsyncGenerator<string> {
+  const began = performance.now();
+  let first = 0;
+  let written = "";
+  let used: Usage | null = null;
   const res = await post(route, "/v2/chat/completions", {
     model: o.model, messages: o.messages, stream: true, stream_options: { include_usage: true },
     max_tokens: o.maxTokens ?? 1600, temperature: o.temperature ?? 0.5,
     ...(o.effort && { reasoning_effort: o.effort }),
   }, o.signal);
   if (!res.body) throw new SarvamError("network", "Empty answer");
-  for await (const data of events(res.body)) {
+  try { for await (const data of events(res.body)) {
     alive();
     if (data === "[DONE]") return;
     let part: { choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[]; usage?: Usage | null; error?: { message?: string } };
     try { part = JSON.parse(data); } catch { continue; }
     if (part.error) throw new SarvamError("busy", part.error.message ?? "The model stopped");
-    if (part.usage) o.onUsage?.(part.usage);
+    if (part.usage) used = part.usage;
     const text = part.choices?.[0]?.delta?.content;
-    if (text) yield text;
+    if (text) {
+      first ||= Math.round(performance.now() - began);
+      written += text;
+      yield text;
+    }
     if (part.choices?.[0]?.finish_reason === "length") o.onCut?.();
+  } } finally {
+    // Whoever stops listening before the end never hears what it cost, so that is estimated.
+    const u: Usage = used ?? { prompt_tokens: tokens(o.messages.map((m) => m.content).join("\n")), completion_tokens: tokens(written) };
+    o.onUsage?.(u);
+    route.meter?.({ kind: kindOfModel(o.model), what: `/v2/chat/completions ${o.model}`, rupees: chatCost(o.model, u.prompt_tokens, u.completion_tokens), ms: first });
   }
 }
 
-/** One answer in a fixed shape. */
+/** Writes and plans. It does not think first, and that makes it dependable: `sarvam-105b` can use up its whole allowance with thoughts and say nothing. */
+export const WRITER = "sarvam-105b-conversations";
+/** Steps in when the writer's answer cannot be used, or its room of 32,000 tokens is too small. */
+export const RESERVE = "glm5.3-flash";
+/** The model for a text of this size. */
+export const writerFor = (messages: Message[], maxTokens: number) => (tokens(messages.map((m) => m.content).join("\n")) + maxTokens > 31_000 ? RESERVE : WRITER);
+
+/** One answer in a fixed shape. When it is broken, the other model is asked. */
 export async function askJson<T>(route: Route, o: ChatOptions & { name: string; schema: object }): Promise<T> {
+  try {
+    return await askOnce<T>(route, o);
+  } catch (e) {
+    if (o.signal?.aborted || o.model === RESERVE || !(e instanceof SarvamError) || (e.kind !== "refused" && e.kind !== "busy")) throw e;
+    return askOnce<T>(route, { ...o, model: RESERVE, effort: "low" });
+  }
+}
+
+async function askOnce<T>(route: Route, o: ChatOptions & { name: string; schema: object }): Promise<T> {
+  const [first, ...others] = o.messages;
+  const asked = `${first!.content}\nAnswer with one JSON object "${o.name}" and nothing else, in this shape: ${shapeOf(o.schema)}`;
   const res = await post(route, "/v2/chat/completions", {
-    model: o.model, messages: o.messages, max_tokens: o.maxTokens ?? 3000, temperature: o.temperature ?? 0.3,
+    model: o.model, messages: [{ ...first!, content: asked }, ...others], max_tokens: o.maxTokens ?? 3000, temperature: o.temperature ?? 0.3,
     ...(o.effort && { reasoning_effort: o.effort }),
-    response_format: { type: "json_schema", json_schema: { name: o.name, schema: o.schema, strict: true } },
   }, o.signal);
   const answer = await res.json() as { choices?: { message?: { content?: string | null } }[]; usage?: Usage };
   if (answer.usage) o.onUsage?.(answer.usage);
   const text = answer.choices?.[0]?.message?.content ?? "";
   try {
-    return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as T;
+    return fit(o.schema, parseLoose(text)) as T;
   } catch {
     throw new SarvamError("refused", "The answer was not in the asked shape");
   }

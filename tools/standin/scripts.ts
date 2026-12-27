@@ -75,16 +75,14 @@ export const PLAN = {
 /** Answers in a fixed shape, by the name of the shape. */
 export const SHAPES: Record<string, unknown> = {
   lesson_plan: PLAN,
-  sketch: {
-    shapes: [
-      { kind: "area", points: [[290, 70], [410, 290], [170, 290]], pen: "peacock", text: "" },
-      { kind: "line", points: [[30, 210], [225, 190]], pen: "ink", text: "" },
-      { kind: "line", points: [[348, 180], [540, 250]], pen: "sindoor", text: "" },
-      { kind: "line", points: [[352, 188], [530, 300]], pen: "leaf", text: "" },
-      { kind: "line", points: [[356, 196], [510, 345]], pen: "jamun", text: "" },
-      { kind: "label", points: [[20, 160], [90, 204]], pen: "ink", text: "White light" },
-      { kind: "label", points: [[440, 180], [480, 228]], pen: "sindoor", text: "Red bends least" },
-      { kind: "label", points: [[330, 372], [500, 334]], pen: "jamun", text: "Violet bends most" },
+  figure: {
+    parts: [
+      { part: "box", at: [0, 0, 0], size: [190, 130, 6], to: [], tone: "paper", label: "" },
+      { part: "roof", at: [80, 40, 6], size: [44, 50, 48], to: [], tone: "glass", label: "Glass prism" },
+      { part: "arrow", at: [4, 66, 24], size: [], to: [[84, 66, 30]], tone: "ink", label: "White light" },
+      { part: "arrow", at: [124, 60, 30], size: [], to: [[184, 34, 24]], tone: "sindoor", label: "Red bends least" },
+      { part: "arrow", at: [124, 66, 28], size: [], to: [[184, 66, 16]], tone: "leaf", label: "" },
+      { part: "arrow", at: [124, 72, 26], size: [], to: [[184, 100, 8]], tone: "jamun", label: "Violet bends most" },
     ],
   },
   notes: {

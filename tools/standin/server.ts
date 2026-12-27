@@ -71,9 +71,10 @@ export function startStandin(o: StandinOptions = {}): Promise<Standin> {
       await sleep(500 * delay);
       return json({ choices: [{ message: { role: "assistant", content: last.includes("Which one shows it") ? "1" : "A photograph of light in the evening sky above the sea." } }], usage });
     }
-    if (body.response_format) {
+    const shape = /one JSON object "(\w+)"/.exec(String(body.messages[0].content))?.[1];
+    if (shape) {
       await sleep(1500 * delay);
-      return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(SHAPES[body.response_format.json_schema.name]) } }], usage });
+      return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(SHAPES[shape]) } }], usage });
     }
     const script = o.script?.(last) ?? (last.startsWith("The student asks") || last.startsWith("Now you have read it") ? OPENING
       : last.startsWith("The student brought") ? MEET

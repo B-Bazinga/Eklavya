@@ -5,9 +5,12 @@ import type { Lesson } from "../live/store";
 
 /** A dab of colour over everything that is written in one part of a drawing. */
 function cover(svg: SVGSVGElement, id: string) {
-  const words = [...svg.querySelectorAll<SVGGElement>(`[data-mark="${CSS.escape(id)}"] text`)];
-  if (!words.length) return;
-  const boxes = words.map((w) => { const b = w.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height] as const; });
+  // A thing in a mermaid diagram is named `diagram.thing`.
+  const [chart, thing] = id.split(".");
+  const words = [...svg.querySelectorAll<SVGGElement>(thing ? `[data-mark="${CSS.escape(chart!)}"] [data-part="${CSS.escape(thing)}"] text` : `[data-mark="${CSS.escape(id)}"] text`)];
+  const to = svg.getScreenCTM()?.inverse();
+  if (!words.length || !to) return;
+  const boxes = words.map((w) => { const b = w.getBoundingClientRect(); const [p, q] = [new DOMPoint(b.left, b.top).matrixTransform(to), new DOMPoint(b.right, b.bottom).matrixTransform(to)]; return [p.x, p.y, q.x, q.y] as const; });
   const [x, y, r, b] = [Math.min(...boxes.map((n) => n[0])) - 14, Math.min(...boxes.map((n) => n[1])) - 5, Math.max(...boxes.map((n) => n[2])) + 14, Math.max(...boxes.map((n) => n[3])) + 5];
   const [w, h] = [r - x, b - y];
   const make = (name: string, all: Record<string, string | number>, into: Element) => { const e = document.createElementNS("http://www.w3.org/2000/svg", name); for (const [k, v] of Object.entries(all)) e.setAttribute(k, String(v)); return into.appendChild(e); };

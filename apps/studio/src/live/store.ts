@@ -18,7 +18,7 @@ export type Lesson = {
   id: string; title: string; question: string; language: Language; created: number; updated: number;
   /** Length of the voice, in seconds. */
   seconds: number;
-  beats: StoredBeat[]; sketches: Record<string, Sketch>; strokes: PenStroke[]; /** The panels stand below each other, as they do since version 0.8. */ downward?: boolean; sources: Source[]; material: string | null;
+  beats: StoredBeat[]; sketches: Record<string, Sketch>; strokes: PenStroke[]; /** Its strokes and moved pictures belong to pages with three columns, as they do since version 0.9. */ pages?: true; /** What was drawn on it before. */ before?: { strokes: PenStroke[]; moves?: Record<string, Move> }; sources: Source[]; material: string | null;
   pictures?: Record<string, LessonPicture>;
   /** Where the student put pictures and drawings. */
   moves?: Record<string, Move>;

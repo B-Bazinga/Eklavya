@@ -26,16 +26,14 @@ const WRITTEN: Written[] = [
 @note "The colour is a structure, not a dye" peacock
 @panel "How a structure makes a colour"
 > Every thin branch holds tiny rods of melanin, stacked in a regular grid.
-@diagram grid 3x2 "Light meets the grid"
-@node light "White light" 1,1 icon:sun turmeric big
-@node rods "Grid of rods" 2,1 round peacock
-@edge light rods
-> At each layer, a little of the light turns back.
-@node back "Blue comes back" 3,1 icon:eye peacock big
-@edge rods back "waves in step" peacock
+@mermaid grid "Light meets the grid"
+flowchart TD
+light([White light]):::turmeric --> rods[[Grid of rods]]:::ink
+rods -->|waves in step| back(Blue comes back):::peacock
+rods -.->|out of step| gone[Others cancel]:::sindoor
+@end
+> White light falls on the grid. At each layer, a little of the light turns back.
 > Waves that fit the distance between the layers come back in step and add up. The others cancel out.
-@node gone "Others cancel" 2,2 cloud sindoor
-@edge rods gone "" sindoor dashed
 @bullet "In step: bright" leaf
 @bullet "Out of step: gone" sindoor
 > The distance decides the colour. A little wider, and blue becomes green.
@@ -73,17 +71,16 @@ const WRITTEN: Written[] = [
 @panel "Why the sky is blue"
 > Sunlight looks white, but it is every colour travelling together.
 @note "Sunlight: all colours mixed"
-> On its way to your eye it has to get through the air.
-@diagram way 3x2
-@node sun "Sun" 1,1 icon:sun turmeric big
-@node air "Air molecules" 2,1 icon:wind peacock
-@node eye "Your eye" 3,2 icon:eye ink big
-@edge sun air "white light"
-> Those tiny molecules push light sideways. We call that scattering.
-@heading "Scattering" peacock
-@underline air
-> Blue light is pushed around far more than red, so it reaches you from every part of the sky.
-@edge air eye "blue, from everywhere" peacock
+> On its way from the sun to your eye it has to get through the air.
+@mermaid way "What happens on the way"
+flowchart TD
+sun([Sun]):::turmeric -->|white light| air(Air molecules):::peacock
+air -->|blue, pushed everywhere| eye[Your eye]:::leaf
+air -->|red, nearly straight| past[Flies past you]:::sindoor
+@end
+> Those tiny air molecules push light sideways. We call that scattering.
+> Blue light is pushed around far more than red, so it reaches your eye from every part of the sky.
+> The red light simply flies past you.
 @bullet "Blue: short wave, scattered a lot" peacock
 @bullet "Red: long wave, goes nearly straight" sindoor
 @panel "How strong is the effect?"
@@ -138,12 +135,12 @@ const WRITTEN: Written[] = [
 @bullet "खट्टापन = lactic acid" sindoor
 @panel "पतला दूध गाढ़ा क्यों हो जाता है?"
 > अब acid दूध के protein पर असर करता है। Casein के गोले आपस में जुड़ने लगते हैं।
-@diagram net 3x1
-@node free "अलग-अलग casein" 1,1 circle peacock
-@node acid "Acid" 2,1 cloud sindoor
-@node mesh "Protein का जाल" 3,1 round peacock
-@edge free acid
-@edge acid mesh "जुड़ते हैं"
+@mermaid net "Acid क्या करता है"
+flowchart TD
+free([अलग-अलग casein]):::ink -->|साथ में| join(जुड़ने लगते हैं):::peacock
+acid[Acid]:::sindoor --> join
+join --> mesh[Protein का जाल]:::leaf
+@end
 > उनका जाल पानी को पकड़ लेता है, और दूध जम जाता है।
 @note "जाल पानी को पकड़ता है" peacock
 > ठंड में bacteria सुस्त हो जाते हैं। इसलिए सर्दियों में बर्तन को कंबल में लपेटते हैं।
@@ -193,7 +190,7 @@ function build(w: Written): Lesson {
   const quiz: QuizItem[] = w.quiz.map(({ says, ...q }) => ({ ...q, beat: beat(says) }));
   const now = Date.now();
   return {
-    id: w.id, title: w.title, question: w.question, language: w.language, created: now, updated: now, seconds: at, beats, sketches: {}, strokes: [], downward: true, sources: [], material: null, example: true,
+    id: w.id, title: w.title, question: w.question, language: w.language, created: now, updated: now, seconds: at, beats, sketches: {}, strokes: [], pages: true, sources: [], material: null, example: true,
     pictures: Object.fromEntries(Object.entries(w.pictures ?? {}).map(([k, { file: _, ...about }]) => [k, about])),
     memory: [{ role: "user", content: `The student asks: ${w.question}` }, { role: "assistant", content: w.script.trim() }], plan: null, left: [],
     kit: { language: w.language, notes, quiz, cards: w.cards.map(([kind, front, back, says, doodle], i) => newCard({ kind, front, back, beat: beat(says), ...(doodle && { doodle }) }, `${w.id}-${i}`)) },

@@ -1,5 +1,6 @@
 import { BeatMaker, ChalkReader, Conductor, Layout, guess, spread, type Beat, type Mark, type Output, type Picture, type Sketch } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
+import { drawAll } from "../board/mermaid";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 
@@ -38,6 +39,7 @@ export class Stage {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private started = false;
   private next = 0;
+  private turn = 0;
 
   constructor(private svg: SVGSVGElement, private script: string, private sketches: Record<string, Sketch> = {}, private crop = 0, private pictures: Record<string, Picture> = {}, private insets = { top: 14, right: 20, bottom: 20, left: 20 }) {
     [this.view, this.layout] = this.clean();
@@ -55,9 +57,10 @@ export class Stage {
         if (p) this.view.add(p, start + 0.4, 1.8);
       },
       done: () => {
+        this.view.reveal();
         this.set({ orb: "idle", over: true });
         // A phone shows half a board at a time; what was drawn is the half to end with.
-        const drawn = this.svg.clientWidth < 700 && this.view.drawings.filter((d) => d.box.x > 500 && d.items.length).at(0);
+        const drawn = this.svg.clientWidth < 700 && this.view.drawings.filter((d) => d.art && d.items.length).at(0);
         if (drawn) this.view.visit(drawn.box);
       },
     });
@@ -120,7 +123,8 @@ export class Stage {
     this.clock.resume();
     this.clean();
     this.set({ text: "", over: false, orb: "thinking" });
-    this.add(beatsOf(this.script, this.next));
+    const beats = beatsOf(this.script, this.next), turn = ++this.turn;
+    void drawAll(beats.flatMap((b) => b.marks)).then(() => { if (turn === this.turn) this.add(beats); });
   }
 
   private add(beats: Beat[]) {

@@ -1,7 +1,8 @@
-import { PANEL, moved, type Box, type Drawing, type Item, type Move, type Pen, type Point } from "@eklavya/engine";
+import { PAGE, columnX, moved, type Box, type Drawing, type Item, type Move, type Pen, type Point } from "@eklavya/engine";
 import gsap from "gsap";
 import { doodle } from "./doodles";
 import { brush, byHand, frame, wash, type Inked } from "./hand";
+import { clean } from "./mermaid";
 import { boardPicture } from "./picture";
 import { renderMath } from "./measure";
 import type { PenStroke } from "../live/store";
@@ -57,9 +58,9 @@ export class BoardView {
   following = true;
   onFollow?: (following: boolean) => void;
   /** Space taken by the interface at each side of the board, in pixels. */
-  insets = { top: 84, right: 48, bottom: 216, left: 92 };
-  /** The same on narrow screens, which have no list of sections at the left. */
-  narrow = { top: 76, right: 16, bottom: 190, left: 16 };
+  insets = { top: 24, right: 44, bottom: 138, left: 44 };
+  /** The same on narrow screens, which have less room. */
+  narrow = { top: 16, right: 16, bottom: 170, left: 16 };
 
   constructor(readonly svg: SVGSVGElement, private clock: () => number) {
     svg.replaceChildren();
@@ -69,7 +70,7 @@ export class BoardView {
     this.over = make("g", {}, this.root);
     this.student = make("g", {}, this.root);
     this.tip = make("circle", { r: 5, opacity: 0 }, this.root);
-    this.look(this.page(0), 0);
+    this.look(this.sheet(0), 0);
   }
 
   // ---- drawing -----------------------------------------------------------
@@ -86,6 +87,7 @@ export class BoardView {
       this.active.push({ strokes, total: strokes.reduce((a, s) => a + s.weight, 0) || 1, start, duration, pen: pen?.pen ?? "ink" });
     }
     this.boxes.push(d.box);
+    if (instant) this.reveal(d.id);
     if (follow && this.following && d.items.length) this.follow(d, instant ? 0 : 0.9);
   }
 
@@ -126,26 +128,28 @@ export class BoardView {
     return boardPicture(this.root, this.everything());
   }
 
-  /** Where a panel lies on the long page, and how far down it goes. */
-  page(panel: number): Box {
-    const mine = this.drawings.filter((d) => d.panel === panel);
-    if (!mine.length) return { x: 0, y: 0, w: PANEL.w, h: PANEL.h };
-    const y = Math.min(...mine.map((d) => d.box.y));
-    return { x: 0, y, w: PANEL.w, h: Math.max(PANEL.h * 0.45, ...mine.map((d) => { const b = this.boxNow(d); return b.y + b.h + 20 - y; })) };
+  /** A whole page. */
+  sheet(page: number): Box { return { x: 0, y: page * (PAGE.h + PAGE.gap), w: PAGE.w, h: PAGE.h }; }
+  /** The page on which a section begins. */
+  pageOf(panel: number) { return this.drawings.find((d) => d.panel === panel)?.page ?? 0; }
+  /** What a section covers. */
+  section(panel: number): Box {
+    const mine = this.drawings.filter((d) => d.panel === panel && d.page === this.pageOf(panel));
+    if (!mine.length) return this.sheet(0);
+    const all = mine.map((d) => this.boxNow(d));
+    const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
+    return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y };
   }
 
-  /** A copy of what is on one panel, to be put somewhere else. */
-  copyOf(panel: number): { nodes: Node[]; box: Box } | null {
-    const mine = this.drawings.filter((d) => d.panel === panel);
-    const drawn = mine.filter((d) => d.box.x > 500 || d.box.w > 700);
-    if (!drawn.length) return null;
-    const ids = new Set(drawn.map((d) => d.id));
-    const boxes = drawn.map((d) => this.boxNow(d));
-    const x = Math.min(...boxes.map((b) => b.x));
-    const y = Math.min(...boxes.map((b) => b.y));
-    const box = { x: x - 12, y: y - 12, w: Math.max(...boxes.map((b) => b.x + b.w)) - x + 24, h: Math.max(...boxes.map((b) => b.y + b.h)) - y + 24 };
-    const nodes = [...this.over.children].filter((g) => ids.has(g.getAttribute("data-mark") ?? "")).map((g) => g.cloneNode(true));
-    return { nodes, box };
+  /** A copy of the drawings of a section, to be put somewhere else: each by itself, with its frame. */
+  copiesOf(panel: number): { nodes: Node[]; box: Box }[] {
+    const main = this.drawings.filter((d) => d.panel === panel && d.art && d.items.length && ["chart", "image", "code"].some((t) => d.items.some((i) => i.t === t)) || d.panel === panel && d.art && d.box.h > 190);
+    return main.map((m) => {
+      const b = this.boxNow(m);
+      const inside = this.drawings.filter((d) => d.panel === panel && d.art && d.box.x >= m.box.x - 12 && d.box.y >= m.box.y - 12 && d.box.x + d.box.w <= m.box.x + m.box.w + 12 && d.box.y + d.box.h <= m.box.y + m.box.h + 12);
+      const ids = new Set(inside.map((d) => d.id));
+      return { box: { x: b.x - 12, y: b.y - 12, w: b.w + 24, h: b.h + 24 }, nodes: [...this.over.children].filter((g) => ids.has(g.getAttribute("data-mark") ?? "")).map((g) => g.cloneNode(true)) };
+    }).filter((c, i, all) => !all.some((o, k) => k !== i && c.box.x >= o.box.x && c.box.y >= o.box.y && c.box.x + c.box.w <= o.box.x + o.box.w && c.box.y + c.box.h <= o.box.y + o.box.h && (o.box.w * o.box.h > c.box.w * c.box.h || k < i)));
   }
 
   /** Makes a still picture of it that fits into any frame. */
@@ -188,13 +192,17 @@ export class BoardView {
 
   private item(item: Item, group: SVGGElement, seed: number): Stroke[] {
     switch (item.t) {
+      case "chart": return [this.chart(item, group)];
+      case "part": return [this.part(item)];
+      case "frame": return this.frameAround(item, group);
       case "text":
         return [this.text(item, group)];
       case "line":
         // Rules and strokes of a shadow are quick, and nobody looks at them one by one.
-        if (item.quiet || item.light) return [this.path(`M${item.points.map((q) => q.join(" ")).join("L")}`, item.pen, item.width, group, item)];
+        if (item.quiet || item.light || (item.clean && item.points.length < 6)) return [this.path(`M${item.points.map((q) => q.join(" ")).join("L")}`, item.pen, item.width, group, item)];
         return [this.inked(item.clean ? item.points.map(([x, y]): Inked => [x, y, 0.5]) : byHand(item.points, seed, { curved: item.curved }), item.pen, item.width * 1.45, group, item.dashed)];
       case "shape": {
+        if (item.clean) return this.card(item, group);
         const around = frame(item.shape, item.box, seed);
         const [wet, line] = [this.wash(wash(around, seed, Math.min(6, item.box.h * 0.12)), item.pen, group), this.inked(byHand(around, seed, { curved: item.shape === "circle" || item.shape === "cloud" }), "ink", 3, group)];
         return [line, wet];
@@ -245,6 +253,7 @@ export class BoardView {
       case "image": {
         const { x, y, w, h } = item.box;
         const el = make("image", { x, y, width: w, height: h, href: item.src, preserveAspectRatio: "xMidYMid slice", role: "img", "aria-label": item.text }, group);
+        el.style.clipPath = "inset(0 round 10px)";
         // It appears like a print in its bath: everywhere at once, from faint to clear.
         return [{ weight: 900, show: (p) => { el.style.opacity = String(Math.min(1, p * 1.05)); el.style.filter = p >= 1 ? "" : `saturate(${p}) brightness(${1.35 - 0.35 * p})`; } }];
       }
@@ -259,6 +268,74 @@ export class BoardView {
         return [...frame, { weight: item.text.length * 9, show: (p) => { div.style.clipPath = `inset(0 0 ${100 - Math.ceil(p * lines) / lines * 100}% 0)`; } }];
       }
     }
+  }
+
+  /** A card with even lines. */
+  private card(item: Extract<Item, { t: "shape" }>, group: SVGGElement): Stroke[] {
+    const { x, y, w, h } = item.box;
+    const el = make("rect", { x, y, width: w, height: h, rx: Math.min(14, h / 3), "stroke-width": 1.7, opacity: 0 }, group);
+    const pen = item.pen === "ink" ? "peacock" : item.pen;
+    el.style.fill = `color-mix(in srgb, var(--${pen}) 10%, var(--raised))`;
+    el.style.stroke = `color-mix(in srgb, var(--${pen}) 65%, var(--ground))`;
+    return [{ weight: 160, show: (p) => el.setAttribute("opacity", String(Math.min(1, p * 1.2))) }];
+  }
+
+  // ---- mermaid -------------------------------------------------------------
+
+  private charts = new Map<string, { el: SVGSVGElement; shown: Set<string> }>();
+
+  private chart(item: Extract<Item, { t: "chart" }>, group: SVGGElement): Stroke {
+    const { x, y, w, h } = item.box;
+    // The same diagram can stand on the page several times, and the names in it count for the whole page.
+    const own = /<svg[^>]*?\sid="([^"]+)"/.exec(item.drawn.svg)?.[1];
+    const source = own ? item.drawn.svg.replaceAll(own, `${own}x${++clips}`) : item.drawn.svg;
+    const el = clean(source);
+    for (const [k, v] of Object.entries({ x, y, width: w, height: h })) el.setAttribute(k, String(v));
+    el.style.overflow = "visible";
+    group.append(el);
+    const id = group.getAttribute("data-mark")!;
+    this.charts.set(id, { el, shown: new Set() });
+    const parts = el.querySelectorAll<SVGElement>("[data-part],[data-from]");
+    // At first it can only be guessed; what is talked about becomes clear.
+    for (const e of parts) { e.style.opacity = "0.13"; e.style.transition = "opacity .45s"; }
+    if (parts.length) this.waiting.add(id);
+    return { weight: 100, show: (p) => { el.style.opacity = String(p); } };
+  }
+  /** Diagrams that are not complete yet. */
+  private waiting = new Set<string>();
+
+  private part(item: Extract<Item, { t: "part" }>): Stroke {
+    const { x, y, w, h } = item.box;
+    let done = false;
+    return {
+      weight: 100,
+      show: (p) => {
+        const c = this.charts.get(item.of);
+        if (!c || done || p <= 0) return;
+        done = true;
+        c.shown.add(item.part);
+        for (const e of c.el.querySelectorAll<SVGElement>("[data-part],[data-from]")) {
+          const d = e.dataset;
+          if (d.part ? c.shown.has(d.part) : c.shown.has(d.from!) && c.shown.has(d.to!)) e.style.opacity = "1";
+        }
+      },
+      tip: (p) => [x + w * p, y + h * 0.8],
+    };
+  }
+
+  /** Shows all of a diagram, or of every one: the lesson is over, or it is not being played. */
+  reveal(id?: string) {
+    for (const k of id ? [id] : [...this.waiting]) {
+      if (!this.waiting.delete(k)) continue;
+      for (const e of this.charts.get(k)!.el.querySelectorAll<SVGElement>("[data-part],[data-from]")) e.style.opacity = "1";
+    }
+  }
+
+  private frameAround(item: Extract<Item, { t: "frame" }>, group: SVGGElement): Stroke[] {
+    const { x, y, w, h } = item.box, r = 12;
+    if (!item.corners) return [this.path(`M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}`, item.pen, 3, group, {})];
+    const l = Math.min(34, w / 3, h / 3);
+    return ([[x, y, 1, 1], [x + w, y, -1, 1], [x + w, y + h, -1, -1], [x, y + h, 1, -1]] as const).map(([a, b, dx, dy]) => this.path(`M${a} ${b + dy * l}V${b + dy * r}Q${a} ${b} ${a + dx * r} ${b}H${a + dx * l}`, item.pen, 3.4, group, {}));
   }
 
   private wash(d: string, pen: Pen, group: SVGGElement): Stroke {
@@ -297,6 +374,9 @@ export class BoardView {
   private origin = new Map<string, Box>();
   private chosen: string | null = null;
   private grip: SVGGElement | null = null;
+
+  /** Everything stands where it was drawn. */
+  forget() { this.moves.clear(); }
 
   /** These can be moved by the student: pictures and free drawings. */
   loose(id: string, box: Box) {
@@ -437,21 +517,16 @@ export class BoardView {
 
   private follow(d: Drawing, seconds: number) {
     this.focus = null;
-    const panel = this.page(d.panel);
+    const sheet = this.sheet(d.page);
     const room = this.room();
-    const end = d.box.y + d.box.h;
-    // A whole panel, always at the same size. If something is longer than that, the page moves up while it is drawn.
-    const whole = Math.min(room.w / PANEL.w, room.h / PANEL.h, 1.6);
-    if (whole >= 0.5) {
-      const h = room.h / whole;
-      return this.look({ x: 0, y: Math.max(panel.y, end + 24 - h), w: PANEL.w, h }, seconds);
-    }
+    // A whole page, always at the same place. Nothing moves until the next page begins.
+    if (Math.min(room.w / PAGE.w, room.h / PAGE.h) >= 0.44) return this.look(sheet, seconds);
     // On small screens only the column that is being used.
-    const right = d.box.x + d.box.w / 2 > 500;
-    const column = d.box.w > 700 ? panel : { x: right ? 530 : 0, w: right ? 590 : 540 };
-    const k = Math.min(0.85, room.w / column.w);
-    const h = room.h / k;
-    this.look({ x: column.x, w: column.w, y: Math.max(panel.y, end - h * 0.8), h }, seconds);
+    const wide = d.box.w > 700;
+    const b = wide ? { x: d.box.x, w: d.box.w } : { x: columnX(Math.round(d.box.x / columnX(1))), w: columnX(1) - 40 };
+    const h = (room.h / room.w) * b.w;
+    const end = d.box.y + d.box.h;
+    this.look({ ...b, y: Math.max(sheet.y, Math.min(d.box.y - 20, end + 24 - h)), h }, seconds);
   }
 
   look(b: Box, seconds = 0.9) {
@@ -461,10 +536,9 @@ export class BoardView {
   }
 
   private everything(): Box {
-    if (!this.boxes.length) return this.page(0);
-    const x = Math.min(0, ...this.boxes.map((b) => b.x));
-    const right = Math.max(PANEL.w, ...this.boxes.map((b) => b.x + b.w));
-    return { x, y: 0, w: right - x, h: Math.max(...this.boxes.map((b) => b.y + b.h)) + 20 };
+    const last = Math.max(0, ...this.drawings.map((d) => d.page));
+    const end = Math.max(this.sheet(last).y + PAGE.h * 0.6, ...this.boxes.map((b) => b.y + b.h));
+    return { x: 0, y: 0, w: PAGE.w, h: end + 10 };
   }
 
   /** Shows everything that was drawn, if it can still be read then. */
@@ -481,10 +555,8 @@ export class BoardView {
   visit(b: Box) {
     this.free();
     this.focus = b;
-    // On a phone a whole panel would be too small to read, so its first column comes first.
-    if (b.w > 700 && this.svg.clientWidth < 700) this.look({ x: b.x, y: b.y, w: 590, h: Math.min(b.h, 720) });
-    // What is longer than the window is shown from its beginning.
-    else if (b.h > PANEL.h) this.look({ ...b, h: PANEL.h });
+    // On a phone a whole page would be too small to read, so its first column comes first.
+    if (b.w > 1100 && this.svg.clientWidth < 700) this.look({ x: b.x, y: b.y, w: columnX(1) - 40, h: Math.min(b.h, 760) });
     else this.look(b);
   }
 
@@ -560,7 +632,7 @@ export class BoardView {
     }
     const last = this.drawings.findLast((d) => d.items.length);
     if (last) this.follow(last, 0.9);
-    else this.look(this.page(0));
+    else this.look(this.sheet(0));
   }
 
   /** From the screen to the board. */

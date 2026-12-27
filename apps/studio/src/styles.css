@@ -87,3 +87,24 @@ form input:focus-visible { outline: none; }
 .popup::backdrop { background: rgb(8 16 14 / 0); transition: background 0.18s, overlay 0.18s allow-discrete, display 0.18s allow-discrete; }
 .popup[open]::backdrop { background: rgb(8 16 14 / 0.42); }
 @starting-style { .popup[open] { opacity: 0; transform: translateY(12px) scale(0.985); } .popup[open]::backdrop { background: rgb(8 16 14 / 0); } }
+
+/* Diagrams of mermaid, in the colours of the page. */
+.mermaid {
+  --mermaid-fontFamily: var(--ui); --mermaid-fontSize: 18px; --mermaid-background: var(--ground); --mermaid-dropShadow: none; --mermaid-strokeWidth: 1.7px;
+  --mermaid-mainBkg: color-mix(in srgb, var(--peacock) 9%, var(--raised)); --mermaid-nodeBorder: color-mix(in srgb, var(--peacock) 62%, var(--ground)); --mermaid-primaryBorderColor: var(--peacock);
+  --mermaid-nodeTextColor: var(--ink); --mermaid-textColor: var(--ink); --mermaid-primaryTextColor: var(--ink); --mermaid-titleColor: var(--ink); --mermaid-lineColor: var(--ink-2); --mermaid-arrowheadColor: var(--ink-2);
+  --mermaid-edgeLabelBackground: var(--ground); --mermaid-flowchartEdgeLabelBackground: var(--ground); --mermaid-flowchartEdgeLabelColor: var(--ink-2);
+  --mermaid-actorBkg: color-mix(in srgb, var(--peacock) 9%, var(--raised)); --mermaid-actorBorder: var(--peacock); --mermaid-actorTextColor: var(--ink); --mermaid-actorLineColor: var(--line); --mermaid-signalColor: var(--ink-2); --mermaid-signalTextColor: var(--ink);
+  --mermaid-noteBkgColor: color-mix(in srgb, var(--turmeric) 16%, var(--ground)); --mermaid-noteBorderColor: var(--turmeric); --mermaid-noteTextColor: var(--ink);
+}
+.board .mermaid text { font-family: var(--ui); }
+.mermaid .node.leaf { --_mb: color-mix(in srgb, var(--leaf) 14%, var(--raised)); --_nb: var(--leaf); }
+.mermaid .node.turmeric { --_mb: color-mix(in srgb, var(--turmeric) 15%, var(--raised)); --_nb: var(--turmeric); }
+.mermaid .node.sindoor { --_mb: color-mix(in srgb, var(--sindoor) 13%, var(--raised)); --_nb: var(--sindoor); }
+.mermaid .node.jamun { --_mb: color-mix(in srgb, var(--jamun) 14%, var(--raised)); --_nb: var(--jamun); }
+.mermaid .node.ink { --_mb: var(--raised); --_nb: var(--ink-2); }
+.mermaid .node rect:not([rx]) { rx: 12px; }
+.mermaid .edgeLabel rect { stroke: none; }
+.mermaid .edgeLabel text { font-size: 15.5px; }
+.mermaid .cluster rect { fill: color-mix(in srgb, var(--turmeric) 6%, transparent); stroke: color-mix(in srgb, var(--turmeric) 45%, var(--ground)); stroke-dasharray: 6 5; rx: 16px; }
+.mermaid .cluster-label { fill: var(--turmeric); font-weight: 600; }

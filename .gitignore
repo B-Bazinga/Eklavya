@@ -20,3 +20,4 @@ design/assets/raw/
 # Rust
 target/
 apps/desktop/src-tauri/gen/
+tools/live/*.wav

@@ -6,6 +6,7 @@ import { PACES, desktop, settings, type Ground } from "../live/settings";
 import { forgetJournal } from "../live/journal";
 import { store, type Learner } from "../live/store";
 import { LOW, usage } from "../live/usage";
+import { BoardChoice } from "./BoardStyle";
 import { Icon, IconButton, pill } from "./Icon";
 
 const PARTS = [["Sarvam key", Key01Icon], ["Usage", ChartHistogramIcon], ["Teacher", TeacherIcon], ["Look", Sun03Icon], ["Search", Search01Icon], ["Keyboard", KeyboardIcon], ["Your data", Database01Icon]] as const;
@@ -159,11 +160,13 @@ function Teacher({ room }: { room: Classroom }) {
   const [pace, setPace] = useState<number>(settings.pace);
   const [pictures, setPictures] = useState(settings.pictures);
   const [depth, setDepth] = useState<Depth>(settings.depth);
+  const [board, setBoard] = useState(settings.board);
   return (
     <div className="mt-1">
       <label className="block border-b-[1.5px] border-line py-6"><span className="font-medium">About you</span><span className="block text-[16px] leading-[1.5] text-ink-2">Your class, your exam, what you like. The next lesson is made for that.</span>
         <input defaultValue={settings.about} maxLength={240} placeholder="Class 10, CBSE. I like cricket." onChange={(e) => settings.setAbout(e.target.value)} className={`${field} mt-3 w-full`} /></label>
       <Row name="Detail" note="How far lessons and notes go. From the next lesson on."><Choice label="Detail" value={depth} options={[["Short", "short"], ["Normal", "normal"], ["Thorough", "deep"]]} onChange={(d) => { settings.setDepth(d); setDepth(d); }} /></Row>
+      <div className="border-b-[1.5px] border-line py-6"><p className="font-medium">Notes</p><p className="mb-4 text-[16px] leading-[1.5] text-ink-2">What I write on the board, and later in your study kit. You can also just tell me during a lesson.</p><BoardChoice value={board} onChange={(b) => { room.setBoard(b); setBoard(b); }} /></div>
       <Row name="Language" note="By itself the teacher answers in the language you ask in.">
         <span className="relative flex w-fit items-center"><select aria-label="Language" value={room.state.language ?? ""} onChange={(e) => room.setLanguage((e.target.value || null) as Language | null)} className={`${pill} appearance-none bg-raised !pr-11`}>
           <option value="">As you ask</option>
@@ -206,7 +209,7 @@ function Search() {
   );
 }
 
-const KEYS = [["Any letter", "Start typing"], ["Space", "Start and stop talking. Held: talk while you hold it"], ...(desktop ? [["Ctrl + Shift + E", "Talk from anywhere in Windows"]] : []), ["Escape", "The teacher stops"], ["Ctrl + V", "Put a picture on the board"], ["Delete", "Take the chosen picture off the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card while you practise"], ["Ctrl + .", "Show delays and cost"]];
+const KEYS = [["Any letter", "Start typing"], ["Ctrl + M", "Microphone on and off, also while you type"], ["Space", "The same. Held: talk while you hold it"], ...(desktop ? [["Ctrl + Shift + E", "Talk from anywhere in Windows"]] : []), ["Escape", "The teacher stops"], ["Ctrl + V", "Put a picture on the board"], ["Delete", "Take the chosen picture off the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card while you practise"], ["Ctrl + .", "Show delays and cost"]];
 const Keyboard = () => <dl className="mt-3">{KEYS.map(([k, v]) => <div key={k} className="grid grid-cols-[9rem_1fr] items-center border-b-[1.5px] border-line py-3 last:border-0"><dt><kbd className="rounded-lg border-[1.5px] border-line px-2.5 py-1 font-sans text-[15px] font-medium">{k}</kbd></dt><dd>{v}</dd></div>)}</dl>;
 
 function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {

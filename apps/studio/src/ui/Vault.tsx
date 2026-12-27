@@ -1,4 +1,4 @@
-import { BookOpen01Icon, Cards01Icon, Delete02Icon, HeadphonesIcon, Note01Icon, QuizIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Cards01Icon, Delete02Icon, HeadphonesIcon, Note01Icon, QuizIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { LANGUAGES, due, type Material } from "@eklavya/engine";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { panelsOf } from "../board/panels";
@@ -13,6 +13,7 @@ import { Doodle } from "./Doodle";
 import { minutes } from "./Player";
 import { Rich } from "./Rich";
 import { waitingIn } from "./Reader";
+import { DropZone, kindOf } from "./Upload";
 
 export const SHELVES = ["Lessons", "Notes", "Cards", "Quizzes", "Podcasts", "Drawings", "Books"] as const;
 export type Shelf = (typeof SHELVES)[number];
@@ -41,8 +42,8 @@ const textOf = (l: Lesson) => `${l.title} ${l.question} ${l.beats.map((b) => b.s
 type Open = (id: string, part?: Tab, panel?: number) => void;
 
 /** The library: every lesson, and everything that was made from one. */
-export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAsk, onBook, still }: {
-  things: Things; reload: () => void; shelf: Shelf; onShelf: (s: Shelf) => void; onOpen: Open; onPractice: () => void; onAsk: (text: string) => void; onBook: (m: Material) => void; /** On the site it is only looked at. */ still?: boolean;
+export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAsk, onBook, onFile = () => {}, onFiles = () => {}, still }: {
+  things: Things; reload: () => void; shelf: Shelf; onShelf: (s: Shelf) => void; onOpen: Open; onPractice: () => void; onAsk: (text: string) => void; onBook: (m: Material) => void; onFile?: () => void; onFiles?: (files: FileList) => void; /** On the site it is only looked at. */ still?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const { lessons, books, learner } = things;
@@ -92,7 +93,7 @@ export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAs
           : shelf === "Quizzes" ? <Quizzes {...row} />
           : shelf === "Podcasts" ? <Podcasts {...row} />
           : shelf === "Drawings" ? <Drawings {...row} />
-          : <Books books={foundBooks} onBook={onBook} reload={reload} />}
+          : <Books books={foundBooks} onBook={onBook} reload={reload} onFile={onFile} onFiles={onFiles} />}
       </div>
     </section>
   );
@@ -255,19 +256,22 @@ function Drawings({ lessons, onOpen }: Row) {
   );
 }
 
-function Books({ books, onBook, reload }: { books: Material[]; onBook: (m: Material) => void; reload: () => void }) {
-  if (!books.length) return <Hint>Drop a chapter, a paper or a photo of a page anywhere on this window. It stays here, so you can learn from it again.</Hint>;
+function Books({ books, onBook, reload, onFile, onFiles }: { books: Material[]; onBook: (m: Material) => void; reload: () => void; onFile: () => void; onFiles: (files: FileList) => void }) {
+  if (!books.length) return <div className="mx-auto max-w-3xl"><DropZone large onChoose={onFile} onFiles={onFiles} /></div>;
   return (
+    <>
+    <div className="mb-8 max-w-2xl"><DropZone onChoose={onFile} onFiles={onFiles} /></div>
     <ul>
       {books.map((b) => (
         <li key={b.id} className="flex min-h-21 items-center gap-5 border-b-[1.5px] border-line py-3 first:border-t-[1.5px] max-sm:gap-3">
-          <Icon icon={BookOpen01Icon} size={26} />
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-peacock/12 text-peacock"><Icon icon={kindOf(b.name)} size={27} /></span>
           <span className="min-w-0 flex-1"><span className="block truncate text-[20px] leading-[1.4] font-semibold">{b.name}</span><span className="text-[16px] text-ink-2">{many(b.pages, "page")}, since {day.format(b.added)}</span></span>
           <button type="button" className={pill} onClick={() => onBook(b)}>Learn from it</button>
           <IconButton icon={Delete02Icon} label={`Delete ${b.name}`} onClick={() => void store.removeMaterial(b.id).then(reload)} />
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

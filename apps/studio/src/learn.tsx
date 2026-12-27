@@ -1,6 +1,6 @@
-import { ArrowDown01Icon, ArrowTurnBackwardIcon, Attachment01Icon, Book02Icon, Delete02Icon, Home01Icon, ImageAdd02Icon, Mic01Icon, MicOff01Icon, Moon02Icon, PencilEdit02Icon, Settings01Icon, Sun03Icon, Target02Icon, TextIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowTurnBackwardIcon, Book02Icon, CloudUploadIcon, Delete02Icon, FileUploadIcon, Home01Icon, ImageAdd02Icon, Mic01Icon, MicOff01Icon, Moon02Icon, PencilEdit02Icon, Settings01Icon, Sun03Icon, Target02Icon, TextIcon } from "@hugeicons/core-free-icons";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { fontsReady } from "./board/measure";
 import { Classroom } from "./live/classroom";
@@ -10,6 +10,7 @@ import type { PenStroke } from "./live/store";
 import { Orb } from "./orb/Orb";
 import "./styles.css";
 import { AddPicture } from "./ui/AddPicture";
+import { AskBoard, BoardMenu } from "./ui/BoardStyle";
 import { Caption } from "./ui/Caption";
 import { Icon, IconButton, Mark, pill } from "./ui/Icon";
 import { Ink } from "./ui/Ink";
@@ -22,12 +23,12 @@ import { Practice, Reader } from "./ui/Reader";
 import { Settings, type SettingsPart } from "./ui/Settings";
 import { Surface } from "./ui/Surface";
 import { TypeBar } from "./ui/TypeBar";
+import { DropZone, FILES } from "./ui/Upload";
 import { SHELVES, Vault, useThings, type Shelf } from "./ui/Vault";
 
 const travel = { type: "spring", stiffness: 260, damping: 30 } as const;
 const PROMPTS = [["What shall we learn?", "en"], ["आज क्या सीखें?", "hi"], ["இன்று என்ன கற்கலாம்?", "ta"], ["আজ কী শিখব?", "bn"], ["ఈరోజు ఏం నేర్చుకుందాం?", "te"], ["आज काय शिकायचं?", "mr"]] as const;
 const PENS: [PenStroke["pen"], string][] = [["ink", "Black"], ["peacock", "Blue"], ["sindoor", "Red"]];
-const FILES = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.csv";
 const isField = (e: Event) => !!(e.target as HTMLElement).closest?.("input, textarea, select, [popover], dialog");
 
 /** Where one is, as it stands behind the # of the address: a shelf of the library, the cards, a lesson, or a part of its kit. */
@@ -59,7 +60,7 @@ function App() {
   const place = useMemo(() => readPlace(hash), [hash]);
   /** A panel of the board to look at when the lesson is open. */
   const look = useRef<number | null>(null);
-  const [things, reload] = useThings(`${state.id}${place.practice}`);
+  const [things, reload] = useThings(`${state.id}${place.practice}${state.material?.name}`);
   const [pen, setPen] = useState<PenStroke["pen"] | null>(null);
   const [numbers, setNumbers] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -67,6 +68,13 @@ function App() {
   const [adding, setAdding] = useState(false);
   /** The picture on the board that the student has chosen. */
   const [chosen, setChosen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!state.aside) return;
+    const t = setTimeout(() => room.forgetAside(), 7000);
+    return () => clearTimeout(t);
+  }, [state.aside]);
+  /** The first lesson asks how the notes should be written. */
+  const [asks, setAsks] = useState(() => !settings.chosenBoard);
   const vault = useRef<HTMLDivElement>(null);
   const [phone, setPhone] = useState(() => matchMedia("(max-width: 899px)").matches);
   const started = state.phase !== "start";
@@ -117,6 +125,7 @@ function App() {
     let pressed = false;
     const down = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === ".") return setNumbers((n) => !n);
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "m") { e.preventDefault(); return void (e.repeat || room.toggleMicrophone()); }
       if (document.querySelector("dialog[open]")) return;
       if (document.querySelector("[data-sheet]")) return void (e.key === "Escape" && !document.querySelector(":popover-open") && go(""));
       if (e.key === "Escape" && !document.querySelector(":popover-open") && !(e.target as HTMLElement).closest?.("main form")) {
@@ -184,7 +193,8 @@ function App() {
   };
 
   const stops = state.orb === "speaking" || state.orb === "thinking";
-  const orbLabel = stops && started ? "Stop the teacher" : state.microphone ? "Turn the microphone off" : "Turn the microphone on";
+  const micLabel = state.microphone ? "Mute the microphone (Ctrl + M)" : "Turn the microphone on (Ctrl + M)";
+  const orbLabel = stops && started ? "Stop the teacher" : micLabel;
   /** The student has the word, so the feather is all there is. */
   const heard = state.microphone && (state.orb === "listening" || state.orb === "held");
   const orb = (size: number) => (
@@ -193,6 +203,12 @@ function App() {
     </motion.button>
   );
   const typeBar = <TypeBar key={typing === null ? "waits" : "on"} waits={typing === null} start={typing ?? ""} material={state.material} reading={state.reading} onSend={say} onClose={() => setTyping(null)} onFile={() => files.current?.click()} onDrop={() => room.dropMaterial()} />;
+  const microphone = (
+    <button type="button" aria-pressed={state.microphone} aria-label={micLabel} title={micLabel} onClick={() => void room.toggleMicrophone()}
+      className={`flex h-11 shrink-0 items-center gap-2 rounded-full border-[1.5px] px-4 text-[16px] font-medium transition-colors duration-150 max-sm:px-3 ${state.microphone ? "border-ink bg-ink text-ground" : "border-line bg-ground hover:border-ink-2"}`}>
+      <Icon icon={state.microphone ? Mic01Icon : MicOff01Icon} size={20} /><span className="max-sm:hidden">{state.microphone ? "Mute" : "Talk"}</span><kbd aria-hidden className="font-sans text-[13px] font-normal opacity-65 max-lg:hidden">Ctrl M</kbd>
+    </button>
+  );
   const type = typing !== null && !heard && typeBar;
   const open = (id: string, part?: Tab, panel?: number) => { look.current = panel ?? null; go(lessonAt(id, part)); };
   const quiet = started && state.orb === "listening" && !state.replaying;
@@ -221,6 +237,7 @@ function App() {
               {started && <IconButton icon={Home01Icon} label="Library" onClick={() => go("")} />}
               <IconButton icon={night ? Sun03Icon : Moon02Icon} label={night ? "Day" : "Night"} onClick={(e) => turn(e.currentTarget)} />
               <IconButton icon={Settings01Icon} label="Settings" onClick={() => setPopup("Teacher")} />
+              {started && <BoardMenu short value={state.board} onChange={(b) => { setAsks(false); room.setBoard(b); }} />}
               <LanguageMenu value={state.language} onChange={(l) => room.setLanguage(l)} />
             </div>
           </header>
@@ -236,8 +253,10 @@ function App() {
                   <div className="relative mx-auto flex w-full max-w-[44rem] min-w-0 flex-col items-center px-5">
                     {orb(heard ? Math.min(320, innerWidth * 0.72, innerHeight * 0.36) : Math.min(190, innerWidth * 0.44, innerHeight * 0.21))}
                     <Rotating />
-                    <div className="mt-3 flex w-full flex-col items-center gap-3">
+                    <div className="mt-4 flex w-full flex-col items-center gap-3">
                       {typeBar}
+                      {!state.material && !state.reading && <div className="w-[min(38rem,calc(100vw-2.5rem))] max-w-full"><DropZone onChoose={() => files.current?.click()} onFiles={(f) => { setDropping(false); addFile(f); }} /></div>}
+                      <div className="flex flex-wrap items-center justify-center gap-2">{microphone}<BoardMenu value={state.board} onChange={(b) => { setAsks(false); room.setBoard(b); }} /></div>
                       {state.microphone && <p role="status" className="rounded-full bg-ground px-3 text-[17px] text-ink-2">I am listening. Ask me anything.</p>}
                       <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} />
                     </div>
@@ -250,15 +269,17 @@ function App() {
                   {things && <button type="button" onClick={() => vault.current?.scrollIntoView({ behavior: "smooth" })} className={`${pill} relative mx-auto mt-auto mb-5 gap-2`}>{things.lessons.length ? "Your lessons" : "Your library"}<Icon icon={ArrowDown01Icon} size={18} /></button>}
                 </section>
                 <div ref={vault} className="pt-10" />
-                {things && <Vault things={things} reload={reload} shelf={place.shelf} onShelf={(s) => { history.replaceState(null, "", `#${s.toLowerCase()}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onOpen={open} onPractice={() => go("practise")} onAsk={say} onBook={(m) => { room.takeMaterial(m); setTyping(""); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+                {things && <Vault things={things} reload={reload} shelf={place.shelf} onShelf={(s) => { history.replaceState(null, "", `#${s.toLowerCase()}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onOpen={open} onPractice={() => go("practise")} onAsk={say} onFile={() => files.current?.click()} onFiles={(f) => { setDropping(false); addFile(f); }} onBook={(m) => { room.takeMaterial(m); setTyping(""); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); }} />}
               </motion.div>
             )}
           </AnimatePresence>
 
+          {started && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-linear-to-t from-ground from-55% to-transparent max-sm:h-44" />}
           {started && <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-[74%] bg-linear-to-t from-ground from-45% to-transparent transition-opacity duration-300 ${heard ? "" : "opacity-0"}`} />}
           {started && (
             <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 max-sm:bottom-2 [&>*]:pointer-events-auto">
               <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} onUsage={() => setPopup("Usage")} onAnyway={() => room.goOnAnyway()} />
+              {state.aside && <p role="status" className="flex max-w-[92vw] items-center gap-3 rounded-full border-[1.5px] border-line bg-raised py-1 pr-1.5 pl-4 text-[15px] text-ink-2"><span className="truncate">“{state.aside}” was not for me, I think</span><button type="button" onClick={() => room.meantIt()} className="h-8 shrink-0 rounded-full bg-line/70 px-3 font-medium text-ink hover:bg-line">It was</button></p>}
               <Caption room={room} />
               {pen && (
                 <div role="toolbar" aria-label="Pen" className="flex items-center gap-1 rounded-full border-[1.5px] border-line bg-raised px-1.5">
@@ -287,16 +308,18 @@ function App() {
                 </div>
               ))}
               <div className="flex items-center gap-3 max-sm:gap-1">
-                <IconButton icon={state.microphone ? Mic01Icon : MicOff01Icon} label={state.microphone ? "Turn the microphone off" : "Turn the microphone on"} pressed={state.microphone} onClick={() => void room.toggleMicrophone()} />
+                {microphone}
                 <IconButton icon={PencilEdit02Icon} label="Draw" pressed={!!pen} onClick={() => { setPen(pen ? null : "ink"); setAdding(false); }} />
                 <IconButton icon={ImageAdd02Icon} label="Add a picture" pressed={adding} onClick={() => { setAdding(!adding); setPen(null); setTyping(null); }} />
                 {orb(heard ? Math.min(330, innerWidth * 0.62, innerHeight * 0.4) : phone || innerHeight < 560 ? 76 : 100)}
                 <IconButton icon={TextIcon} label="Type" pressed={typing !== null} onClick={() => { setTyping(typing === null ? "" : null); setAdding(false); }} />
-                <span className="max-sm:hidden"><IconButton icon={Attachment01Icon} label="Add a book, a paper or a photo" onClick={() => files.current?.click()} /></span>
+                <span className="max-sm:hidden"><IconButton icon={FileUploadIcon} label="Upload a chapter, a paper or a photo" onClick={() => files.current?.click()} /></span>
                 <IconButton icon={Book02Icon} label="Study kit" pressed={drawer} onClick={() => setDrawer(!drawer)} />
               </div>
             </div>
           )}
+
+          {started && asks && room.isAsked && !state.board && !state.replaying && !state.complete && !heard && <div className="absolute bottom-40 left-5 z-10 max-md:inset-x-3 max-md:bottom-36 max-md:left-auto"><AskBoard onDone={(b) => { room.setBoard(b); setAsks(false); }} /></div>}
 
           {started && !state.following && !state.complete && (
             <button type="button" onClick={() => room.view?.followAgain()} className={`${pill} absolute right-5 bottom-8 gap-2 max-md:top-18 max-md:right-3 max-md:bottom-auto`}><Icon icon={Target02Icon} size={18} />Follow the teacher</button>
@@ -312,7 +335,7 @@ function App() {
 
         {dropping && (
           <div className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-3xl border-2 border-dashed border-ink bg-ground/90">
-            <p className="px-6 text-center text-[29px] font-medium text-balance">Drop it here and I will teach you from it</p>
+            <div className="flex flex-col items-center px-6 text-center"><span className="grid size-24 place-items-center rounded-full bg-peacock/12 text-peacock"><Icon icon={CloudUploadIcon} size={52} /></span><p className="mt-6 text-[29px] font-medium text-balance">Drop it here and I will teach you from it</p></div>
           </div>
         )}
       </main>
@@ -322,6 +345,24 @@ function App() {
 
 const Name = ({ small }: { small?: boolean }) => <span className={`text-[21px] leading-none font-semibold [font-stretch:112%] ${small ? "max-sm:hidden" : "max-[400px]:hidden"}`}>Eklavya</span>;
 
+function OneLine({ children }: { children: string }) {
+  const el = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const s = el.current!;
+      s.style.fontSize = "";
+      const [is, may] = [s.offsetWidth, s.parentElement!.clientWidth];
+      if (is > may) s.style.fontSize = `${Math.floor((may / is) * 98) / 100}em`;
+    };
+    const size = new ResizeObserver(fit);
+    size.observe(el.current!.parentElement!);
+    void document.fonts.ready.then(() => el.current && fit());
+    fit();
+    return () => size.disconnect();
+  }, [children]);
+  return <span ref={el} className="inline-block whitespace-nowrap">{children}</span>;
+}
+
 function Rotating() {
   const [i, setI] = useState(0);
   useEffect(() => {
@@ -330,9 +371,10 @@ function Rotating() {
   }, []);
   const [text, lang] = PROMPTS[i]!;
   return (
-    <h1 className="relative mt-3 grid h-[1.45em] w-full items-center justify-items-center text-center font-display text-[clamp(34px,4.1vw,60px)] leading-[1.45]">
+    // One line in every script: what is too long is written smaller, never on two lines.
+    <h1 className="relative mt-3 grid h-[1.45em] w-full grid-cols-[minmax(0,1fr)] items-center justify-items-center text-center font-display text-[clamp(32px,4.1vw,58px)] leading-[1.45]">
       <AnimatePresence initial={false}>
-        <motion.span key={lang} lang={lang} className="[grid-area:1/1]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35 }}>{text}</motion.span>
+        <motion.span key={lang} lang={lang} className="w-full [grid-area:1/1]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35 }}><OneLine>{text}</OneLine></motion.span>
       </AnimatePresence>
     </h1>
   );

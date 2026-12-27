@@ -1,60 +1,59 @@
-# Eklavya
+<p align="center">
+  <img src="docs/screens/banner.webp" width="960" alt="Someone asks why the sky is blue. The teacher talks, and the board fills with a diagram and notes while it does">
+</p>
 
-**Teach yourself anything.**
+<h1 align="center">Teach yourself anything</h1>
 
-Say what you want to understand. Eklavya talks, draws on the board as it talks, and stops the moment you interrupt. In eleven languages.
+<p align="center">
+  <a href="https://github.com/B-Bazinga/Eklavya/releases/latest/download/Eklavya-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-0B6E8A?style=for-the-badge" alt="Download for Windows"></a>
+</p>
 
-![A lesson being drawn on the board](docs/screens/app-lesson.webp)
+<p align="center">
+  <a href="https://github.com/B-Bazinga/Eklavya/actions/workflows/check.yml"><img src="https://github.com/B-Bazinga/Eklavya/actions/workflows/check.yml/badge.svg" alt="Checks"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.8.0-B07A1E" alt="Version 0.8.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2F7D4F" alt="MIT licence"></a>
+</p>
 
-## What you can do
+**Eklavya** is a teacher you can talk to. Say what you want to understand. It explains out loud, draws on the board as it speaks, and stops the moment you interrupt. In eleven languages, built on [Sarvam](https://www.sarvam.ai)’s models.
 
-- **Have a conversation, not a lecture.** The teacher gives you the core of the matter first, asks what you need, and goes on from your answer.
-- **Ask by voice or by typing**, in English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia. Mixing two languages is fine.
-- **Interrupt.** The voice stops, the pen stops. You get your answer on the same board, and the lesson goes on from where it was.
-- **See the real thing.** A free picture from the web goes on the board, with its maker, or an isometric figure is built for exactly your question.
-- **Make the board yours.** Add pictures from the web or your device, or have a figure built for you. Move, resize or remove any of them.
-- **Draw on the board yourself.** Circle something and ask "what is this?"
-- **Bring your own book.** Drop in a PDF, a photo of a page or a text file and say "teach me this". The talk starts while the pages are still being read, up to 100 of them.
-- **Look things up.** For recent facts the teacher searches the web and lists its sources.
-- **Keep what you learned.** Everything is made from the lesson you had, and can be exported.
-  - **Cards** with pictures, gaps, and drawings from your board where one word is covered. They come back before you forget them.
-  - **A quiz** against the clock, with choices, true or false, and steps to put in order. A wrong answer is explained at once.
-  - **A podcast** for two voices. Read along word by word, and jump to any line.
-  - **Notes** with the drawings in place, and every part written out in full: derivations, worked examples, practice questions.
-- **Find everything again.** Your library keeps every lesson, note, card, quiz, podcast, drawing and book on your device. Replay a lesson, go on where you stopped, or practise the cards that are waiting.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/app-night.webp">
+  <img src="docs/screens/app-lesson.webp" alt="A board with short notes on the left and a drawing on the right">
+</picture>
 
-![The library with its shelves](docs/screens/app-library.webp)
+<p align="center"><sub>The pictures show the example lessons that come with the app.</sub></p>
 
-![A quiz question with its explanation](docs/screens/app-quiz.webp)
+## What it does
 
-![The podcast, with the words as they are spoken](docs/screens/app-podcast.webp)
+<table>
+<tr>
+<td width="50%"><img src="docs/screens/app-start.webp" alt="The first page: the feather, a question field and a place to upload"><br><b>Ask, or bring your book</b><br>By voice or by typing. Or drop in a PDF, a photo of a page or a text file and say “teach me this”. It begins while the pages are still being read.</td>
+<td width="50%"><img src="docs/screens/app-hindi.webp" alt="A lesson in Hindi about how milk becomes curd"><br><b>In your language</b><br>English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia, also mixed. The board can be in English while the voice is not.</td>
+</tr>
+<tr>
+<td><img src="docs/screens/app-quiz.webp" alt="A quiz question with its explanation"><br><b>Practise</b><br>Cards that come back before you forget them, and a quiz that explains every wrong answer. Both are made from the lesson you had.</td>
+<td><img src="docs/screens/app-podcast.webp" alt="The podcast with two birds on a wire, and the words as they are spoken"><br><b>Keep it</b><br>Full notes with the drawings in place, and a podcast for two voices. Your library holds every lesson, to replay or to go on with.</td>
+</tr>
+</table>
 
-*The pictures show the app with an example lesson.*
+**A conversation, not a lecture.** You get the core of the matter first, then what you need. Interrupt at any time: you get your answer on the same board, and the lesson goes on from where it was. Talk in the room that isn’t meant for the teacher should not stop it.
+
+**It shows the real thing.** Real pictures from the web come with their maker’s name. For recent facts it searches the web and lists its sources. You can circle something on the board and ask “what is this?”
 
 ## Get it
 
-Download the [Windows app](https://github.com/B-Bazinga/Eklavya/releases/latest/download/Eklavya-Setup.exe) and open it. You need a key from [Sarvam](https://indus.sarvam.ai); new accounts get free credit. Windows may warn you, because the app is new and not signed.
+1. Download [**Eklavya-Setup.exe**](https://github.com/B-Bazinga/Eklavya/releases/latest/download/Eklavya-Setup.exe) for Windows and open it.
+2. Get a key from [Sarvam](https://indus.sarvam.ai). New accounts get free credit.
+3. Put it into the settings, and ask your first question.
 
-## Build it yourself
-
-You need [Node.js](https://nodejs.org) 24, [pnpm](https://pnpm.io) and a key from [Sarvam](https://indus.sarvam.ai). New accounts get free credit.
-
-```
-pnpm install
-pnpm dev
-```
-
-Open the address it prints with `/learn` behind it, and add your key in the settings.
-
-For the Windows app from the code, `pnpm desktop` starts it and `pnpm installer` builds the installer. Both need [Rust](https://rustup.rs) and the C++ build tools of Visual Studio.
+The app is new and not signed, so Windows may say “Windows protected your PC”. Choose **More info**, then **Run anyway**. Or [build it yourself](CONTRIBUTING.md#set-up).
 
 | Key | Does |
 |---|---|
 | Just type | Ask in writing |
 | Ctrl + M | Microphone on or off, also while you type |
-| Tap space | The same |
 | Hold space | Talk while you hold it |
-| Ctrl + Shift + E | Talk from any other program (Windows app) |
+| Ctrl + Shift + E | Talk from any other program |
 | Escape | Stop the teacher |
 
 ## Your data
@@ -84,12 +83,20 @@ The teacher model does not write an answer that is then read out. It writes a sc
 
 More: [what it should do](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [build plan](docs/PLAN.md).
 
+## Good to know
+
+- **It can be wrong.** Like every language model, the teacher sometimes gets a fact wrong. For an exam, check with your book.
+- A lesson uses your Sarvam credit. The settings show what each day cost.
+- The Windows app is tested on Windows 11.
+
+## Join in
+
+Reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) gets you from a fresh copy to a running teacher. A good place to begin: try a lesson in your language, and tell us what sounds wrong.
+
 ## The name
 
 Eklavya, in the Mahabharata, wanted to master the bow. So he shaped a teacher out of clay, stood it in the forest and practised in front of it every day, until few archers could match him. This project is for everyone who learns like that. Only this teacher answers.
 
-Built for the Sarvam Year-End Hackathon. [MIT license](LICENSE).
+## Licence and thanks
 
-## Thanks
-
-The isometric figures follow the approach of [Anatomy](https://github.com/wheresryan22/anatomy) by Ryan, MIT licence.
+Eklavya is [MIT](LICENSE), and was built for the Sarvam Year-End Hackathon. Sarvam’s name and logo belong to Sarvam. Drawings were made with Google’s Gemini. The isometric figures follow the approach of [Anatomy](https://github.com/wheresryan22/anatomy) by Ryan, MIT licence.

@@ -6,7 +6,7 @@ import { fragment, vertex } from "./feather.glsl";
 export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "held" | "muted" | "trouble";
 
 type Look = { lean: number; fold: number; sat: number; gain: number; base: number };
-const LOOKS: Record<OrbState, Look> = {
+export const LOOKS: Record<OrbState, Look> = {
   idle: { lean: 0, fold: 0.12, sat: 1, gain: 0, base: 0.08 },
   listening: { lean: 1.3, fold: 0, sat: 1, gain: 1.1, base: 0.12 },
   thinking: { lean: -3, fold: 0.1, sat: 1, gain: 0, base: 0.2 },
@@ -16,8 +16,9 @@ const LOOKS: Record<OrbState, Look> = {
   trouble: { lean: -1, fold: 0.7, sat: 0.25, gain: 0, base: 0 },
 };
 
-function start(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false });
+/** Paints the feather. `keep`: the picture is read afterwards, as for a video. */
+export function start(canvas: HTMLCanvasElement, keep = false) {
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: keep });
   if (!gl) return null;
   const shader = (type: number, source: string) => {
     const s = gl.createShader(type)!;

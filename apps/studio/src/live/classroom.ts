@@ -696,8 +696,9 @@ export class Classroom {
 
   private drawPicture(id: string, seconds: number) {
     const [src, about] = [this.images.get(id), this.lesson?.pictures?.[id]];
-    const drawing = src && about && this.layout?.picture(id, { src, w: about.w, h: about.h, credit: about.credit });
+    const drawing = src && about && this.layout?.picture(id, { src, w: about.w, h: about.h, credit: about.credit }, true);
     if (!drawing) return;
+    if (this.layout!.closed.has(id)) about!.close = true;
     this.view?.add(drawing, this.speaker.now(), seconds, drawing.page === this.layout!.pages - 1);
     this.loosen(id, drawing.box);
   }

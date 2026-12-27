@@ -9,10 +9,25 @@ export type Kit = {
   notes?: Notes; cards?: Card[]; quiz?: QuizItem[]; result?: QuizResult;
   /** The last sentence that each part knows of. The lesson may have gone on since. */
   upTo?: Partial<Record<"notes" | "cards" | "quiz" | "podcast", number>>;
-  podcast?: { lines: (PodcastLine & { at: number })[]; seconds: number; language: Language; /** Where each part begins, by its line. Podcasts from before version 0.9 have none. */ parts?: { title: string; from: number }[] };
+  podcast?: Podcast;
+  /** The same in more languages, for friends who speak them. */
+  podcasts?: Partial<Record<Language, Podcast>>;
 };
+export type Podcast = {
+  lines: (PodcastLine & { at: number })[]; seconds: number; language: Language;
+  /** Where each part begins, by its line. Podcasts from before version 0.9 have none. */
+  parts?: { title: string; from: number }[];
+  /** What the lesson is called in its language. */
+  title?: string;
+  /** The last sentence of the lesson that it knows of. */
+  upTo?: number;
+};
+/** All podcasts of a lesson, the first one that was made first. */
+export const podcastsOf = (kit: Kit): Podcast[] => [...(kit.podcast ? [kit.podcast] : []), ...Object.values(kit.podcasts ?? {}).filter((p) => !!p)];
+/** Where the sound of one of them is kept. */
+export const podcastKey = (l: { id: string; kit: Kit }, language: Language) => (!l.kit.podcast || l.kit.podcast.language === language ? `${l.id}/podcast` : `${l.id}/podcast/${language}`);
 /** A picture on the board. Its image is stored on its own, because lists of lessons do not need it. */
-export type LessonPicture = { w: number; h: number; title: string; credit: string; url: string };
+export type LessonPicture = { w: number; h: number; title: string; credit: string; url: string; /** The text came up to it, see `Layout.picture`. */ close?: boolean };
 export type QuizResult = { right: number; of: number; at: number };
 export type Lesson = {
   id: string; title: string; question: string; language: Language; created: number; updated: number;
@@ -28,6 +43,13 @@ export type Lesson = {
   example?: true;
   memory: Message[]; plan: Plan | null; left: Section[]; kit: Kit;
 };
+/** What is known about the recording of a class. The video itself is stored on its own. */
+export type Film = {
+  /** The same as that of its lesson. */
+  id: string; title: string; language: Language; seconds: number; made: number;
+  /** The last sentence that is in it. The lesson may have gone on since. */
+  upTo: number; size: number; chapters: { title: string; at: number }[];
+};
 /** A folder for lessons that belong together, with documents that all of them may use. */
 export type Subject = { id: string; name: string; tone: number; books: string[]; created: number };
 export type Learner = { hard: { what: string; lesson: string; at: number }[] };
@@ -37,8 +59,8 @@ let opened: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   return (opened ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open("eklavya", 3);
-    r.onupgradeneeded = () => { for (const name of ["lessons", "sound", "material", "learner", "pictures", "subjects"]) if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name); };
+    const r = indexedDB.open("eklavya", 4);
+    r.onupgradeneeded = () => { for (const name of ["lessons", "sound", "material", "learner", "pictures", "subjects", "films", "videos"]) if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name); };
     r.onsuccess = () => {
       // Another window may bring a newer version; then this one steps aside.
       r.result.onversionchange = () => { r.result.close(); opened = null; };
@@ -78,7 +100,7 @@ const toPcm = (pieces: Float32Array[]) => {
 };
 const toFloat = (pcm: Int16Array) => Float32Array.from(pcm, (s) => s / 32768);
 
-/** Everything that is kept, in the order in which it is put back. */
+/** Everything that is kept, in the order in which it is put back. Recordings of classes are not in it: they are made from the rest. */
 const ALL = ["lessons", "material", "learner", "pictures", "sound", "subjects"] as const;
 const ARRAYS = { u8: Uint8Array, u16: Uint16Array, i16: Int16Array };
 const FIRST = "eklavya-lessons-1";
@@ -114,6 +136,7 @@ export const store = {
   change: (id: string, f: (l: Lesson) => void) => write(id, (old) => { if (old) f(old); return old; }),
   async remove(id: string) {
     await run("lessons", "readwrite", (s) => s.delete(id));
+    for (const name of ["films", "videos"]) await run(name, "readwrite", (s) => s.delete(id));
     for (const name of ["sound", "pictures"]) await run(name, "readwrite", (s) => s.delete(IDBKeyRange.bound(`${id}/`, `${id}/\uffff`)));
   },
   sound: async (key: string) => {
@@ -132,11 +155,15 @@ export const store = {
   /** The image of a picture, as a data address, so that it also works in exports. */
   picture: (key: string) => run<string | undefined>("pictures", "readonly", (s) => s.get(key)),
   savePicture: (key: string, src: string) => run("pictures", "readwrite", (s) => s.put(src, key)),
-  async removeAll() { for (const name of ALL) await run(name, "readwrite", (s) => s.clear()); },
+  async removeAll() { for (const name of [...ALL, "films", "videos"]) await run(name, "readwrite", (s) => s.clear()); },
   async removeMaterial(id: string) {
     await run("material", "readwrite", (s) => s.delete(id));
     for (const s of await store.subjects()) if (s.books.includes(id)) await store.saveSubject({ ...s, books: s.books.filter((b) => b !== id) });
   },
+  films: async () => (await run<Film[]>("films", "readonly", (s) => s.getAll())).sort((a, b) => b.made - a.made),
+  video: (id: string) => run<Blob | undefined>("videos", "readonly", (s) => s.get(id)),
+  async saveFilm(film: Film, video: Blob) { await run("videos", "readwrite", (s) => s.put(video, film.id)); await run("films", "readwrite", (s) => s.put(film, film.id)); },
+  async removeFilm(id: string) { for (const name of ["films", "videos"]) await run(name, "readwrite", (s) => s.delete(id)); },
   subjects: async () => (await run<Subject[]>("subjects", "readonly", (s) => s.getAll())).sort((a, b) => a.created - b.created),
   saveSubject: (x: Subject) => run("subjects", "readwrite", (s) => s.put(x, x.id)),
   /** Its lessons and documents stay. */

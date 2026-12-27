@@ -91,6 +91,23 @@ function make({ core, event, window: win }: Tauri) {
     journal: (lines: string[]) => core.invoke<void>("journal", { lines }),
     forgetJournal: () => core.invoke<void>("forget_journal"),
     setKey: (key: string) => core.invoke<boolean>("set_key", { key }),
+    /** The folder for downloads. */
+    folder: () => core.invoke<string>("folder"),
+    /** Windows asks for another one. Null when none was chosen. */
+    chooseFolder: () => core.invoke<string | null>("choose_folder"),
+    resetFolder: () => core.invoke<void>("reset_folder"),
+    /** Shows a file that was saved, or the folder. */
+    showFile: (path: string) => core.invoke<void>("show_file", { path }),
+    /** Writes a file into that folder, in pieces, and answers with its path. */
+    keep: async (dir: string, name: string, blob: Blob) => {
+      const STEP = 4_000_000;
+      const id = String(++last);
+      let path = "";
+      for (let at = 0; !path; at += STEP) {
+        path = await core.invoke<string>("keep", await blob.slice(at, at + STEP).arrayBuffer(), { headers: { "x-id": id, "x-dir": encodeURIComponent(dir), "x-name": encodeURIComponent(name), "x-first": at ? "0" : "1", "x-last": at + STEP >= blob.size ? "1" : "0" } });
+      }
+      return path;
+    },
     /** Calls back when the talk key was pressed anywhere in Windows. */
     onTalk: (f: () => void) => { const off = event.listen("talk", f); return () => void off.then((stop) => stop()); },
   };

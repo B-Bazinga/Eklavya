@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod files;
 mod wire;
 
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, webview::{NewWindowResponse, PermissionKind, PermissionResponse}};
@@ -102,7 +103,8 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(Wire::new(key))
-        .invoke_handler(tauri::generate_handler![has_key, set_key, journal, forget_journal, wire::call, wire::upload, wire::stop, wire::socket, wire::say, wire::hang_up])
+        .manage(files::Writing::default())
+        .invoke_handler(tauri::generate_handler![has_key, set_key, journal, forget_journal, files::folder, files::choose_folder, files::reset_folder, files::keep, files::show_file, wire::call, wire::upload, wire::stop, wire::socket, wire::say, wire::hang_up])
         .on_page_load(|view, load| {
             if load.event() == tauri::webview::PageLoadEvent::Started {
                 wire::forget(&view.state::<Wire>());

@@ -1,7 +1,8 @@
 import { askJson, type Usage } from "../sarvam/chat";
 import { LANGUAGES, type Language } from "../sarvam/languages";
 import { DOODLE_NAMES } from "../board/doodles";
-import { post, type Route } from "../sarvam/route";
+import { decide, type Question } from "../sarvam/decide";
+import { SarvamError, post, type Route } from "../sarvam/route";
 
 /** What the study kit is made from: the lesson as it really was. */
 export type Told = { beat: number; by: "teacher" | "student"; text: string; board?: string };
@@ -82,7 +83,38 @@ Use at least two kinds. ${PICTOGRAM}`);
   });
 }
 
+/**
+ * A quiz that marks a right answer as wrong does harm, so another model checks
+ * every question against the lesson. Answers with the questions it agrees with.
+ */
+export async function checkQuiz(j: Job, items: QuizItem[]): Promise<QuizItem[]> {
+  const asked = Object.fromEntries(items.map((q, i): [string, Question] => [`q${i}`, {
+    type: "noul",
+    instructions: q.kind === "order"
+      ? `"${q.question}" Is this the right order: ${q.options.map((o, k) => `${k + 1}. ${o}`).join("  ")}`
+      : `"${q.question}" Options: ${q.options.map((o) => `"${o}"`).join(", ")}. Marked as right: "${q.options[q.answer]}". Is exactly this one right?`,
+    criteria: { true: "It is right, by the lesson and by what is known, and no other option is right too", false: "It is wrong, or another option is just as right" },
+  }]));
+  try {
+    const answers = await decide(j.route, `Lesson: ${j.title}\n\n${transcript(j.told, 24_000)}`, asked, AbortSignal.any([j.signal, AbortSignal.timeout(8000)]));
+    return items.filter((_, i) => { const a = answers[`q${i}`]; return !a || !("noul" in a) || a.noul >= 0.4; });
+  } catch (e) {
+    if (j.signal.aborted) throw e;
+    return items;
+  }
+}
+
+/** A quiz whose answers were checked. When too few questions pass, others are written. */
 export async function makeQuiz(j: Job): Promise<QuizItem[]> {
+  const good = await checkQuiz(j, await writeQuiz(j));
+  if (good.length >= 3) return good;
+  const more = await checkQuiz(j, await writeQuiz(j));
+  const all = [...good, ...more.filter((q) => !good.some((g) => g.question === q.question))];
+  if (!all.length) throw new SarvamError("refused", "No question passed the check");
+  return all;
+}
+
+async function writeQuiz(j: Job): Promise<QuizItem[]> {
   const { items } = await ask<{ items: QuizItem[] }>(j, "quiz", object({ items: list(object({ kind: { type: "string", enum: ["choice", "truth", "order"] }, question: text, options: list(text, 2, 5), answer: whole, why: text, wrong: list(text, 0, 5), beat: whole, doodle: text }), 4, 8) }),
     `Write a quiz with different kinds of questions, most of them "choice".
 kind "choice": four options. Wrong options are mistakes that students really make, about as long as the right one. answer: the index of the right option.

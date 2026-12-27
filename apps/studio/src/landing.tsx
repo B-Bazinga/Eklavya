@@ -23,11 +23,9 @@ const ASKED = [
   ["Do I need a microphone?", "No. You can type every question and read every sentence. Talking is only quicker."],
 ] as const;
 
-/** The sign of Sarvam as it comes from them: black by day, white by night. It begins where the words in the buttons above it begin. */
+/** Begins where the words in the buttons above it begin. */
 const Powered = () => (
-  <a href="https://www.sarvam.ai" className="inline-flex h-13 items-center gap-2.5 px-7 text-[17px] text-ink-2 transition-colors duration-150 hover:text-ink" aria-label="Powered by Sarvam">Powered by
-    <img src="/brand/sarvam-mark-black.svg" alt="" width={32} height={32} className="day-only size-8" /><img src="/brand/sarvam-mark-white.svg" alt="" width={32} height={32} className="night-only size-8" />
-  </a>
+  <a href="https://www.sarvam.ai" className="inline-flex h-13 items-center px-7 text-[17px] text-ink-2 transition-colors duration-150 hover:text-ink">Powered by Sarvam</a>
 );
 
 function Hero() {

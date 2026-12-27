@@ -99,4 +99,4 @@ Eklavya, in the Mahabharata, wanted to master the bow. So he shaped a teacher ou
 
 ## Licence and thanks
 
-Eklavya is [MIT](LICENSE), and was built for the Sarvam Year-End Hackathon. Sarvam’s name and logo belong to Sarvam. Drawings were made with Google’s Gemini. The isometric figures follow the approach of [Anatomy](https://github.com/wheresryan22/anatomy) by Ryan, MIT licence.
+Eklavya is [MIT](LICENSE), and was built for the Sarvam Year-End Hackathon. Sarvam’s name belongs to Sarvam. Drawings were made with Google’s Gemini. The isometric figures follow the approach of [Anatomy](https://github.com/wheresryan22/anatomy) by Ryan, MIT licence.

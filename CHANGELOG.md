@@ -1,0 +1,81 @@
+# Changelog
+
+## 0.8.0, 27 December 2026
+
+- **Drawn while it is said**: every part of a diagram appears with the sentence about it.
+- **Tidy diagrams**: from top to bottom, with clear arrows, and the next one close by. The board grows downwards.
+- **Your kind of notes**: key points, full sentences or for an exam, in English, in your language or mixed.
+- **It knows when you do not mean it**: talk in the room no longer stops the lesson.
+- **Mute** with a button or Ctrl + M.
+- **A place to upload** with progress, on the first page and among your books.
+- Real pictures from the web come first for everything with a complicated look.
+
+## 0.7.0, 27 December 2026
+
+- **A thorough teacher**: explains with every step, writes longer passages on the board, and answers as long as the question needs. Choose short, normal or thorough in the settings.
+- **Notes in detail**: every part written out, with derivations, worked examples and practice questions.
+- **Figures** of machines, apparatus and landscapes, built from solid parts in a few seconds. Free drawings are gone.
+- **Better pictures**: labelled diagrams are found too.
+- **Usage** in the settings: what each day cost, what is left, and a warning before it runs out.
+- Plans, notes and quizzes no longer fail halfway.
+
+## 0.6.0, 27 December 2026
+
+- **Long books** are read in parts, up to 100 pages. Every part of a lesson looks up its own place in them.
+- **Hindi in Latin letters** is understood as Hindi: write *samajh nahi aata* and get your lesson in Hindi.
+- **About you**: say in the settings which class you are in and what you like.
+- **Another subject** gets a lesson of its own.
+- When something fails, **Try again** goes on from there. Nothing of the lesson is skipped.
+- Quiz answers are checked a second time before you see them.
+- Notes and cards learn what was said after they were made. What you have practised stays.
+- A podcast is finished also when you leave the lesson.
+- **Take everything with you** in one file, to another computer or into the Windows app.
+- A key is tried when you save it.
+
+## 0.5.0, 26 December 2026
+
+- **A much smaller Windows app**, rewritten in Rust. The installer went from 120 MB to 8 MB, and the app takes about a quarter less memory.
+- **The podcast birds talk to each other**: beaks move with the voice, and whoever listens nods.
+- Lessons take about a tenth of the space they took before.
+- A dropped connection no longer leaves the teacher waiting. Busy moments are tried again.
+- Two quick remarks get one answer.
+- Less work for your computer while the board is being drawn.
+
+## 0.4.0, 26 December 2026
+
+- **Cards** with pictures, gaps, and drawings from your board with one word covered. Drag them left or right.
+- **Quizzes** against the clock, with three kinds of questions, mixed options and a reason for every wrong answer.
+- **Podcasts** you can read along, word by word, with two birds on a wire that moves with the voice.
+- Notes are set larger, with the main points by hand.
+- A new logo.
+- The landing page prints its valley in much finer dots and shows the whole app at work.
+
+## 0.3.0, 26 December 2026
+
+- **Lessons begin as a conversation**: the core first, then what you need.
+- **Teach me this** starts at once, while your file is still being read.
+- **Add pictures** from the web, have them drawn, and move or resize them on the board.
+- **Better drawings**: brush lines, soft colour and eighty small ink pictures instead of boxes.
+- The feather grows and moves with your voice. Tap space to talk, or press Ctrl + Shift + E in the Windows app.
+- A new first page beside a lotus lake, with your library below it.
+- A new landing page, with a lesson you can watch and interrupt.
+
+## 0.2.0, 26 December 2026
+
+- **A library** on the first page, with every lesson, note, card, quiz, podcast, drawing and book.
+- **Real pictures** on the board, and your own when you drop or paste them.
+- **Practise** goes through the waiting cards of all lessons.
+- Notes, cards and quizzes open on a page of their own.
+- A new look: drawings in one ink, lettering by hand, and the peacock feather as the logo.
+- **Day and night**, which follow your computer until you choose one.
+- Settings open in a window of their own, with the speed of the voice and the look.
+- Three example lessons to look around in.
+- These docs.
+
+## 0.1.0, 26 December 2026
+
+- The first version: a teacher that talks, draws, listens and stops when you interrupt.
+- Eleven languages.
+- Lessons from your own books, and web search with sources.
+- Notes, cards, a podcast and a quiz from every lesson.
+- The Windows app.

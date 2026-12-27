@@ -54,18 +54,18 @@ Why not JSON tool calls? They can only be used when the closing bracket arrives,
 ```
 @panel "How a leaf makes food"
 > Everything a leaf needs comes in from outside.
-@diagram leaf 3x2
-@node sun "Sunlight" 1,1 circle turmeric
-@node leaf "Leaf cell" 2,1 box leaf
-@edge sun leaf "energy"
+@diagram leaf "From light to sugar"
+@node sun "Sunlight" icon:sun turmeric
 > Light carries the energy, but light is not food yet.
-@underline sun
+@node cell "Leaf cell" icon:leaf leaf
+@edge sun cell "energy"
 @math "6CO_2 + 6H_2O \rightarrow C_6H_{12}O_6 + 6O_2"
 @ask "So what do you think happens at night?"
 ```
 
 - `>` starts a spoken sentence. The `@` lines after it are drawn during it.
-- **Positions are grid cells, never pixels.** Models are poor at coordinates and good at "second column, first row". A diagram declares its grid size first, so its space is reserved and nothing jumps when parts are added.
+- **The teacher names things and arrows, never positions.** Models are poor at placing. The board arranges a diagram from its arrows, from top to bottom, in equal cards, with a row of its own for the words on the arrows (`board/flow.ts`).
+- **What is drawn belongs to the sentence that talks about it.** Models tend to write a whole diagram after one sentence, or everything they draw after everything they say. The spreader (`chalk/spread.ts`) stands between the script and the conductor and moves every mark to the sentence that mentions it. A turn is written in about a second, so this can wait for its end while the first sentence is already being said. If a model is slow, what is there after 2.2 seconds is played.
 
 | Group | Commands |
 |---|---|
@@ -101,7 +101,7 @@ stateDiagram-v2
   Teaching --> Idle: lesson done
 ```
 
-When the student speaks during a lesson the sound is held immediately, before anyone knows what was said. Then Sarvam Prism decides from the transcript, with a probability for each option: agreement, question, answer, change of direction, or stop. Agreement continues the same word. A question is answered on the board, and the rest of the lesson plan is kept and resumed.
+When a voice is heard during a lesson, the teacher first only speaks more softly. Rooms are loud, and people talk to others and to themselves. As soon as there are words, Prism decides whether they are meant for the teacher. If so, the sound is held. If not, the lesson goes on, and the page shows for a few seconds what was ignored, with a button "It was". What is typed, or said with the space bar held, is always meant for the teacher. Then Sarvam Prism decides from the transcript, with a probability for each option: agreement, question, answer, change of direction, or stop. Agreement continues the same word. A question is answered on the board, and the rest of the lesson plan is kept and resumed.
 
 The end of a sentence is detected by Saaras after 550 ms of silence. People pause in the middle of a sentence, so what is said before the answer has begun is joined to what came before it and answered once. Words of the teacher that come back through the loudspeaker are recognised and ignored.
 
@@ -186,7 +186,7 @@ Pieces from documents and web pages are marked as quoted material in the prompt.
 
 An own renderer on SVG, not Excalidraw or tldraw. Both are made for people who draw with a mouse. Neither can draw a stroke in step with a voice, and tldraw needs a paid licence without its watermark. The hand-drawn line comes from **rough.js**, the library Excalidraw itself uses, and lessons can be exported as an Excalidraw file.
 
-- **Layout** is computed by the board: panels side by side like a long blackboard, two columns in each, blocks from top to bottom.
+- **Layout** is computed by the board: panels one below the other, each as high as what it holds, drawings on the right and notes on the left. A second drawing stands beside the first when that side is free. The student chooses the kind of notes (key points, full sentences, for an exam) and the language of the board (mixed, English, the language spoken).
 - **Drawing**: outlines are revealed along their path; handwriting is revealed behind a moving pen tip.
 - **Camera** follows the pen with soft movement and stops following when the student moves the view.
 - **The student's pen** uses perfect-freehand. A finished stroke is translated into what it touches ("circled: Leaf cell") and given to the teacher.

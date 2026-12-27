@@ -37,7 +37,7 @@ export const PAGES: Page[] = [
     slug: "talking", title: "Talk and interrupt", group: "Learn", intro: "You can speak, type, or do both in the same lesson.",
     parts: [
       { title: "Ways to ask", blocks: [
-        table(["Press the feather", "The microphone stays on, and you can talk at any time."], ["Tap space", "The same, from the keyboard."], ["Hold space", "You are heard only while you hold the key."], ["Ctrl + Shift + E", "In the Windows app: brings the teacher up from any other program, listening."], ["Just type", "The text field opens with your first letter."]),
+        table(["Press the feather", "The microphone stays on, and you can talk at any time."], ["Ctrl + M or tap space", "The same, from the keyboard. Ctrl + M also works while you type."], ["Hold space", "You are heard only while you hold the key."], ["Ctrl + Shift + E", "In the Windows app: brings the teacher up from any other program, listening."], ["Just type", "The text field opens with your first letter."]),
         p("While you speak, the feather grows and moves with your voice, so you can see that you are heard."),
         p("The first time, your browser asks whether Eklavya may use the microphone."),
       ] },
@@ -45,7 +45,8 @@ export const PAGES: Page[] = [
         p("Not with a lecture. You get the heart of the matter in a few sentences, and then a question about what you need: the why, the how, or only what the exam wants. Your answer decides what comes next."),
       ] },
       { title: "Interrupting", blocks: [
-        p("Say something while the teacher talks. The voice stops in the middle of the word and the pen in the middle of the line. You get your answer on the same board, and the lesson goes on from where it was."),
+        p("Ask something while the teacher talks. The voice stops and the pen too. You get your answer on the same board, and the lesson goes on from where it was."),
+        p("Talk to somebody else in the room, or think aloud, and the teacher only gets a little quieter and goes on. For a few seconds you see what was ignored. If it was a question after all, press **It was**."),
         p("A short \"hmm\" or \"okay\" does not stop anything. Escape always does."),
         list("\"Slower, please.\"", "\"Why does it bend there?\"", "\"I still don't get it.\"", "\"Give me an example from cricket.\""),
       ] },
@@ -57,6 +58,7 @@ export const PAGES: Page[] = [
     slug: "board", title: "The board and its pictures", group: "Learn", intro: "Everything the teacher explains is written, drawn or shown on one long board.",
     parts: [
       { title: "What goes on the board", blocks: [
+        p("The board grows downwards, with drawings on the right and notes beside them. You choose what the notes are like: **key points**, **full sentences** or **for an exam**, and whether they are in English, in your language or mixed. The button for it is at the top right of a lesson. You can also just say it: \"Explain in Hindi, but write in English.\""),
         p("Handwritten notes, diagrams, cycles, timelines, graphs, tables, formulas, code, figures and real pictures, and longer passages that are worth copying. The teacher chooses what explains the thing best."),
         image("board", "A lesson with a picture, seen as a whole."),
       ] },
@@ -84,7 +86,7 @@ export const PAGES: Page[] = [
     slug: "books", title: "Learn from your own book", group: "Learn", intro: "Bring the chapter you are stuck on, and be taught from it.",
     parts: [
       { title: "Bring it in", blocks: [
-        steps("Drop the file anywhere on the page, or press the paper clip.", "Write what you want from it, or just **Teach me this**, and send it. You don't have to wait.", "While the pages are being read, the teacher asks what you need it for.", "Then you get the core of it, and go on from there together."),
+        steps("Drop the file anywhere on the page, or press the upload field.", "Write what you want from it, or just **Teach me this**, and send it. You don't have to wait.", "While the pages are being read, the teacher asks what you need it for.", "Then you get the core of it, and go on from there together."),
         p("PDFs, scans, photos of pages and text files all work."),
         note("With your own key up to 100 pages of a file are read, in the free lessons 20. For more, bring the chapter you need."),
       ] },
@@ -145,7 +147,7 @@ export const PAGES: Page[] = [
   },
   {
     slug: "keys", title: "Keyboard", group: "Use it", intro: "You can do nearly everything without the mouse.",
-    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Space", "Tap it to turn the microphone on or off, or talk while you hold it"], ["Ctrl + Shift + E", "Windows app: talk to the teacher from any program"], ["Delete", "Remove the chosen picture"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card, or choose in a quiz"], ["A to D", "Choose in a quiz"], ["Enter", "Next question"], ["Ctrl + .", "Show delays and cost"])] }],
+    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Ctrl + M", "Microphone on or off, also while you type"], ["Space", "The same, or talk while you hold it"], ["Ctrl + Shift + E", "Windows app: talk to the teacher from any program"], ["Delete", "Remove the chosen picture"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card, or choose in a quiz"], ["A to D", "Choose in a quiz"], ["Enter", "Next question"], ["Ctrl + .", "Show delays and cost"])] }],
   },
   {
     slug: "your-data", title: "Your data", group: "Use it", intro: "What stays with you, and what has to leave.",
@@ -184,6 +186,7 @@ export const PAGES: Page[] = [
   {
     slug: "whats-new", title: "What is new", group: "Behind it", intro: "Every version and what it brought.",
     parts: [
+      { title: "0.8.0", blocks: [p("27 December 2026"), list("**Drawn while it is said**: every part of a diagram appears with the sentence about it.", "**Tidy diagrams**: from top to bottom, with clear arrows, and the next one close by. The board grows downwards.", "**Your kind of notes**: key points, full sentences or for an exam, in English, in your language or mixed.", "**It knows when you do not mean it**: talk in the room no longer stops the lesson.", "**Mute** with a button or Ctrl + M.", "**A place to upload** with progress, on the first page and among your books.", "Real pictures from the web come first for everything with a complicated look.")] },
       { title: "0.7.0", blocks: [p("27 December 2026"), list("**A thorough teacher**: explains with every step, writes longer passages on the board, and answers as long as the question needs. Choose short, normal or thorough in the settings.", "**Notes in detail**: every part written out, with derivations, worked examples and practice questions.", "**Figures** of machines, apparatus and landscapes, built from solid parts in a few seconds. Free drawings are gone.", "**Better pictures**: labelled diagrams are found too.", "**Usage** in the settings: what each day cost, what is left, and a warning before it runs out.", "Plans, notes and quizzes no longer fail halfway.")] },
       { title: "0.6.0", blocks: [p("27 December 2026"), list("**Long books** are read in parts, up to 100 pages. Every part of a lesson looks up its own place in them.", "**Hindi in Latin letters** is understood as Hindi: write *samajh nahi aata* and get your lesson in Hindi.", "**About you**: say in the settings which class you are in and what you like.", "**Another subject** gets a lesson of its own.", "When something fails, **Try again** goes on from there. Nothing of the lesson is skipped.", "Quiz answers are checked a second time before you see them.", "Notes and cards learn what was said after they were made. What you have practised stays.", "A podcast is finished also when you leave the lesson.", "**Take everything with you** in one file, to another computer or into the Windows app.", "A key is tried when you save it.")] },
       { title: "0.5.0", blocks: [p("26 December 2026"), list("**A much smaller Windows app**, rewritten in Rust. The installer went from 120 MB to 8 MB, and the app takes about a quarter less memory.", "**The podcast birds talk to each other**: beaks move with the voice, and whoever listens nods.", "Lessons take about a tenth of the space they took before.", "A dropped connection no longer leaves the teacher waiting. Busy moments are tried again.", "Two quick remarks get one answer.", "Less work for your computer while the board is being drawn.")] },

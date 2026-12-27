@@ -96,7 +96,17 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 41 | Usage in the settings, log, limit for all visitors | Counts real calls, warns below ₹10 | Done |
 | 42 | Dependable plans and kits without Sarvam's JSON mode | 16 of 16 plans whole | Done, with the real API |
 | 43 | Isometric figures instead of free drawings, better picture search | A dam, a water cycle, a distillation, a heart from Wikimedia | Done, with the real API |
-| 44 | Live lesson by the user in the installed app | Watched and logged | Next |
+| 44 | Live lesson by the user in the installed app | Watched and logged | Done |
+
+## After the live lesson, 27 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 45 | Drawings come with their sentences | No sentence of a section is followed by a whole diagram | Done, with the real API |
+| 46 | Diagrams arranged by the board, panels from top to bottom | 250 random diagrams without overlap, the diagrams of the live lesson in order | Done |
+| 47 | Kind of notes and language of the board | Hindi spoken, English written | Done, with the real API |
+| 48 | Talk that is not meant for the teacher is ignored | 23 of 25 sentences told apart | Done with written sentences, not yet with a real room |
+| 49 | Upload area, mute button and Ctrl + M, headline on one line | Checked wide and on a phone | Done |
 
 ## If time runs short
 

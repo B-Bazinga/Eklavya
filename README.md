@@ -51,7 +51,8 @@ For the Windows app from the code, `pnpm desktop` starts it and `pnpm installer`
 | Key | Does |
 |---|---|
 | Just type | Ask in writing |
-| Tap space | Turn the microphone on or off |
+| Ctrl + M | Microphone on or off, also while you type |
+| Tap space | The same |
 | Hold space | Talk while you hold it |
 | Ctrl + Shift + E | Talk from any other program (Windows app) |
 | Escape | Stop the teacher |

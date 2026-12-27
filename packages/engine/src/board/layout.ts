@@ -34,7 +34,7 @@ export type Move = { dx: number; dy: number; k: number };
 export const moved = (b: Box, m: Move, from: Box = b): Box => ({ x: from.x + m.dx + (b.x - from.x) * m.k, y: from.y + m.dy + (b.y - from.y) * m.k, w: b.w * m.k, h: b.h * m.k });
 
 /** `panel` is the section it belongs to, `page` the sheet it stands on. `art`: it is a drawing, not text. */
-export type Drawing = { id: string; panel: number; page: number; art: boolean; box: Box; items: Item[] };
+export type Drawing = { id: string; panel: number; page: number; art: boolean; box: Box; items: Item[]; /** The title of its section, which would have been left alone on the page before. It stands here now, and no longer there. */ title?: Drawing };
 
 export type Measure = {
   text(text: string, size: number, bold?: boolean): number;
@@ -45,7 +45,7 @@ export type Measure = {
  * A page is as wide as a screen and has three columns, like a magazine. Sections follow each other
  * down the columns, large drawings stand across two or three of them. Pages stand below each other.
  */
-export const PAGE = { w: 1640, h: 800, gap: 110, columns: 3 };
+export const PAGE = { w: 1640, h: 740, gap: 110, columns: 3 };
 const GUTTER = 58;
 const COLUMN = (PAGE.w - GUTTER * (PAGE.columns - 1)) / PAGE.columns;
 const across = (span: number) => COLUMN * span + GUTTER * (span - 1);
@@ -128,6 +128,8 @@ export class Layout {
   /** How far the lines between the columns go. */
   private rules = Array<number>(PAGE.columns).fill(0);
   private pending: Item[] = [];
+  /** A title that was taken along to a new page. */
+  private taken: Drawing | null = null;
   private lastKind: Mark["kind"] | null = null;
   private plans = new Map<string, { nodes: Map<string, Box>; edges: Map<string, { lines: Point[][]; label: Box | null }>; art: Map<string, string | null> }>();
   private placed = new Map<string, Placed>();
@@ -168,8 +170,10 @@ export class Layout {
   place(mark: Mark): Drawing | null {
     if (this.panel < 0 && mark.kind !== "panel") this.panel = 0;
     this.pending = [];
+    this.taken = null;
     const out = this.draw(mark);
     if (!out) return null;
+    const title = this.taken as Drawing | null;
     const page = out.page ?? this.page;
     const lines = out.items.flatMap((i): Box[] => {
       if (i.t !== "text" || i.quiet) return [];
@@ -178,7 +182,7 @@ export class Layout {
     });
     this.placed.set(mark.id, { mark, box: out.box, panel: out.panel, page, lines });
     this.lastKind = mark.kind;
-    return { id: mark.id, panel: out.panel, page, art: !TEXT.has(mark.kind), box: out.box, items: [...this.pending, ...out.items] };
+    return { id: mark.id, panel: out.panel, page, art: !TEXT.has(mark.kind), box: out.box, items: [...this.pending, ...out.items], ...(title && { title }) };
   }
 
   /** Puts a picture into its place, with a caption by hand and its maker. */
@@ -269,7 +273,16 @@ export class Layout {
     // Points stand close together, but what follows them does not belong to their list.
     if (this.lastKind === "bullet" && this.y[this.col]) this.y[this.col]! += 16;
     let at = this.level(span, h);
-    if (!at) { this.newPage(); at = { c: 0, y: 0 }; }
+    if (!at) {
+      const alone = this.lastKind === "panel" ? [...this.placed.values()].findLast((p) => p.mark.kind === "panel") : undefined;
+      this.newPage();
+      if (alone && alone.box.h + 24 + h <= PAGE.h) {
+        this.panel--;
+        this.taken = this.place(alone.mark);
+        this.pending = [];
+      }
+      at = this.level(span, h) ?? { c: 0, y: 0 };
+    }
     // The text goes on behind the drawing, unless much is left before it: the order in which one reads matters more than a full column.
     if (at.c > this.col) { if (this.y[this.col]! > PAGE.h - 300) this.col = at.c; else this.ahead = at.c; }
     return this.take(at.c, span, at.y, h, air);

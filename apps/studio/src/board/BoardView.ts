@@ -43,7 +43,7 @@ const seedOf = (id: string) => [...id].reduce((h, c) => (h * 31 + c.codePointAt(
 let clips = 0;
 
 export class BoardView {
-  private root: SVGGElement;
+  readonly root: SVGGElement;
   private under: SVGGElement;
   private over: SVGGElement;
   private student: SVGGElement;
@@ -58,9 +58,9 @@ export class BoardView {
   following = true;
   onFollow?: (following: boolean) => void;
   /** Space taken by the interface at each side of the board, in pixels. */
-  insets = { top: 24, right: 44, bottom: 138, left: 44 };
+  insets = { top: 24, right: 44, bottom: 172, left: 44 };
   /** The same on narrow screens, which have less room. */
-  narrow = { top: 16, right: 16, bottom: 170, left: 16 };
+  narrow = { top: 16, right: 16, bottom: 184, left: 16 };
 
   constructor(readonly svg: SVGSVGElement, private clock: () => number) {
     svg.replaceChildren();
@@ -76,6 +76,12 @@ export class BoardView {
   // ---- drawing -----------------------------------------------------------
 
   add(d: Drawing, start: number, duration: number, follow = true) {
+    if (d.title) {
+      const old = this.drawings.find((x) => x.id === d.title!.id);
+      if (old) this.boxes = this.boxes.filter((b) => b !== old.box);
+      this.drop(d.title.id);
+      this.add(d.title, start, Math.min(duration, 0.5), false);
+    }
     this.drawings.push(d);
     const group = make("g", { "data-mark": d.id, "data-panel": d.panel }, this.over);
     const strokes = d.items.flatMap((item, i) => this.item(item, group, seedOf(`${d.id}/${i}`)));

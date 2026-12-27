@@ -218,3 +218,18 @@ it("a second drawing stands beside the first, and no arrow runs through a pictur
   expect(at.get("hull")!.panel).toBe(at.get("nail")!.panel);
   expect(at.get("ship_is_wide")!.panel).toBe(0);
 });
+
+it("takes the title along when the drawing below it only fits on the next page", () => {
+  const layout = new Layout(measure);
+  const chart = (id: string, w: number, h: number): Mark => ({ kind: "mermaid", id, text: "", source: "", type: "flowchart", parts: [], links: [], drawn: { svg: "", w, h, parts: {} } }) as unknown as Mark;
+  layout.place({ kind: "panel", id: "a", text: "First" });
+  layout.place(chart("one", 400, 500));
+  layout.place(chart("half", 400, 560));
+  layout.place({ kind: "panel", id: "b", text: "Second" });
+  const d = layout.place(chart("two", 900, 500))!;
+  expect(d.page).toBe(1);
+  expect(d.title).toMatchObject({ id: "b", panel: 1, page: 1 });
+  expect(d.panel).toBe(1);
+  expect(overlaps(d.box, d.title!.box, -1)).toBe(false);
+  expect(layout.boxOf("b")!.y).toBe(d.title!.box.y);
+});

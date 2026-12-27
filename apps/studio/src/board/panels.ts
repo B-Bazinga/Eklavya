@@ -49,7 +49,7 @@ const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " "
 export function findLabel(lesson: Lesson, label: string): { panel: number; id: string } | null {
   const wanted = flat(label);
   if (!wanted) return null;
-  const marks = lesson.beats.flatMap((b) => b.marks).filter((m) => !WORDS.includes(m.kind) && "text" in m && flat(m.text) === wanted);
+  const marks = lesson.beats.flatMap((b) => b.marks).filter((m) => !WORDS.includes(m.kind) && "text" in m && flat(m.text ?? "") === wanted);
   panelsOf(lesson);
   for (const m of marks) {
     const d = known.get(lesson)!.drawings.find((p) => p.d.id === m.id);

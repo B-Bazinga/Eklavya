@@ -24,9 +24,14 @@ export function readPictures(pages: Page[]): FoundPicture[] {
 }
 
 async function ask(site: string, params: Record<string, string>, signal: AbortSignal): Promise<Page[]> {
-  const res = await fetch(`https://${site}/w/api.php?${new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", ...params })}`, { signal });
-  const { query } = await res.json() as { query?: { pages?: Page[] } };
-  return (query?.pages ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  const read = async () => {
+    const res = await fetch(`https://${site}/w/api.php?${new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", ...params })}`, { signal });
+    return await res.json() as { error?: object; query?: { pages?: Page[] } };
+  };
+  let answer = await read();
+  // The search of Wikimedia is sometimes busy for a moment.
+  if (answer.error) answer = await new Promise((r) => setTimeout(r, 700)).then(read);
+  return (answer.query?.pages ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 }
 const INFO = { prop: "imageinfo", iiprop: "url|mime|size|extmetadata", iiextmetadatafilter: "Artist|LicenseShortName", iiurlwidth: WIDTH };
 
@@ -42,7 +47,7 @@ async function fromArticles(query: string, signal: AbortSignal): Promise<FoundPi
 }
 
 async function fromCommons(query: string, signal: AbortSignal, most: number): Promise<FoundPicture[]> {
-  return readPictures(await ask("commons.wikimedia.org", { generator: "search", gsrnamespace: "6", gsrsearch: `${query} filetype:bitmap`, gsrlimit: String(most), ...INFO }, signal));
+  return readPictures(await ask("commons.wikimedia.org", { generator: "search", gsrnamespace: "6", gsrsearch: `${query} filetype:bitmap|drawing`, gsrlimit: String(most), ...INFO }, signal));
 }
 
 /** Free pictures from Wikipedia and Wikimedia Commons. Needs no key. */

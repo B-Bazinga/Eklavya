@@ -141,18 +141,18 @@ export class Layout {
   /** Puts a picture into its place, with a caption by hand and its maker. */
   picture(id: string, p: Picture): Drawing | null {
     const kept = this.placed.get(id);
-    if (kept?.mark.kind !== "picture" || !(p.w > 0 && p.h > 0)) return null;
-    const { box, mark } = kept;
-    const caption = this.fit(mark.text, box.w, 34, [SIZE.label, SIZE.small, 17]);
-    const below = 36 + (p.credit ? 22 : 0);
+    if ((kept?.mark.kind !== "picture" && kept?.mark.kind !== "sketch") || !(p.w > 0 && p.h > 0)) return null;
+    const { box, mark } = kept, words = mark.kind === "sketch" ? mark.text ?? "" : mark.text;
+    const caption = this.fit(words, box.w, 34, [SIZE.label, SIZE.small, 17]);
+    const below = (words ? 36 : 4) + (p.credit ? 22 : 0);
     const k = Math.min((box.w - 16) / p.w, (box.h - below - 16) / p.h);
     const [w, h] = [p.w * k, p.h * k];
     const at = { x: box.x + (box.w - w) / 2, y: box.y + 8 + (box.h - below - 16 - h) / 2, w, h };
     const b = at.y + h + 4;
     kept.seen = at;
     const items: Item[] = [
-      { t: "image", box: at, src: p.src, text: mark.text },
-      ...this.lines(caption.lines, at.x + w / 2, b + 6, caption.size, "ink", "middle"),
+      { t: "image", box: at, src: p.src, text: words || (mark.kind === "sketch" ? mark.brief : "") },
+      ...this.lines(words ? caption.lines : [], at.x + w / 2, b + 6, caption.size, "ink", "middle"),
     ];
     if (p.credit) items.push({ t: "text", x: at.x + w / 2, y: b + 6 + 34 + 13, size: 14, text: this.fit(p.credit, box.w, 20, [14]).lines[0]!, pen: "ink", anchor: "middle", quiet: true });
     return { id, panel: kept.panel, box: { ...at, h: Math.min(h + 4 + below, box.y + box.h - at.y) }, items };
@@ -164,7 +164,7 @@ export class Layout {
     if (p) p.seen = moved(from, m);
   }
 
-  /** Fills the place that was kept for a sketch. */
+  /** Fills the place that was kept for a free drawing. Only lessons from before version 0.7 have them. */
   sketch(id: string, sketch: Sketch): Drawing | null {
     const p = this.placed.get(id);
     // A picture that was not found is drawn instead.
@@ -265,6 +265,20 @@ export class Layout {
         const size = Math.min(21, (RIGHT.w - 48) / (Math.max(...all.map((l) => l.length), 1) * 0.6));
         const box = this.reserve("right", all.length * size * 1.5 + 36);
         return done(box, [{ t: "code", box, text: all.join("\n"), size }]);
+      }
+      case "write": {
+        const size = 23;
+        const head = mark.title ? this.wrap(mark.title, SIZE.heading, PANEL.w, true) : [];
+        const body = mark.text.split("\n").map((l) => { const point = l.startsWith("- "); return { point, lines: this.wrap(point ? l.slice(2) : l, size, PANEL.w - (point ? 30 : 0)) }; });
+        const top = head.length * SIZE.heading * LEAD;
+        const h = top + body.reduce((a, b) => a + b.lines.length * size * LEAD + 9, 0);
+        const box = this.reserve("full", h, 22);
+        let y = box.y + top;
+        return done(box, [...this.lines(head, box.x, box.y, SIZE.heading, "peacock", "start", true), ...body.flatMap(({ point, lines }): Item[] => {
+          const at = y;
+          y += lines.length * size * LEAD + 9;
+          return [...(point ? [{ t: "line" as const, points: [[box.x + 2, at + size * 0.6], [box.x + 15, at + size * 0.6]] as Point[], pen: "turmeric" as const, width: 3 }] : []), ...this.lines(lines, box.x + (point ? 30 : 0), at, size, "ink")];
+        })]);
       }
       case "divider": {
         const box = this.reserve("left", 4, 24);

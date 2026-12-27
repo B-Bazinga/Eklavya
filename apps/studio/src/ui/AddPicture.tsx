@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Classroom } from "../live/classroom";
 import { Icon, IconButton, pill, strong } from "./Icon";
 
-/** Puts a picture on the board: from the web, from a file, or drawn for the student. */
+/** Puts a picture on the board: from the web, from a file, or built for the student. */
 export function AddPicture({ room, onFile, onClose }: { room: Classroom; onFile: () => void; onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const looking = useRef<AbortController | null>(null);
@@ -38,7 +38,7 @@ export function AddPicture({ room, onFile, onClose }: { room: Classroom; onFile:
     setBusy("draw");
     setTrouble("");
     if (await room.makePicture(wanted)) onClose();
-    else { setBusy(null); setTrouble("The drawing did not work this time."); }
+    else { setBusy(null); setTrouble("The figure did not work this time. Try to say it differently."); }
   };
 
   return (
@@ -50,11 +50,11 @@ export function AddPicture({ room, onFile, onClose }: { room: Classroom; onFile:
       </form>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={!!busy} className={strong} onClick={() => void search()}>{busy === "search" ? "Looking" : "Find on the web"}</button>
-        <button type="button" disabled={!!busy} className={`${pill} gap-2 disabled:opacity-40`} onClick={() => void draw()}><Icon icon={PencilEdit02Icon} size={18} />{busy === "draw" ? "Drawing it" : "Draw it for me"}</button>
+        <button type="button" disabled={!!busy} className={`${pill} gap-2 disabled:opacity-40`} onClick={() => void draw()}><Icon icon={PencilEdit02Icon} size={18} />{busy === "draw" ? "Building it" : "Build a figure"}</button>
         <button type="button" className={`${pill} gap-2`} onClick={onFile}><Icon icon={ImageUploadIcon} size={18} />From this device</button>
       </div>
       {trouble && <p role="alert" className="mt-3 text-[16px] text-sindoor">{trouble}</p>}
-      {busy === "draw" && <p role="status" className="mt-3 text-[16px] text-ink-2">This takes up to a minute. The lesson goes on meanwhile.</p>}
+      {busy === "draw" && <p role="status" className="mt-3 text-[16px] text-ink-2">This takes a few seconds.</p>}
       {found && (found.length ? (
         <ul className="mt-4 grid max-h-[min(46vh,25rem)] gap-3 overflow-y-auto grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
           {found.map((p) => (
@@ -66,7 +66,7 @@ export function AddPicture({ room, onFile, onClose }: { room: Classroom; onFile:
             </li>
           ))}
         </ul>
-      ) : <p className="mt-4 text-[16px] text-ink-2">No free picture was found. Try the English name, or have it drawn.</p>)}
+      ) : <p className="mt-4 text-[16px] text-ink-2">No free picture was found. Try the English name, or build a figure of it.</p>)}
       {found && found.length > 0 && <p className="mt-3 text-[14px] text-ink-2">Free pictures from Wikipedia and Wikimedia Commons. The maker is named on the board.</p>}
     </section>
   );

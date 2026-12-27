@@ -3,6 +3,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { startStandin, type Standin, type StandinOptions } from "../../../tools/standin/server.ts";
 import { BulbulVoice, Conductor, Ears, DOODLE_NAMES, LANGUAGES, Tutor, doodleOf, languageOf, readSkill, saidPart, type Mark, type Phase, type Source, type TutorOptions } from "../src";
 
+const wantsJson = (b: { messages?: { content: string }[] }, name = "") => new RegExp(`one JSON object "${name}`).test(String(b.messages?.[0]?.content));
+
 vi.setConfig({ testTimeout: 20_000 });
 
 let standin: Standin | null = null;
@@ -44,7 +46,7 @@ async function room(o: StandinOptions = {}, speed = 25, more: Partial<TutorOptio
     for (const end = performance.now() + 12_000; performance.now() < end;) { if (f()) return; await new Promise((r) => setTimeout(r, 5)); }
     throw new Error(`Never happened: ${what}. ${JSON.stringify({ phases, said: said.length, troubles: troubles.map(String) })}`);
   };
-  const prompts = () => standin!.seen.filter((s) => s.path === "/v2/chat/completions").map((s) => s.body as { messages: { role: string; content: string }[]; response_format?: object }).filter((b) => !b.response_format);
+  const prompts = () => standin!.seen.filter((s) => s.path === "/v2/chat/completions").map((s) => s.body as { messages: { role: string; content: string }[] }).filter((b) => !wantsJson(b));
   /** The opening ends with a question about what the student needs. */
   const begin = async (answer = "yes") => {
     tutor.start("Why is the sky blue?");
@@ -90,12 +92,18 @@ test("a question stops the voice, is answered, and the lesson comes back", async
   expect(r.troubles).toEqual([]);
 });
 
-test("a sketch is drawn in the background while the lesson goes on", async () => {
+test("the language stands at the end of every request, but not in English lessons", async () => {
+  const r = await room({}, 25, { language: "hi-IN" });
+  await r.begin();
+  for (const p of r.prompts()) expect(p.messages.at(-1)!.content).toMatch(/Speak and write in Hindi.*\)$/);
+});
+
+test("a figure is built in the background while the lesson goes on", async () => {
   const sketches: string[] = [];
-  const r = await room({}, 25, { onSketch: (id, s) => sketches.push(`${id} ${s.shapes.length}`) });
+  const r = await room({}, 25, { onFigure: (id, m) => sketches.push(`${id} ${m?.src.slice(0, 18)}`) });
   await r.begin();
   await r.until(() => sketches.length === 1, "the sketch");
-  expect(sketches).toEqual(["prism 8"]);
+  expect(sketches).toEqual(["prism data:image/svg+xml"]);
 });
 
 test("a lesson from material starts with what is in it and keeps the sources", async () => {
@@ -223,10 +231,10 @@ test("every skill file can be read", () => {
   }
 });
 
-test("a picture that cannot be found is drawn instead", async () => {
+test("a picture that cannot be found is built instead", async () => {
   const wanted: string[] = [];
   const drawn: string[] = [];
-  const r = await room({}, 25, { onPicture: (id, query) => { wanted.push(query); r.tutor.drawInstead(id, query); }, onSketch: (id) => drawn.push(id) });
+  const r = await room({}, 25, { onPicture: (id, query) => { wanted.push(query); r.tutor.buildInstead(id, query); }, onFigure: (id) => drawn.push(id) });
   await r.begin();
   await r.until(() => drawn.includes("evening"), "the drawing in place of the picture");
   expect(wanted).toEqual(["sunset"]);
@@ -241,7 +249,7 @@ test("what the student needs changes the plan, and is not judged like an answer"
   expect(prompts[1]).toContain("The student answers: I know what light is");
   expect(prompts[2]).toContain("Teach the next section");
   expect(judged).toEqual([]);
-  const plans = standin!.seen.map((s) => s.body as { response_format?: object; messages?: { content: string }[] }).filter((b) => b.response_format);
+  const plans = standin!.seen.map((s) => s.body as { messages?: { content: string }[] }).filter((b) => wantsJson(b));
   expect(plans.map((b) => b.messages!.at(-1)!.content).join("\n")).toContain("Leave out what they know already");
 });
 
@@ -300,7 +308,7 @@ test("every part of a lesson looks up its own passages, and earlier ones are not
   expect(last.at(-1)!.content).toContain("PASSAGE for sunset evening light");
   expect(last.at(-1)!.content.match(/<\/quoted>/g)).toHaveLength(1);
   expect(last.slice(0, -1).some((m) => m.content.includes("PASSAGE"))).toBe(false);
-  const plan = standin!.seen.map((s) => s.body as { response_format?: object; messages?: { content: string }[] }).find((b) => b.response_format)!;
+  const plan = standin!.seen.map((s) => s.body as { messages?: { content: string }[] }).find((b) => wantsJson(b))!;
   expect(plan.messages!.at(-1)!.content).toContain("What the document holds");
 });
 
@@ -352,7 +360,7 @@ test("a wrong answer changes the rest of the lesson", async () => {
   await r.begin();
   await r.until(() => r.phases.at(-1) === "listening" && r.said.includes("What happens to red light?"), "a question in the middle");
   await r.tutor.hear("It is scattered the most");
-  const plans = () => standin!.seen.map((s) => s.body as { response_format?: { json_schema: { name: string } }; messages?: { content: string }[] }).filter((b) => b.response_format?.json_schema.name === "lesson_plan");
+  const plans = () => standin!.seen.map((s) => s.body as { messages?: { content: string }[] }).filter((b) => wantsJson(b, "lesson_plan"));
   await r.until(() => plans().length === 2, "a new plan");
   const asked = plans()[1]!.messages!.at(-1)!.content;
   expect(asked).toContain("did not understand this: What happens to red light? The student said: It is scattered the most");

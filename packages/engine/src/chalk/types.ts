@@ -15,6 +15,8 @@ export type Mark =
   | { kind: "bullet"; id: string; text: string; pen: Pen }
   | { kind: "math"; id: string; tex: string; pen: Pen }
   | { kind: "code"; id: string; text: string }
+  /** A passage in full sentences. A line that begins with "- " is a point. */
+  | { kind: "write"; id: string; text: string; title?: string }
   | { kind: "divider"; id: string }
   | { kind: "table"; id: string; head: string[] }
   | { kind: "row"; id: string; table: string; cells: string[] }
@@ -26,7 +28,8 @@ export type Mark =
   | { kind: "timeline"; id: string; text: string; events: number }
   | { kind: "event"; id: string; timeline: string; when: string; text: string; index: number; pen: Pen }
   | { kind: "plot"; id: string; fn: string; from: number; to: number; text: string; pen: Pen }
-  | { kind: "sketch"; id: string; brief: string }
+  /** An isometric figure that is built for the lesson. */
+  | { kind: "sketch"; id: string; brief: string; text?: string }
   /** A real picture. `query` is what to look for; it is empty when the student brought it. */
   | { kind: "picture"; id: string; query: string; text: string }
   | { kind: "circle"; id: string; target: string; pen: Pen }

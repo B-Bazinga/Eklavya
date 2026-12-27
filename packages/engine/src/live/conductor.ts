@@ -64,6 +64,7 @@ export function handTime(mark: Mark): number {
   switch (mark.kind) {
     case "panel": case "heading": case "note": case "bullet": return Math.min(2.6, words(mark.text));
     case "math": return Math.min(2.4, 0.4 + mark.tex.length * 0.03);
+    case "write": return Math.min(9, 0.6 + mark.text.length * 0.014);
     case "code": return Math.min(3.5, 0.4 + mark.text.length * 0.014);
     case "node": case "step": return (doodleOf(mark) ? 1.05 : 0.6) + Math.min(0.7, mark.text.length * 0.025);
     case "event": return 0.55 + Math.min(0.7, mark.text.length * 0.025);

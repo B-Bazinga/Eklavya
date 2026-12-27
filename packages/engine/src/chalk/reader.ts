@@ -13,6 +13,63 @@ const SHAPE_NAMES: Record<string, Shape> = {
   rounded: "round", pill: "round", rhombus: "diamond", decision: "diamond", text: "plain", none: "plain",
 };
 
+/** Letters of a passage that fit on the board in one piece. */
+const PASSAGE = 620;
+
+/** The end of the group that begins at `i`, or its begin when `step` is -1. */
+function other(s: string, i: number, step: 1 | -1): number {
+  let depth = 0;
+  for (let k = i; k >= 0 && k < s.length; k += step) {
+    if ("([{".includes(s[k]!)) depth += step;
+    else if (")]}".includes(s[k]!)) depth -= step;
+    if (!depth) return k;
+  }
+  return -1;
+}
+
+/** Models sometimes write formulas the way they are typed: (a+b)/2, sqrt(x). This makes LaTeX of it. */
+export function toTex(source: string): string {
+  let s = source.replace(/(?<!\\)\bsqrt\s*\(/g, "\\sqrt(").replace(/<=/g, "\\le ").replace(/>=/g, "\\ge ").replace(/!=/g, "\\ne ").replace(/(?<![\\-])->/g, "\\to ").replace(/(?<=[\w)])\s*\*\s*(?=[\w(])/g, " \\cdot ").replace(/(?<!\\)\b(sin|cos|tan|log|ln)\b/g, "\\$1");
+  for (let i = s.indexOf("\\sqrt("); i >= 0; i = s.indexOf("\\sqrt(")) {
+    const end = other(s, i + 5, 1);
+    if (end < 0) break;
+    s = `${s.slice(0, i + 5)}{${s.slice(i + 6, end)}}${s.slice(end + 1)}`;
+  }
+  // What was written as LaTeX with fractions knows what its strokes mean, and so do words and units.
+  if (/\\[dt]?frac|\\text|\\mathrm/.test(source)) return s;
+  const bare = (t: string) => (/^\(.*\)$/.test(t) && other(t, 0, 1) === t.length - 1 ? t.slice(1, -1) : t);
+  for (let i = s.indexOf("/"), n = 0; i > 0 && n < 12; i = s.indexOf("/", i + 1), n++) {
+    let a = i - 1;
+    while (s[a] === " ") a--;
+    const last = a;
+    // A power or a root belongs to what stands before it.
+    for (;;) {
+      if (")}".includes(s[a]!)) a = other(s, a, -1);
+      else while (a > 0 && /[\p{L}\p{N}.]/u.test(s[a - 1]!) && /[\p{L}\p{N}.]/u.test(s[a]!)) a--;
+      if (a <= 0) break;
+      const root = /\\[a-z]+$/.exec(s.slice(0, a));
+      if (root) a -= root[0].length;
+      else if ("^_".includes(s[a - 1]!) && a > 1) { a -= 2; continue; }
+      else if (s[a] === "(" && /[\p{L}\p{N})]/u.test(s[a - 1]!) && !/\)$/.test(s.slice(0, a))) break;
+      break;
+    }
+    let b = i + 1;
+    while (s[b] === " ") b++;
+    const first = b;
+    const group = /^\\[a-z]+/.exec(s.slice(b));
+    if (group) b += group[0].length;
+    if (s[b] && "({".includes(s[b]!)) b = other(s, b, 1) + 1;
+    else while (b < s.length && /[\p{L}\p{N}.]/u.test(s[b]!)) b++;
+    const power = /^[\^_](\{[^{}]*\}|\w)/.exec(s.slice(b));
+    if (power) b += power[0].length;
+    if (a < 0 || b <= first || !/[\p{L}\p{N})}]/u.test(s[last]!)) continue;
+    const made = `\\frac{${bare(s.slice(a, last + 1))}}{${bare(s.slice(first, b))}}`;
+    s = s.slice(0, a) + made + s.slice(b);
+    i = a + 4;
+  }
+  return s;
+}
+
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /** Splits `node sun "Sun light" 1,1 box` into words and quoted texts. */
@@ -60,7 +117,7 @@ export class ChalkReader {
   private diagrams = new Map<string, Diagram>();
   private last: { diagram?: string; table?: string; cycle?: string; timeline?: string } = {};
   private order = new Map<string, number>();
-  private code: { id: string; lines: string[] } | null = null;
+  private code: { id: string; lines: string[]; title?: string } | null = null;
 
   feed(text: string): Line[] {
     this.buffer += text;
@@ -111,8 +168,10 @@ export class ChalkReader {
       if (/^\s*(```|@end\b)/.test(raw)) return this.closeCode();
       // A new command means that the closing line was forgotten.
       if (/^\s*(>|@[a-z]+)/.test(raw)) return [...this.closeCode(), ...this.line(raw)];
-      this.code.lines.push(raw.replace(/\s+$/, ""));
-      return [];
+      // Models like to close on the last line of the text.
+      const last = /^(.*\S)\s*@end\s*$/.exec(raw);
+      this.code.lines.push((last?.[1] ?? raw).replace(/\s+$/, ""));
+      return last ? this.closeCode() : [];
     }
     const text = raw.trim();
     if (!text || /^```/.test(text)) return [];
@@ -128,10 +187,29 @@ export class ChalkReader {
   }
 
   private closeCode(): Line[] {
-    const { id, lines } = this.code!;
+    const { id, lines, title } = this.code!;
     this.code = null;
     while (lines.length && !lines.at(-1)) lines.pop();
+    if (title !== undefined) return this.passage(id, title, lines);
     return lines.length ? this.put({ kind: "code", id, text: lines.join("\n") }) : [];
+  }
+
+  /** A long passage becomes several, so that each finds room on the board. */
+  private passage(id: string, title: string, lines: string[]): Line[] {
+    const clean = lines.map((l) => l.replace(/\*\*|__|`|^#+\s*/g, "").replace(/\$([^$]*)\$/g, "$1").replace(/^\s*[•*]\s+/, "- ").trim()).filter(Boolean)
+      // A single paragraph may be as long as a page.
+      .flatMap((l) => (l.length > PASSAGE ? l.match(/[^.!?।]+[.!?।]*\s*/g) ?? [l] : [l]));
+    const parts: string[] = [];
+    for (const l of clean) {
+      if (parts.length && parts.at(-1)!.length + l.length < PASSAGE) parts[parts.length - 1] += `\n${l}`;
+      else parts.push(l);
+    }
+    return parts.flatMap((text, i) => this.put({ kind: "write", id: i ? this.newId(undefined, `${id}_${i + 1}`) : id, text, ...(title && !i && { title }) }));
+  }
+
+  private cellOf(word?: string) {
+    const at = /^\(?(\d+),(\d+)\)?$/.exec(word ?? "");
+    return at && { col: Number(at[1]), row: Number(at[2]) };
   }
 
   private put(mark: Mark): Line[] {
@@ -178,7 +256,7 @@ export class ChalkReader {
     if (!name) return null;
     const wanted = slug(name);
     const all = this.marks().filter((m) => !among || among(m)).reverse();
-    const textOf = (m: Mark) => ("text" in m ? slug(m.text) : "");
+    const textOf = (m: Mark) => ("text" in m ? slug(m.text ?? "") : "");
     const exact = all.find((m) => m.id === name || m.id === wanted) ?? all.find((m) => textOf(m) === wanted);
     if (exact) return exact.id;
     let best: string | null = null;
@@ -226,6 +304,8 @@ export class ChalkReader {
       case "recall":
         return loose ? [{ type: "tool", name, query: loose }] : this.drop(line, "empty query");
       case "panel":
+        // What comes now belongs to this panel, not to the diagram of the one before.
+        if (loose) this.last = {};
         return loose ? this.put({ kind: "panel", id: this.newId(texts.length ? words[0] : undefined, loose), text: loose }) : this.drop(line, "panel without a title");
       case "heading":
       case "note":
@@ -236,11 +316,15 @@ export class ChalkReader {
         return this.put({ kind: name, id, text: value, pen: this.pen(words) });
       }
       case "math": {
-        const tex = loose.replace(/^\$+|\$+$/g, "").trim();
+        const tex = toTex(loose.replace(/^\$+|\$+$/g, "").trim());
         return tex ? this.put({ kind: "math", id: this.newId(undefined, `eq${this.count + 1}`), tex, pen: "ink" }) : this.drop(line, "empty formula");
       }
       case "code":
         this.code = { id: this.newId(words[0], "code"), lines: [] };
+        return [];
+      case "write":
+      case "text":
+        this.code = { id: this.newId(texts.length ? words[0] : undefined, loose || "text"), lines: [], title: loose };
         return [];
       case "divider":
         return this.put({ kind: "divider", id: this.newId(undefined, `divider${++this.count}`) });
@@ -270,27 +354,48 @@ export class ChalkReader {
         return this.put({ kind: "diagram", id, cols, rows, text });
       }
       case "node": {
-        const diagram = this.last.diagram;
-        const d = diagram ? this.diagrams.get(diagram) : undefined;
-        if (!diagram || !d) return this.drop(line, "node without a diagram");
+        const before: Line[] = [];
+        if (!this.last.diagram) {
+          // Models forget to announce the diagram. It gets the usual size.
+          this.fix(line, "node without a diagram");
+          before.push(...this.command("@diagram 4x3"));
+        }
+        const diagram = this.last.diagram!;
+        const d = this.diagrams.get(diagram)!;
         const at = words.map((w) => /^\(?(\d+),(\d+)\)?$/.exec(w)).find(Boolean);
         const wanted = at ? { col: Number(at[1]), row: Number(at[2]) } : null;
         const first = words[0] && !/^\(?\d+,\d+\)?$/.test(words[0]) ? words[0] : undefined;
         const label = text || first?.replace(/_/g, " ") || "";
-        if (!label) return this.drop(line, "node without a name");
+        if (!label) return [...before, ...this.drop(line, "node without a name")];
         const id = this.newId(first, label);
         const cell = this.place(d, wanted, id);
         if (!cell) return this.drop(line, "diagram is full");
         if (!wanted || cell.col !== wanted.col || cell.row !== wanted.row) this.fix(line, "node moved to a free cell");
         const looks = words.slice(first ? 1 : 0);
-        return this.put({ kind: "node", id, diagram, text: label, cell, shape: this.shape(looks), pen: this.pen(looks), ...icon(looks), ...(looks.some((w) => /^(big|main)$/i.test(w)) && { big: true as const }) });
+        return [...before, ...this.put({ kind: "node", id, diagram, text: label, cell, shape: this.shape(looks), pen: this.pen(looks), ...icon(looks), ...(looks.some((w) => /^(big|main)$/i.test(w)) && { big: true as const }) })];
       }
       case "edge":
       case "arrow": {
         const names = words.filter((w) => !/^(-+>?|→|to|dashed|dotted)$/i.test(w));
         const nodes = (x: Mark) => x.kind === "node";
-        const from = this.find(names[0], name === "edge" ? nodes : undefined);
-        const to = this.find(names[1], name === "edge" ? nodes : undefined);
+        const ends = [names[0], names[1]].map((w) => this.cellOf(w));
+        const both = !!ends[0] && !!ends[1];
+        const before: Line[] = [];
+        const end = (i: 0 | 1): string | null => {
+          const cell = ends[i];
+          if (!cell) return this.find(names[i], name === "edge" ? nodes : undefined);
+          const { diagram } = this.last, d = diagram && this.diagrams.get(diagram);
+          if (!d) return null;
+          const there = [...this.known.values()].find((m) => m.kind === "node" && m.diagram === diagram && m.cell.col === cell.col && m.cell.row === cell.row);
+          // Between two cells: the things that stand there. From a thing to a free cell: what the arrow says goes there.
+          if (there) return both ? there.id : null;
+          if (both || !text) return null;
+          this.fix(line, "arrow into an empty cell");
+          before.push(...this.command(`@node "${text}" ${cell.col},${cell.row} plain`));
+          const made = before.at(-1);
+          return made?.type === "mark" ? made.mark.id : null;
+        };
+        const [from, to] = [end(0), end(1)];
         if (!from || !to || from === to) return this.drop(line, "unknown start or end");
         if (from !== names[0] || to !== names[1]) this.fix(line, "name corrected");
         const pen = this.pen(names.slice(2));
@@ -298,8 +403,8 @@ export class ChalkReader {
         const a = this.known.get(from)!;
         const b = this.known.get(to)!;
         if (a.kind === "node" && b.kind === "node" && a.diagram === b.diagram)
-          return this.put({ kind: "edge", id, diagram: a.diagram, from, to, text, pen, dashed: /\b(dashed|dotted)\b/i.test(words.join(" ")) });
-        return this.put({ kind: "arrow", id, from, to, text, pen });
+          return [...before, ...this.put({ kind: "edge", id, diagram: a.diagram, from, to, text: before.length ? "" : text, pen, dashed: /\b(dashed|dotted)\b/i.test(words.join(" ")) })];
+        return [...before, ...this.put({ kind: "arrow", id, from, to, text: before.length ? "" : text, pen })];
       }
       case "cycle":
       case "timeline": {
@@ -333,8 +438,13 @@ export class ChalkReader {
         if (!text) return this.drop(line, "plot without a function");
         return this.put({ kind: "plot", id: this.newId(words.find((w) => /^[a-z]\w*$/i.test(w) && w !== "to" && this.pen([w], "ink") === "ink"), "plot"), fn: text, from: Math.min(from, to), to: from === to ? from + 1 : Math.max(from, to), text: texts[1] ?? "", pen: this.pen(words, "peacock") });
       }
-      case "sketch":
-        return loose ? this.put({ kind: "sketch", id: this.newId(texts.length ? words[0] : undefined, "sketch"), brief: loose }) : this.drop(line, "sketch without a description");
+      case "figure":
+      case "sketch": {
+        if (!loose) return this.drop(line, "figure without a description");
+        // Models mix up the two texts. The long one says what to build, the short one is the caption.
+        const [brief, caption] = texts[1] && texts[1].length > loose.length ? [texts[1], loose] : [loose, texts[1]];
+        return this.put({ kind: "sketch", id: this.newId(texts.length ? words[0] : undefined, "figure"), brief, ...(caption && { text: caption }) });
+      }
       case "picture":
       case "photo":
       case "image":

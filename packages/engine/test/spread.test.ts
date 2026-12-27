@@ -114,4 +114,6 @@ it("notes without a diagram are spread too, and sentences without drawings are n
 it("asks a question once, also when it was written twice", () => {
   const lines = spread(read("> The grid must stay in balance.\n> So every second counts.\n> Now tell me, why can it not wait?\n@ask \"Why can it not wait?\"\n"));
   expect(lines).toEqual([{ type: "say", text: "The grid must stay in balance." }, { type: "say", text: "So every second counts." }, { type: "ask", text: "Now tell me, why can it not wait?" }]);
+  const other = spread(read("> One.\n> Is it warm?\n@ask \"What would you do with the ice now?\"\n"));
+  expect(other.map((l) => l.type)).toEqual(["say", "say", "ask"]);
 });

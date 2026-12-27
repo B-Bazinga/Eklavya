@@ -66,6 +66,7 @@ Vary the kinds. Where a fact comes from ("the page says") deserves no note. Take
     const text = note.text.replace(/["“”]/g, "'").trim(), means = note.means.replace(/["“”]/g, "'").trim();
     if (!s || used.has(s.id) || !text || isThere(`${text} ${means}`, seen)) continue;
     if (note.kind === "remember" && remembered) continue;
+    if (note.kind === "fact" && [...there, ...out.map((x) => x.mark)].some((m) => m.kind === "fact" && m.text === text)) continue;
     // A long number is no number, and a term without a meaning is only a word.
     const kind = note.kind === "fact" && (!means || text.length > 16 || !/\p{N}/u.test(text)) ? "point" : note.kind === "term" && !means ? "point" : note.kind;
     const line = kind === "fact" ? `@fact "${text}" "${means}"` : kind === "term" ? `@term "${text}" "${means}"` : kind === "remember" ? `@note "${text}"` : `@bullet "${means ? `${text}: ${means}` : text}"`;

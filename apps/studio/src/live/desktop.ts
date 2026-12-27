@@ -4,6 +4,7 @@ import type { Wire, Route } from "@eklavya/engine";
 type Channel = { onmessage: (m: unknown) => void };
 type Tauri = {
   core: { invoke<T>(name: string, args?: Record<string, unknown> | ArrayBuffer, o?: { headers: Record<string, string> }): Promise<T>; Channel: new () => Channel };
+  window: { getCurrentWindow(): { minimize(): Promise<void>; toggleMaximize(): Promise<void>; close(): Promise<void>; isMaximized(): Promise<boolean> } };
   event: { listen(name: string, f: () => void): Promise<() => void> };
 };
 declare global { interface Window { __TAURI__?: Tauri } }
@@ -11,7 +12,7 @@ declare global { interface Window { __TAURI__?: Tauri } }
 type News = ArrayBuffer | { status?: number; type?: string; after?: string; end?: true; error?: string | null; open?: true; text?: string; closed?: true };
 let last = 0;
 
-function make({ core, event }: Tauri) {
+function make({ core, event, window: win }: Tauri) {
   /** A `fetch` whose answer comes through the shell, piece by piece. */
   const call = async (path: string, init: RequestInit = {}): Promise<Response> => {
     const { signal, body, method = "GET" } = init;
@@ -85,6 +86,7 @@ function make({ core, event }: Tauri) {
   const route: Route = { http: "", ws: "", fetch: call, socket };
   return {
     route,
+    window: win.getCurrentWindow(),
     hasKey: () => core.invoke<boolean>("has_key"),
     journal: (lines: string[]) => core.invoke<void>("journal", { lines }),
     forgetJournal: () => core.invoke<void>("forget_journal"),

@@ -115,6 +115,11 @@ fn main() {
                 .inner_size(1360.0, 860.0)
                 .min_inner_size(380.0, 520.0)
                 .center()
+                // Never larger than the screen without its taskbar.
+                .prevent_overflow()
+                // The bar of the page is the title bar.
+                .decorations(false)
+                .shadow(true)
                 .background_color(tauri::window::Color(252, 253, 253, 255))
                 .use_https_scheme(true)
                 // Files are dropped on the page, not on the window.

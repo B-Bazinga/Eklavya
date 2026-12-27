@@ -1,8 +1,5 @@
-import { NoteEditIcon } from "@hugeicons/core-free-icons";
 import type { BoardStyle, BoardWords, NoteStyle } from "@eklavya/engine";
-import { USUAL } from "@eklavya/engine";
-import { useState, type ReactNode } from "react";
-import { Icon, pill, strong } from "./Icon";
+import type { ReactNode } from "react";
 
 export const NOTES: [NoteStyle, string, string][] = [["points", "Key points", "Short lines beside the drawings"], ["full", "Full sentences", "To copy into your exercise book"], ["exam", "For an exam", "Definitions, formulas, what is asked"]];
 export const WORDS: [BoardWords, string, string][] = [["mix", "Mixed", "Names in English, the rest in your language"], ["english", "English", "I speak your language and write in English"], ["voice", "Your language", "The same as I speak"]];
@@ -35,34 +32,5 @@ export function BoardChoice({ value, onChange }: { value: BoardStyle; onChange: 
         <p className="mt-2 text-[15px] text-ink-2">{WORDS.find(([v]) => v === value.words)![2]}.</p>
       </div>
     </div>
-  );
-}
-
-const nameOf = (b: BoardStyle) => NOTES.find(([v]) => v === b.notes)![1];
-
-export function BoardMenu({ value, onChange, short }: { value: BoardStyle | null; onChange: (b: BoardStyle) => void; /** Only the pictogram. */ short?: boolean }) {
-  const now = value ?? USUAL;
-  return (
-    <>
-      <button type="button" popoverTarget="notes-style" aria-label={`Notes: ${nameOf(now)}`} title="How your notes are written" className={short ? "grid size-11 place-items-center rounded-full transition-colors duration-150 [anchor-name:--notes-style] hover:bg-line/70" : `${pill} gap-2 [anchor-name:--notes-style]`}><Icon icon={NoteEditIcon} size={short ? 22 : 19} />{!short && `Notes: ${nameOf(now).toLowerCase()}`}</button>
-      <div id="notes-style" popover="auto" role="dialog" aria-label="Your notes"
-        className={`fixed inset-auto m-0 w-[min(27rem,calc(100vw-1.5rem))] rounded-3xl border-[1.5px] border-line bg-raised p-5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.12)] [position-anchor:--notes-style] top-[calc(anchor(bottom)+8px)] ${short ? "right-[anchor(right)] max-sm:right-3" : "left-[anchor(center)] -translate-x-1/2 [position-try-fallbacks:flip-block]"}`}>
-        <h2 className="mb-4 text-[19px] leading-[1.3] font-semibold">How should I write your notes?</h2>
-        <BoardChoice value={now} onChange={onChange} />
-      </div>
-    </>
-  );
-}
-
-/** Asked in the first lesson, when it is the student's turn. Nobody has to answer. */
-export function AskBoard({ onDone }: { onDone: (b: BoardStyle) => void }) {
-  const [value, setValue] = useState(USUAL);
-  return (
-    <section aria-label="Your notes" className="w-[min(27rem,calc(100vw-1.5rem))] rounded-3xl border-[1.5px] border-line bg-raised p-5 shadow-[0_18px_60px_rgb(0_0_0/0.10)]">
-      <h2 className="text-[19px] leading-[1.3] font-semibold">How should I write your notes?</h2>
-      <p className="mt-1 mb-4 text-[15px] leading-[1.45] text-ink-2">You can answer first, or change this at any time.</p>
-      <BoardChoice value={value} onChange={setValue} />
-      <button type="button" className={`${strong} mt-5 w-full justify-center`} onClick={() => onDone(value)}>Write them like this</button>
-    </section>
   );
 }

@@ -10,9 +10,9 @@ import type { PenStroke } from "./live/store";
 import { Orb } from "./orb/Orb";
 import "./styles.css";
 import { AddPicture } from "./ui/AddPicture";
-import { AskBoard, BoardMenu } from "./ui/BoardStyle";
+import { Bar, barButton } from "./ui/Bar";
 import { Caption } from "./ui/Caption";
-import { Icon, IconButton, Mark, pill } from "./ui/Icon";
+import { Icon, IconButton, pill } from "./ui/Icon";
 import { Ink } from "./ui/Ink";
 import { turn, useNight } from "./ui/ground";
 import { KitDrawer, TABS, type Tab } from "./ui/KitDrawer";
@@ -73,8 +73,6 @@ function App() {
     const t = setTimeout(() => room.forgetAside(), 7000);
     return () => clearTimeout(t);
   }, [state.aside]);
-  /** The first lesson asks how the notes should be written. */
-  const [asks, setAsks] = useState(() => !settings.chosenBoard);
   const vault = useRef<HTMLDivElement>(null);
   const [phone, setPhone] = useState(() => matchMedia("(max-width: 899px)").matches);
   const started = state.phase !== "start";
@@ -221,42 +219,33 @@ function App() {
         onDrop={(e) => { e.preventDefault(); setDropping(false); addFile(e.dataTransfer.files); }}>
         <input ref={files} type="file" accept={FILES} hidden aria-hidden onChange={(e) => { addFile(e.target.files); e.target.value = ""; }} />
 
-        <div className="absolute inset-0" inert={!!place.part || place.practice} style={drawer && !phone ? { right: "min(440px, 50vw)" } : undefined}>
+        <Bar title={started ? state.title : undefined} onHome={() => go("")}>
+          {started && <button type="button" title="Library" aria-label="Library" onClick={() => go("")} className={barButton}><Icon icon={Home01Icon} size={20} /></button>}
+          <button type="button" title={night ? "Day" : "Night"} aria-label={night ? "Day" : "Night"} onClick={(e) => turn(e.currentTarget)} className={barButton}><Icon icon={night ? Sun03Icon : Moon02Icon} size={20} /></button>
+          <button type="button" title="Settings" aria-label="Settings" onClick={() => setPopup("Teacher")} className={barButton}><Icon icon={Settings01Icon} size={20} /></button>
+          <LanguageMenu value={state.language} onChange={(l) => room.setLanguage(l)} />
+        </Bar>
+
+        <div className="absolute inset-x-0 top-12 bottom-0" inert={!!place.part || place.practice} style={drawer && !phone ? { right: "min(440px, 50vw)" } : undefined}>
           <div className="absolute inset-0 overflow-hidden" style={started ? { backgroundImage: "radial-gradient(var(--line) 1.1px, transparent 1.2px)", backgroundSize: "26px 26px" } : undefined}>
             <Surface svg={svg} room={room} pen={pen} onChoose={setChosen} />
           </div>
-
-          <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-4 p-5 max-sm:p-3 [&>*]:pointer-events-auto">
-            <div className="flex min-w-0 items-center gap-2.5">
-              {started ? (
-                <button type="button" aria-label="Eklavya, to the first page" title="To the first page" onClick={() => go("")} className="flex h-11 shrink-0 items-center gap-2.5 rounded-full"><Mark /><Name small /></button>
-              ) : <span className="flex h-11 items-center gap-2.5"><Mark /><Name /></span>}
-              {started && <span className="truncate text-[16px] text-ink-2 max-lg:hidden">{state.title}</span>}
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5 max-sm:gap-0.5">
-              {started && <IconButton icon={Home01Icon} label="Library" onClick={() => go("")} />}
-              <IconButton icon={night ? Sun03Icon : Moon02Icon} label={night ? "Day" : "Night"} onClick={(e) => turn(e.currentTarget)} />
-              <IconButton icon={Settings01Icon} label="Settings" onClick={() => setPopup("Teacher")} />
-              {started && <BoardMenu short value={state.board} onChange={(b) => { setAsks(false); room.setBoard(b); }} />}
-              <LanguageMenu value={state.language} onChange={(l) => room.setLanguage(l)} />
-            </div>
-          </header>
 
           {started && <Sections sections={state.sections} current={state.current} onGo={(i) => room.goTo(i)} />}
           {numbers && <Numbers room={room} />}
 
           <AnimatePresence>
             {!started && ready && (
-              <motion.div key="start" ref={scroller} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="absolute inset-0 top-21 overflow-y-auto bg-ground max-sm:top-17">
+              <motion.div key="start" ref={scroller} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="absolute inset-0 overflow-y-auto bg-ground">
                 <section aria-label="Ask" className="relative flex min-h-[max(38rem,100%)] flex-col overflow-hidden">
                   <Ink name="lake" label="Two cranes stand in a lotus lake, and a peacock sits on the rocks" className="!absolute bottom-0 left-1/2 w-[max(100%,62rem)] -translate-x-1/2 max-sm:w-[54rem] max-sm:-translate-x-[24%] [mask-composite:intersect]" />
                   <div className="relative mx-auto flex w-full max-w-[44rem] min-w-0 flex-col items-center px-5">
-                    {orb(heard ? Math.min(320, innerWidth * 0.72, innerHeight * 0.36) : Math.min(190, innerWidth * 0.44, innerHeight * 0.21))}
+                    {orb(heard ? Math.min(200, innerHeight * 0.24) : Math.min(168, innerWidth * 0.4, innerHeight * 0.19))}
                     <Rotating />
                     <div className="mt-4 flex w-full flex-col items-center gap-3">
                       {typeBar}
                       {!state.material && !state.reading && <div className="w-[min(38rem,calc(100vw-2.5rem))] max-w-full"><DropZone onChoose={() => files.current?.click()} onFiles={(f) => { setDropping(false); addFile(f); }} /></div>}
-                      <div className="flex flex-wrap items-center justify-center gap-2">{microphone}<BoardMenu value={state.board} onChange={(b) => { setAsks(false); room.setBoard(b); }} /></div>
+                      <div className="flex flex-wrap items-center justify-center gap-2">{microphone}</div>
                       {state.microphone && <p role="status" className="rounded-full bg-ground px-3 text-[17px] text-ink-2">I am listening. Ask me anything.</p>}
                       <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} />
                     </div>
@@ -274,10 +263,9 @@ function App() {
             )}
           </AnimatePresence>
 
-          {started && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-linear-to-t from-ground from-55% to-transparent max-sm:h-44" />}
-          {started && <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-[74%] bg-linear-to-t from-ground from-45% to-transparent transition-opacity duration-300 ${heard ? "" : "opacity-0"}`} />}
+          {started && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-ground from-62% to-transparent" />}
           {started && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 max-sm:bottom-2 [&>*]:pointer-events-auto">
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2 max-sm:bottom-2 [&>*]:pointer-events-auto">
               <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} onUsage={() => setPopup("Usage")} onAnyway={() => room.goOnAnyway()} />
               {state.aside && <p role="status" className="flex max-w-[92vw] items-center gap-3 rounded-full border-[1.5px] border-line bg-raised py-1 pr-1.5 pl-4 text-[15px] text-ink-2"><span className="truncate">“{state.aside}” was not for me, I think</span><button type="button" onClick={() => room.meantIt()} className="h-8 shrink-0 rounded-full bg-line/70 px-3 font-medium text-ink hover:bg-line">It was</button></p>}
               <Caption room={room} />
@@ -311,15 +299,13 @@ function App() {
                 {microphone}
                 <IconButton icon={PencilEdit02Icon} label="Draw" pressed={!!pen} onClick={() => { setPen(pen ? null : "ink"); setAdding(false); }} />
                 <IconButton icon={ImageAdd02Icon} label="Add a picture" pressed={adding} onClick={() => { setAdding(!adding); setPen(null); setTyping(null); }} />
-                {orb(heard ? Math.min(330, innerWidth * 0.62, innerHeight * 0.4) : phone || innerHeight < 560 ? 76 : 100)}
+                {orb(heard ? Math.min(124, innerHeight * 0.16) : phone || innerHeight < 560 ? 64 : 76)}
                 <IconButton icon={TextIcon} label="Type" pressed={typing !== null} onClick={() => { setTyping(typing === null ? "" : null); setAdding(false); }} />
                 <span className="max-sm:hidden"><IconButton icon={FileUploadIcon} label="Upload a chapter, a paper or a photo" onClick={() => files.current?.click()} /></span>
                 <IconButton icon={Book02Icon} label="Study kit" pressed={drawer} onClick={() => setDrawer(!drawer)} />
               </div>
             </div>
           )}
-
-          {started && asks && room.isAsked && !state.board && !state.replaying && !state.complete && !heard && <div className="absolute bottom-40 left-5 z-10 max-md:inset-x-3 max-md:bottom-36 max-md:left-auto"><AskBoard onDone={(b) => { room.setBoard(b); setAsks(false); }} /></div>}
 
           {started && !state.following && !state.complete && (
             <button type="button" onClick={() => room.view?.followAgain()} className={`${pill} absolute right-5 bottom-8 gap-2 max-md:top-18 max-md:right-3 max-md:bottom-auto`}><Icon icon={Target02Icon} size={18} />Follow the teacher</button>
@@ -342,8 +328,6 @@ function App() {
     </MotionConfig>
   );
 }
-
-const Name = ({ small }: { small?: boolean }) => <span className={`text-[21px] leading-none font-semibold [font-stretch:112%] ${small ? "max-sm:hidden" : "max-[400px]:hidden"}`}>Eklavya</span>;
 
 function OneLine({ children }: { children: string }) {
   const el = useRef<HTMLSpanElement>(null);
@@ -382,10 +366,10 @@ function Rotating() {
 
 function Sections({ sections, current, onGo }: { sections: { title: string }[]; current: number; onGo: (i: number) => void }) {
   return (
-    <nav aria-label="Sections" className="group absolute top-1/2 left-5 -translate-y-1/2 max-md:hidden">
+    <nav aria-label="Sections" className="group absolute top-1/2 left-2 -translate-y-1/2 max-md:hidden">
       {sections.map((s, i) => (
         <button key={i} type="button" onClick={() => onGo(i)} className="flex h-6 items-center gap-3 text-left text-[15px]">
-          <span className={`h-[3px] rounded-full bg-ink transition-all duration-200 ${i === current ? "w-9" : "w-5 opacity-35"}`} />
+          <span className={`h-[3px] rounded-full bg-ink transition-all duration-200 ${i === current ? "w-5" : "w-2.5 opacity-35"}`} />
           <span className="rounded-md bg-ground px-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">{s.title}</span>
         </button>
       ))}

@@ -85,7 +85,7 @@ function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; larg
             {s.paragraphs.map((p, k) => (
               <button key={k} type="button" title="Play this part" onClick={() => room.replay(p.beat)} className="-mx-3 mt-1 block rounded-xl px-3 py-1.5 text-left transition-colors duration-150 hover:bg-line/50"><Rich>{p.text}</Rich></button>
             ))}
-            {picture && pagesOf(room, panel).map((n) => <Picture key={n} room={room} panel={n} />)}
+            {picture && <Pictures room={room} section={panel} />}
             {s.points.length > 0 && <ul className={`mt-4 grid gap-1.5 font-hand ${large ? "text-[26px]" : "text-[21px]"} leading-[1.35] text-peacock`}>{s.points.map((p, k) => <li key={k} className="flex gap-3"><svg aria-hidden viewBox="0 0 26 8" className="mt-[0.55em] h-2 w-6.5 shrink-0"><path d="M1 5C7 2 15 6.5 25 2.6L24.4 5.4C16 8.4 8 5 1.6 7Z" fill="currentColor" /></svg><span className="min-w-0"><Rich>{p}</Rich></span></li>)}</ul>}
             {s.detail ? (
               <details open={large} className="group mt-5 border-t-[1.5px] border-line pt-1 [&_summary]:list-none">
@@ -107,27 +107,11 @@ function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; larg
   );
 }
 
-/** A section fills one panel or, when it is full, some more. */
-function pagesOf(room: Classroom, section: number): number[] {
-  const { sections } = room.state;
-  const from = sections[section]?.panel;
-  if (from === undefined) return [];
-  const to = Math.max(from, (sections[section + 1]?.panel ?? from + 3) - 1);
-  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
-}
-
-/** The drawings of one panel, in the notes. */
-function Picture({ room, panel }: { room: Classroom; panel: number }) {
-  const svg = useRef<SVGSVGElement>(null);
-  const [there, setThere] = useState(true);
-  useLayoutEffect(() => {
-    const copy = room.view?.copyOf(panel);
-    setThere(!!copy);
-    if (!copy || !svg.current) return;
-    svg.current.setAttribute("viewBox", `${copy.box.x} ${copy.box.y} ${copy.box.w} ${copy.box.h}`);
-    svg.current.replaceChildren(...copy.nodes);
-  }, [room, panel, there]);
-  return there && <svg ref={svg} role="img" aria-label="Drawing from the board" className="picture my-4 max-h-80 w-full" />;
+/** The drawings of one section, in the notes. */
+function Pictures({ room, section }: { room: Classroom; section: number }) {
+  const from = room.state.sections[section]?.panel;
+  const copies = useMemo(() => (from === undefined ? [] : room.view?.copiesOf(from) ?? []), [room, from]);
+  return copies.map((c, i) => <svg key={i} role="img" aria-label="Drawing from the board" viewBox={`${c.box.x} ${c.box.y} ${c.box.w} ${c.box.h}`} ref={(el) => el?.replaceChildren(...c.nodes)} className="picture my-5 max-h-80 w-full" />);
 }
 
 function Translate({ room }: { room: Classroom }) {

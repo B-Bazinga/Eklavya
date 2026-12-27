@@ -1,4 +1,4 @@
-import { DIRECT, SarvamError, USUAL, post, type BoardStyle, type Depth, type Route, type SarvamTrouble as Trouble } from "@eklavya/engine";
+import { DIRECT, SarvamError, USUAL, post, type BoardStyle, type Depth, type PersonaId, type Route, type SarvamTrouble as Trouble } from "@eklavya/engine";
 import { desktop } from "./desktop";
 import { usage } from "./usage";
 
@@ -39,6 +39,10 @@ export const settings = {
   get chosenBoard(): BoardStyle | null { try { return JSON.parse(localStorage.getItem("board") ?? "null") as BoardStyle | null; } catch { return null; } },
   get board(): BoardStyle { return this.chosenBoard ?? USUAL; },
   setBoard(b: BoardStyle) { localStorage.setItem("board", JSON.stringify(b)); },
+
+  /** Who teaches. */
+  get persona(): PersonaId { return (localStorage.getItem("persona") as PersonaId | null) ?? "asha"; },
+  setPersona(p: PersonaId) { localStorage.setItem("persona", p); },
 
   get exaKey() { return localStorage.getItem(EXA) || undefined; },
   setExaKey(key: string) { key.trim() ? localStorage.setItem(EXA, key.trim()) : localStorage.removeItem(EXA); },

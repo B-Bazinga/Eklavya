@@ -172,19 +172,25 @@ function Cards({ room, cards }: { room: Classroom; cards: Card[] }) {
   );
 }
 
+/** The lesson went on after this was made. */
+const Older = ({ room, part, children }: { room: Classroom; part: Part; children: string }) => room.kit.isOld(part) && !room.kit.work[part] && (
+  <p className="mb-6 text-[16px] text-ink-2">{children} <button type="button" onClick={() => void room.kit.make(part, true)} className="border-b-[1.5px] border-line font-medium text-ink hover:border-peacock">Make it new</button></p>
+);
+
 function Quiz({ room, items, large }: { room: Classroom; items: QuizItem[] | undefined; large?: boolean | undefined }) {
-  if (!items && room.kit.work.quiz !== "making" && room.kit.work.quiz !== "failed") return (
+  const { quiz: work } = room.kit.work;
+  if (!items && work !== "making" && work !== "failed") return (
     <div className="grid justify-items-start gap-4 text-[18px]">
       <h2 className="font-display text-[40px] leading-[1.04]">Did it stick?</h2>
       <p className="leading-[1.55] text-ink-2">A few questions about this lesson, against the clock if you like. A wrong answer is explained at once, with a drawing if you want one.</p>
       <button type="button" className={strong} onClick={() => void room.kit.make("quiz")}>Write the quiz</button>
     </div>
   );
-  if (!items) return <Made room={room} part="quiz" wait="Thinking of questions">{null}</Made>;
-  return <QuizPlay items={items} title={room.lesson!.title} large={large} onHear={(q) => room.replay(q.beat)}
+  if (!items || work === "making") return <Made room={room} part="quiz" wait="Thinking of questions">{null}</Made>;
+  return <><Older room={room} part="quiz">The lesson went on after this quiz was written.</Older><QuizPlay key={items[0]?.question} items={items} title={room.lesson!.title} large={large} onHear={(q) => room.replay(q.beat)}
     onResult={(r) => room.kit.saveResult({ right: r.right, of: r.of, at: Date.now() })}
     onDraw={(q, chose) => void room.say(chose >= 0 ? `In the quiz I was asked "${q.question}" and chose "${q.options[chose]}". Draw me why "${q.options[q.answer]}" is right.` : `In the quiz I did not know this: "${q.question}". Draw it for me.`)}
-    onNew={() => { delete room.lesson!.kit.quiz; void room.kit.make("quiz"); }} />;
+    onNew={() => void room.kit.make("quiz", true)} /></>;
 }
 
 function Podcast({ room, large }: { room: Classroom; large?: boolean | undefined }) {
@@ -224,6 +230,7 @@ function Podcast({ room, large }: { room: Classroom; large?: boolean | undefined
         onJump={(to) => { if (audio.current) { audio.current.currentTime = Math.min(podcast.seconds, Math.max(0, to)); void audio.current.play(); } }}
         onSpeed={() => { const s = speed >= 1.5 ? 0.75 : speed + 0.25; setSpeed(s); if (audio.current) audio.current.playbackRate = s; }}
         onSave={() => void room.kit.export("podcast")} /></div>
+      {!other && <div className="shrink-0 px-6 empty:hidden [&>p]:my-3"><Older room={room} part="podcast">The lesson went on after this was recorded.</Older></div>}
       {other && <div className="shrink-0 px-6 py-3">{room.kit.work.podcast ? <Made room={room} part="podcast" wait="Recording">{null}</Made> : <button type="button" className={pill} onClick={() => void room.kit.make("podcast", true)}>Make it in {LANGUAGES[room.lesson!.kit.language].name}</button>}</div>}
     </div>
   );

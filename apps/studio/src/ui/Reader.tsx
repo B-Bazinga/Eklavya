@@ -31,8 +31,9 @@ export function Practice({ lessons, onBack, onLesson }: { lessons: Lesson[]; onB
         <Deck start={start} onHear={(w) => onLesson(w.lesson.id)} hear="Open its lesson"
           onAnswer={({ lesson, card }, a) => {
             const after = answer(card, a);
-            lesson.kit.cards = lesson.kit.cards!.map((c) => (c.id === card.id ? after : c));
-            void store.save(lesson);
+            const learn = (l: Lesson) => { l.kit.cards = l.kit.cards?.map((c) => (c.id === card.id ? after : c)); };
+            learn(lesson);
+            void store.change(lesson.id, learn);
           }}
           end={(known, all) => (
             <div className="grid justify-items-start gap-4 pt-6">

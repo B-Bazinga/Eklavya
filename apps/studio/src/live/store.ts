@@ -1,4 +1,5 @@
 import type { Card, Language, Mark, Material, Message, Move, Notes, Plan, PodcastLine, Point, QuizItem, Section, Sketch, Source } from "@eklavya/engine";
+import { fromBase64, toBase64 } from "@eklavya/engine";
 import { pack, unpack, type Packed } from "./opus";
 
 export type StoredBeat = { id: number; say: string; marks: Mark[]; start: number; end: number; panel: number; by: "teacher" | "student" };
@@ -6,6 +7,8 @@ export type PenStroke = { points: Point[]; pen: "ink" | "peacock" | "sindoor" };
 export type Kit = {
   language: Language;
   notes?: Notes; cards?: Card[]; quiz?: QuizItem[]; result?: QuizResult;
+  /** The last sentence that each part knows of. The lesson may have gone on since. */
+  upTo?: Partial<Record<"notes" | "cards" | "quiz" | "podcast", number>>;
   podcast?: { lines: (PodcastLine & { at: number })[]; seconds: number; language: Language };
 };
 /** A picture on the board. Its image is stored on its own, because lists of lessons do not need it. */
@@ -51,6 +54,18 @@ async function run<T>(name: string, mode: IDBTransactionMode, f: (s: IDBObjectSt
   });
 }
 
+async function write(id: string, f: (old: Lesson | undefined) => Lesson | undefined): Promise<void> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction("lessons", "readwrite");
+    const s = t.objectStore("lessons");
+    const r = s.get(id) as IDBRequest<Lesson | undefined>;
+    r.onsuccess = () => { const l = f(r.result); if (l) s.put(l, id); };
+    t.oncomplete = () => resolve();
+    t.onerror = t.onabort = () => reject(t.error);
+  });
+}
+
 const toPcm = (pieces: Float32Array[]) => {
   const out = new Int16Array(pieces.reduce((a, p) => a + p.length, 0));
   let at = 0;
@@ -58,6 +73,27 @@ const toPcm = (pieces: Float32Array[]) => {
   return out;
 };
 const toFloat = (pcm: Int16Array) => Float32Array.from(pcm, (s) => s / 32768);
+
+/** Everything that is kept, in the order in which it is put back. */
+const ALL = ["lessons", "material", "learner", "pictures", "sound"] as const;
+const ARRAYS = { u8: Uint8Array, u16: Uint16Array, i16: Int16Array };
+const FIRST = "eklavya-lessons-1";
+
+/** One thing as a line of text. JSON has no words for sound and dates. */
+export const toLine = (o: unknown) => JSON.stringify(o, function (this: Record<string, unknown>, k, v: unknown) {
+  const real = this[k];
+  if (real instanceof Date) return { $: "date", d: +real };
+  const name = (Object.keys(ARRAYS) as (keyof typeof ARRAYS)[]).find((n) => v instanceof ARRAYS[n]);
+  if (!name) return v;
+  const a = v as Uint8Array;
+  return { $: name, d: toBase64(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) };
+});
+export const fromLine = (line: string): unknown => JSON.parse(line, (_, v: { $?: string; d?: unknown }) => {
+  if (!v || typeof v !== "object" || !("$" in v)) return v;
+  if (v.$ === "date") return new Date(Number(v.d));
+  const make = Object.hasOwn(ARRAYS, String(v.$)) ? ARRAYS[v.$ as keyof typeof ARRAYS] : null;
+  return make ? new make(fromBase64(String(v.d)).buffer as ArrayBuffer) : v;
+});
 
 let kept: Promise<boolean> | undefined;
 
@@ -68,7 +104,10 @@ export const store = {
   keep: () => (kept ??= navigator.storage?.persist?.().catch(() => false)),
   lessons: async () => (await run<Lesson[]>("lessons", "readonly", (s) => s.getAll())).sort((a, b) => b.updated - a.updated),
   lesson: (id: string) => run<Lesson | undefined>("lessons", "readonly", (s) => s.get(id)),
-  save: (l: Lesson) => run("lessons", "readwrite", (s) => s.put(l, l.id)),
+  /** Stores the lesson, but not its study kit: that changes only through `change`, so that nobody overwrites it with an older one. */
+  save: (l: Lesson) => write(l.id, (old) => ({ ...l, kit: old?.kit ?? l.kit })),
+  /** Changes a stored lesson in one step. A lesson that was deleted stays deleted. */
+  change: (id: string, f: (l: Lesson) => void) => write(id, (old) => { if (old) f(old); return old; }),
   async remove(id: string) {
     await run("lessons", "readwrite", (s) => s.delete(id));
     for (const name of ["sound", "pictures"]) await run(name, "readwrite", (s) => s.delete(IDBKeyRange.bound(`${id}/`, `${id}/\uffff`)));
@@ -96,4 +135,39 @@ export const store = {
   saveMaterial: (m: Material) => run("material", "readwrite", (s) => s.put(m, m.id)),
   learner: async (): Promise<Learner> => (await run<Learner | undefined>("learner", "readonly", (s) => s.get("me"))) ?? { hard: [] },
   saveLearner: (l: Learner) => run("learner", "readwrite", (s) => s.put(l, "me")),
+
+  /** Everything in one file, to take to another browser or into the Windows app. Keys for Sarvam are not in it. */
+  async backup(): Promise<Blob> {
+    const parts = [`${toLine({ kind: FIRST })}\n`];
+    for (const name of ALL) for (const key of await run(name, "readonly", (s) => s.getAllKeys())) {
+      const value = await run<unknown>(name, "readonly", (s) => s.get(key));
+      parts.push(`${toLine({ name, key, value })}\n`);
+    }
+    return new Blob(parts, { type: "application/x-ndjson" });
+  },
+  /** Puts such a file back. What is here already stays, unless the file has a newer one. Answers with the number of lessons. */
+  async restore(file: Blob): Promise<number> {
+    const lines = (await file.text()).split("\n").filter(Boolean);
+    const first = (() => { try { return fromLine(lines.shift() ?? "") as { kind?: string }; } catch { return null; } })();
+    if (first?.kind !== FIRST) throw new Error("Not a file of Eklavya");
+    let n = 0;
+    for (const line of lines) {
+      const { name, key, value } = fromLine(line) as { name: (typeof ALL)[number]; key: string; value: unknown };
+      if (!ALL.includes(name) || typeof key !== "string" || !value) continue;
+      if (name === "pictures" && !/^data:image\//.test(String(value))) continue;
+      if (name === "learner") {
+        const mine = await store.learner();
+        const theirs = (value as Learner).hard ?? [];
+        await store.saveLearner({ hard: [...mine.hard, ...theirs.filter((h) => !mine.hard.some((m) => m.at === h.at))].sort((a, b) => a.at - b.at).slice(-30) });
+        continue;
+      }
+      if (name === "lessons") {
+        const old = await store.lesson(key);
+        if (old && old.updated >= (value as Lesson).updated) continue;
+        if (!(value as Lesson).example) n++;
+      }
+      await run(name, "readwrite", (s) => s.put(value, key));
+    }
+    return n;
+  },
 };

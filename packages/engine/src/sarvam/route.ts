@@ -18,7 +18,8 @@ export type Wire = {
 
 export const DIRECT = { http: "https://api.sarvam.ai", ws: "wss://api.sarvam.ai" } as const;
 
-export type Trouble = "key" | "credit" | "busy" | "network" | "refused";
+/** "limit": not Sarvam says no, but our own limit for what a lesson may cost. */
+export type Trouble = "key" | "credit" | "busy" | "network" | "refused" | "limit";
 
 export class SarvamError extends Error {
   constructor(readonly kind: Trouble, message: string, readonly status = 0, /** Seconds to wait before asking again. */ readonly after = 0) {

@@ -1,3 +1,5 @@
+import { post, type Route } from "./route";
+
 /** Languages the teacher can speak, with a voice that suits teaching and a second one for the podcast. */
 export const LANGUAGES = {
   "en-IN": { name: "English", english: "English", voice: "simran_en_edtech", second: "dev_en_conversational" },
@@ -37,4 +39,33 @@ export function languageOf(text: string): Language {
     if (n > most) [best, most] = [language, n];
   }
   return best === "hi-IN" && MARATHI.test(text) ? "mr-IN" : best;
+}
+
+// Many people write their language in Latin letters. These words are Hindi and hardly ever English.
+const HINDI = /\b(mujhe|mujhko|kya|kyu|kyun|kyon|kaise|kaisa|hai|hain|nahi|nahin|samajh|samjha|samjhao|samjhaiye|batao|bataiye|sikhao|karo|karna|hota|hoti|matlab|mera|meri|aur|kaun|kahan|kab|chahiye|padhna|padhao)\b/gi;
+const ENGLISH = /\b(the|is|are|what|why|how|when|who|which|does|do|did|can|explain|teach|tell|show|about|of|and|for|with|me|my|this|that|in|an|between|please|help|solve)\b/i;
+
+/** Whether text in Latin letters is Hindi. One such word may be a name. */
+export const isRomanHindi = (text: string) => (text.match(HINDI)?.length ?? 0) >= 2;
+
+/** Whether what was heard is written the way that language is. If not, it was a mistake of the ears. */
+export function fits(language: Language, text: string): boolean {
+  const written = languageOf(text);
+  const north = (l: Language) => l === "hi-IN" || l === "mr-IN";
+  return written === language || (north(written) && north(language));
+}
+
+/** The language of a typed question, also when it is written in Latin letters: "Mujhe Krebs cycle samajh nahi aata". */
+export async function identify(route: Route, text: string, signal: AbortSignal): Promise<Language> {
+  const written = languageOf(text);
+  if (written !== "en-IN") return written;
+  if (isRomanHindi(text)) return "hi-IN";
+  // Plain English needs no question, and neither do one or two words: they may be from anywhere.
+  if (ENGLISH.test(text) || text.trim().split(/\s+/).length < 3) return "en-IN";
+  try {
+    const res = await post(route, "/text-lid", { input: text.slice(0, 1000) }, signal);
+    return toLanguage((await res.json() as { language_code?: string | null }).language_code ?? undefined) ?? "en-IN";
+  } catch {
+    return "en-IN";
+  }
 }

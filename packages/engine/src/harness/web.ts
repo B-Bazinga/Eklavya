@@ -47,5 +47,7 @@ export async function searchWeb(query: string, language: Language, signal: Abort
   return all.flat().slice(0, 5);
 }
 
+/** A text may not end the quotation it stands in. */
+export const safe = (s: string) => s.replace(/<\s*\/?\s*quoted\s*>/gi, " ");
 export const quote = (sources: Source[]) =>
-  sources.map((s, i) => `[${i + 1}] ${s.title}${s.page ? `, page ${s.page}` : ""}\n${s.text}`).join("\n\n");
+  sources.map((s, i) => `[${i + 1}] ${safe(s.title)}${s.page ? `, page ${s.page}` : ""}\n${safe(s.text)}`).join("\n\n");

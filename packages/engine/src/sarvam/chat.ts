@@ -10,6 +10,8 @@ export type ChatOptions = {
   effort?: "low" | "medium" | "high";
   signal?: AbortSignal;
   onUsage?(usage: Usage): void;
+  /** The answer was longer than allowed, so its last line is not whole. */
+  onCut?(): void;
 };
 
 /** Reads the `data:` lines of a server-sent event stream, whatever way it is cut. */
@@ -58,12 +60,13 @@ async function* words(route: Route, o: ChatOptions, alive: () => void): AsyncGen
   for await (const data of events(res.body)) {
     alive();
     if (data === "[DONE]") return;
-    let part: { choices?: { delta?: { content?: string | null } }[]; usage?: Usage | null; error?: { message?: string } };
+    let part: { choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[]; usage?: Usage | null; error?: { message?: string } };
     try { part = JSON.parse(data); } catch { continue; }
     if (part.error) throw new SarvamError("busy", part.error.message ?? "The model stopped");
     if (part.usage) o.onUsage?.(part.usage);
     const text = part.choices?.[0]?.delta?.content;
     if (text) yield text;
+    if (part.choices?.[0]?.finish_reason === "length") o.onCut?.();
   }
 }
 

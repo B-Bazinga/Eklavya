@@ -5,6 +5,12 @@ export type Pen = (typeof PENS)[number];
 export const SHAPES = ["box", "round", "circle", "diamond", "plain", "cloud"] as const;
 export type Shape = (typeof SHAPES)[number];
 
+/** In which language the board is written: like the voice, in English, or both mixed. */
+export type BoardWords = "voice" | "english" | "mix";
+/** What is written beside the drawings: short points, whole sentences, or what an exam asks for. */
+export type NoteStyle = "points" | "full" | "exam";
+export type BoardStyle = { words: BoardWords; notes: NoteStyle };
+
 export type Cell = { col: number; row: number };
 
 /** Something drawn on the board. `id` is unique within a lesson. */
@@ -20,7 +26,8 @@ export type Mark =
   | { kind: "divider"; id: string }
   | { kind: "table"; id: string; head: string[] }
   | { kind: "row"; id: string; table: string; cells: string[] }
-  | { kind: "diagram"; id: string; cols: number; rows: number; text: string }
+  /** `nodes` and `edges` are its parts. They are known before the first one is drawn, so that the whole can be arranged at once. */
+  | { kind: "diagram"; id: string; cols: number; rows: number; text: string; nodes?: Extract<Mark, { kind: "node" }>[]; edges?: Extract<Mark, { kind: "edge" }>[] }
   | { kind: "node"; id: string; diagram: string; text: string; cell: Cell; shape: Shape; pen: Pen; /** A pictogram, or "none". */ icon?: string; /** The one that matters most. */ big?: true }
   | { kind: "edge"; id: string; diagram: string; from: string; to: string; text: string; pen: Pen; dashed: boolean }
   | { kind: "cycle"; id: string; text: string; steps: number }
@@ -46,6 +53,8 @@ export type Line =
   | { type: "say"; text: string }
   | { type: "mark"; mark: Mark }
   | { type: "ask"; text: string }
+  /** The student wants the notes another way from now on. */
+  | { type: "style"; words: BoardWords | null; notes: NoteStyle | null }
   | { type: "tool"; name: "search" | "material" | "recall"; query: string };
 
 /** One spoken sentence and the marks drawn while it is spoken. */

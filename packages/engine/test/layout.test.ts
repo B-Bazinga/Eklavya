@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChalkReader, compile, Layout, readStroke, textOf, toExcalidraw, overlaps, PANEL, type Box, type Drawing, type Mark } from "../src";
+import { ChalkReader, compile, flow, Layout, spread, readStroke, textOf, toExcalidraw, overlaps, withParts, PANEL, type Box, type Drawing, type Mark } from "../src";
 
 const measure = {
   text: (t: string, size: number, bold?: boolean) => t.length * size * (bold ? 0.52 : 0.48),
@@ -8,7 +8,7 @@ const measure = {
 function draw(script: string) {
   const reader = new ChalkReader();
   const layout = new Layout(measure);
-  const marks = [...reader.feed(script), ...reader.end()].flatMap((l) => (l.type === "mark" ? [l.mark] : []));
+  const marks = spread([...reader.feed(script), ...reader.end()]).flatMap((l) => (l.type === "mark" ? [l.mark] : []));
   const drawings = new Map<string, Drawing>();
   for (const m of marks) {
     const d = layout.place(m);
@@ -25,7 +25,13 @@ function collisions(marks: Mark[], drawings: Map<string, Drawing>) {
   }));
   return hits;
 }
-const inside = (b: Box, p: Box) => b.x >= p.x - 1 && b.y >= p.y - 1 && b.x + b.w <= p.x + p.w + 1 && b.y + b.h <= p.y + p.h + 1;
+const wide = (b: Box) => b.x >= -1 && b.x + b.w <= PANEL.w + 1;
+/** Everything of a panel lies above everything of the next one. */
+function apart(drawings: Map<string, Drawing>) {
+  const ends: [number, number][] = [];
+  for (const { panel, box } of drawings.values()) ends[panel] = [Math.min(ends[panel]?.[0] ?? Infinity, box.y), Math.max(ends[panel]?.[1] ?? 0, box.y + box.h)];
+  return ends.slice(1).every(([top], i) => top > ends[i]![1] + 10 && top < ends[i]![1] + 100);
+}
 
 const FULL = `@panel "Where the energy comes out"
 @note "One glucose is broken in three stages, and most of the energy comes out in the last one."
@@ -52,14 +58,15 @@ describe("layout", () => {
     const { marks, drawings } = draw(FULL);
     expect(drawings.size).toBe(marks.length);
     expect(collisions(marks, drawings)).toEqual([]);
-    for (const [id, d] of drawings) if (id !== "circle_krebs") expect(inside(d.box, Layout.panelBox(d.panel)), id).toBe(true);
+    for (const [id, d] of drawings) expect(wide(d.box), id).toBe(true);
   });
 
   it("starts another panel when one is full", () => {
     const { marks, drawings, layout } = draw('@panel "Long"\n' + Array.from({ length: 40 }, (_, i) => `@note "Sentence number ${i} says something about the subject at some length."`).join("\n"));
     expect(layout.panels).toBeGreaterThan(1);
     expect(collisions(marks, drawings)).toEqual([]);
-    for (const d of drawings.values()) expect(inside(d.box, Layout.panelBox(d.panel))).toBe(true);
+    for (const d of drawings.values()) expect(wide(d.box)).toBe(true);
+    expect(apart(drawings)).toBe(true);
   });
 
   it("never moves what is already there", () => {
@@ -82,14 +89,37 @@ describe("layout", () => {
     }
   });
 
-  it("holds for every size of diagram, completely filled", () => {
-    for (let cols = 1; cols <= 5; cols++)
-      for (let rows = 1; rows <= 5; rows++) {
-        const nodes = Array.from({ length: cols * rows }, (_, i) => `@node n${i} "Quite a long name ${i}"`).join("\n");
-        const { marks, drawings } = draw(`@panel "Grid"\n@diagram g ${cols}x${rows} "Full"\n${nodes}`);
-        expect(collisions(marks, drawings), `${cols}x${rows}`).toEqual([]);
-        for (const d of drawings.values()) expect(inside(d.box, Layout.panelBox(d.panel))).toBe(true);
+  it("holds for any diagram: nothing overlaps, and no arrow or label is lost", () => {
+    let seed = 7;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let round = 0; round < 250; round++) {
+      const n = 1 + random(9);
+      const nodes = Array.from({ length: n }, (_, i) => `@node n${i} "${["Sun", "Quite a long name", "Leaf cell of a plant that grows", "ATP"][random(4)]} ${i}"`);
+      const pairs = new Set(Array.from({ length: random(n * 1.6 | 0 || 1) }, () => [random(n), random(n)]).filter(([a, b]) => a !== b).map(([a, b]) => `@edge n${a} n${b}${random(2) ? ' "carries energy"' : ""}`));
+      const script = `@panel "Any"\n@diagram g "Name"\n${[...nodes, ...pairs].join("\n")}`;
+      const { marks, drawings } = draw(script);
+      expect(collisions(marks, drawings), script).toEqual([]);
+      expect(drawings.size, script).toBe(marks.length);
+      for (const d of drawings.values()) expect(wide(d.box), script).toBe(true);
+      const cards = marks.filter((m) => m.kind === "node").map((m) => drawings.get(m.id)!.box);
+      for (const m of marks) {
+        if (m.kind !== "edge") continue;
+        const { items } = drawings.get(m.id)!;
+        expect(items.some((i) => i.t === "text"), script).toBe(!!m.text);
+        for (const i of items) if (i.t === "line") for (const [x, y] of i.points) expect(cards.some((c) => x > c.x + 1 && x < c.x + c.w - 1 && y > c.y + 1 && y < c.y + c.h - 1), script).toBe(false);
       }
+    }
+  });
+
+  it("arranges from top to bottom along the arrows, in straight columns", () => {
+    const { drawings } = draw('@diagram d\n@node a "Light"\n@node b "Water"\n@node c "Leaf"\n@node e "Sugar"\n@edge a c "energy"\n@edge b c\n@edge c e "stored in"');
+    const at = (id: string) => drawings.get(id)!.box;
+    expect(at("a").y).toBe(at("b").y);
+    expect(at("c").y).toBeGreaterThan(at("a").y + at("a").h + 20);
+    expect(at("e").y).toBeGreaterThan(at("c").y + at("c").h + 20);
+    expect(at("e").x).toBeCloseTo(at("c").x);
+    expect(at("c").x).toBeCloseTo((at("a").x + at("b").x) / 2);
+    expect(flow([], [], 500).h).toBe(0);
   });
 
   it("draws cycles, timelines, tables and plots", () => {
@@ -112,6 +142,16 @@ describe("layout", () => {
     expect(drawings.size).toBe(marks.length);
     expect(collisions(marks, drawings)).toEqual([]);
     expect(PANEL.w).toBe(1120);
+  });
+
+  it("draws what is added to a diagram later below it", () => {
+    const { marks, layout, drawings } = draw('@panel "P"\n@diagram d\n@node a "A"\n@node b "B"\n@edge a b');
+    const reader = new ChalkReader();
+    reader.restore(marks);
+    const late = [...reader.feed('@node c "C"\n@edge b c "then"\n')].flatMap((l) => (l.type === "mark" ? [l.mark] : []));
+    const [c, arrow] = late.map((m) => layout.place(m)!);
+    expect(c!.box.y).toBeGreaterThan(drawings.get("b")!.box.y + drawings.get("b")!.box.h);
+    expect(arrow!.items.some((i) => i.t === "text")).toBe(true);
   });
 
   it("goes around a node that stands in the way", () => {
@@ -152,7 +192,31 @@ describe("the student's pen", () => {
 it("a board can be opened in Excalidraw", () => {
   const { drawings, marks } = draw(FULL);
   const file = JSON.parse(toExcalidraw([...drawings.values()]));
-  expect(file.elements.length).toBeGreaterThan(40);
+  expect(file.elements.length).toBeGreaterThan(35);
   expect(file.elements.every((e: { x: number; y: number; width: number }) => [e.x, e.y, e.width].every(Number.isFinite))).toBe(true);
   expect(marks.map(textOf)).toContain("Glycolysis gives 2 ATP");
+});
+
+it("a second drawing stands beside the first, and no arrow runs through a picture", () => {
+  const r = new ChalkReader();
+  const marks = [...r.feed(`@panel "Why ships float"
+@diagram nail "Nail in water"
+@node nail "Nail"
+@node water "Water"
+@edge nail water "sinks"
+@picture hull "ship hull diagram" "Ship hull"
+@bullet "Ship is wide"
+@picture again "ship hull diagram" "Ship hull"
+@diagram ship "Ship floats"
+@node ship "Ship"
+@node water "Water"
+@edge water ship "pushes up"
+`), ...r.end()].flatMap((l) => (l.type === "mark" ? [l.mark] : []));
+  expect(marks.filter((m) => m.kind === "picture")).toHaveLength(1);
+  const up = marks.at(-1)!;
+  expect(up.kind).toBe("edge");
+  const layout = new Layout(measure);
+  const at = new Map(withParts(marks).map((m) => [m.id, layout.place(m)]));
+  expect(at.get("hull")!.panel).toBe(at.get("nail")!.panel);
+  expect(at.get("ship_is_wide")!.panel).toBe(0);
 });

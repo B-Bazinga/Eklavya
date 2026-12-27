@@ -55,9 +55,10 @@ describe("repair", () => {
     expect(reader.troubles.every((t) => t.fixed)).toBe(true);
   });
 
-  it("drops a node when the diagram is full, and goes on", () => {
+  it("never drops a node because the announced size was too small", () => {
     const { lines, reader } = read('@diagram d 1x1\n@node a "A" 1,1\n@node b "B" 1,1\n> Next.');
-    expect(reader.troubles).toMatchObject([{ reason: "diagram is full", fixed: false }]);
+    expect(lines.filter((l) => l.type === "mark" && l.mark.kind === "node")).toHaveLength(2);
+    expect(reader.troubles).toEqual([]);
     expect(lines.at(-1)).toEqual({ type: "say", text: "Next." });
   });
 

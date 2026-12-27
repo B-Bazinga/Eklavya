@@ -1,5 +1,6 @@
 import type { Mark, Pen, Shape } from "../chalk/types";
 import { doodleOf } from "./doodles";
+import { flow, levels } from "./flow";
 import { compile } from "./formula";
 import { sketchItems, type Sketch } from "./sketch";
 
@@ -33,7 +34,8 @@ export type Measure = {
   math(tex: string): { w: number; h: number };
 };
 
-export const PANEL = { w: 1120, h: 720, gap: 160 };
+/** Panels stand below each other, like the parts of a page. A panel is as high as what is on it, and `h` at most, unless one thing alone needs more. */
+export const PANEL = { w: 1120, h: 720, gap: 84 };
 const LEFT = { x: 0, w: 480 };
 const RIGHT = { x: 540, w: 580 };
 const TOP = 96;
@@ -41,6 +43,12 @@ const AIR = 34;
 const SIZE = { title: 44, heading: 31, text: 27, label: 23, small: 20 };
 const LEAD = 1.36;
 
+/** The size of a pictogram on a card, and the sizes of the words beside it. */
+const ICON = 58;
+const CARD = [23, 21, 19, 17, 15];
+
+type NodeMark = Extract<Mark, { kind: "node" }>;
+type EdgeMark = Extract<Mark, { kind: "edge" }>;
 type Column = "left" | "right" | "full";
 type Placed = { mark: Mark; box: Box; panel: number; /** What can be seen of it, when that is less than its place. */ seen?: Box };
 
@@ -70,9 +78,6 @@ function crosses(a: Point, b: Point, box: Box): boolean {
   return false;
 }
 
-/** A number from -1 to 1 that is always the same for a name. */
-const chance = (name: string, n = 0) => (([...name].reduce((h, c) => (h * 33 + c.codePointAt(0)!) >>> 0, 5381 + n * 977) % 2001) / 1000) - 1;
-
 /** Points on a line that is bent sideways by `bow`. */
 function bend(a: Point, b: Point, bow: number): Point[] {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -92,11 +97,17 @@ function head(points: Point[], pen: Pen, width = 2.2): Item {
 
 /**
  * Decides where everything goes. Marks arrive one at a time and nothing that is
- * already on the board ever moves: a diagram reserves its whole grid at once.
+ * already on the board ever moves: a diagram knows its parts and reserves the
+ * place of each of them at once.
  */
 export class Layout {
   private panel = -1;
+  /** Where this panel begins, and how far its columns are filled. */
+  private top = 0;
+  /** Where its columns begin: below the title, or at once when it only continues the one above. */
+  private first = TOP;
   private y = { left: TOP, right: TOP };
+  private plans = new Map<string, { nodes: Map<string, Box>; edges: Map<string, { lines: Point[][]; label: Box | null }>; art: Map<string, string | null> }>();
   private placed = new Map<string, Placed>();
   private extra = new Map<string, { x: number[]; rowY: number; widths: number[] }>();
   private labels: { panel: number; box: Box }[] = [];
@@ -112,9 +123,8 @@ export class Layout {
     return p ? { ...(p.seen ?? p.box), panel: p.panel } : null;
   }
 
-  static panelBox(i: number): Box {
-    return { x: i * (PANEL.w + PANEL.gap), y: 0, w: PANEL.w, h: PANEL.h };
-  }
+  /** Where the newest panel begins. */
+  get start() { return this.top; }
 
   wrap(text: string, size: number, width: number, bold = false): string[] {
     const lines: string[] = [];
@@ -174,30 +184,39 @@ export class Layout {
 
   // ---- space -------------------------------------------------------------
 
-  private newPanel() {
+  private newPanel(titled = false) {
+    if (this.panel >= 0) this.top += Math.max(this.y.left, this.y.right) - 20 + (titled ? PANEL.gap : AIR);
     this.panel++;
-    this.y = { left: TOP, right: TOP };
+    this.first = titled ? TOP : 0;
+    this.y = { left: this.first, right: this.first };
   }
 
   private reserve(column: Column, h: number, air = AIR): Box {
-    const height = Math.min(h, PANEL.h - TOP);
-    const fits = (y: number) => y + height <= PANEL.h + 1;
+    const height = h;
+    // A drawing may be higher than usual. Then there is as much room beside it.
+    const fits = (y: number) => y === this.first || y + height <= Math.max(PANEL.h, column === "left" ? this.y.right - AIR : 0) + 1;
     let col = column;
     if (col === "full") {
       if (!fits(Math.max(this.y.left, this.y.right))) this.newPanel();
       const y = Math.max(this.y.left, this.y.right);
       this.y = { left: y + height + air, right: y + height + air };
-      return { x: Layout.panelBox(this.panel).x, y, w: PANEL.w, h: height };
+      return { x: 0, y: this.top + y, w: PANEL.w, h: height };
     }
     if (!fits(this.y[col])) {
       // Text may go on in the right column if nothing was drawn there yet.
-      if (col === "left" && this.y.right === TOP) col = "right";
+      if (col === "left" && this.y.right === this.first) col = "right";
       else this.newPanel();
     }
     const side = col === "left" ? LEFT : RIGHT;
-    const box = { x: Layout.panelBox(this.panel).x + side.x, y: this.y[col], w: side.w, h: height };
+    const box = { x: side.x, y: this.top + this.y[col], w: side.w, h: height };
     this.y[col] += height + air;
     return box;
+  }
+
+  /** A drawing stands on the right. When that side is full and nothing is written yet, it stands beside the first one instead of far below it. */
+  private drawing(h: number, w: number): Box {
+    const free = this.y.left === this.first && this.y.right > this.first && w <= LEFT.w && this.first + h <= PANEL.h + 1;
+    return this.reserve(free && this.y.right + h > PANEL.h + 1 ? "left" : "right", h);
   }
 
   private lines(lines: string[], x: number, y: number, size: number, pen: Pen, anchor: "start" | "middle" | "end" = "start", bold = false): Item[] {
@@ -223,14 +242,14 @@ export class Layout {
 
     switch (mark.kind) {
       case "panel": {
-        this.newPanel();
-        const { x } = Layout.panelBox(this.panel);
+        this.newPanel(true);
+        const [x, y] = [0, this.top];
         let size = SIZE.title;
         while (size > 26 && this.measure.text(mark.text, size, true) > PANEL.w) size -= 2;
         const w = Math.min(PANEL.w, this.measure.text(mark.text, size, true));
-        return done({ x, y: 0, w, h: 66 }, [
-          { t: "text", x, y: 42, size, text: mark.text, pen: "ink", anchor: "start", bold: true },
-          { t: "line", points: [[x, 60], [x + w / 2, 65], [x + w, 58]], pen: "turmeric", width: 3.4, curved: true },
+        return done({ x, y, w, h: 66 }, [
+          { t: "text", x, y: y + 42, size, text: mark.text, pen: "ink", anchor: "start", bold: true },
+          { t: "line", points: [[x, y + 60], [x + w / 2, y + 65], [x + w, y + 58]], pen: "turmeric", width: 3.4, curved: true },
         ]);
       }
       case "heading": {
@@ -268,11 +287,17 @@ export class Layout {
       }
       case "write": {
         const size = 23;
-        const head = mark.title ? this.wrap(mark.title, SIZE.heading, PANEL.w, true) : [];
-        const body = mark.text.split("\n").map((l) => { const point = l.startsWith("- "); return { point, lines: this.wrap(point ? l.slice(2) : l, size, PANEL.w - (point ? 30 : 0)) }; });
-        const top = head.length * SIZE.heading * LEAD;
-        const h = top + body.reduce((a, b) => a + b.lines.length * size * LEAD + 9, 0);
-        const box = this.reserve("full", h, 22);
+        const set = (w: number) => {
+          const head = mark.title ? this.wrap(mark.title, SIZE.heading, w, true) : [];
+          const body = mark.text.split("\n").map((l) => { const point = l.startsWith("- "); return { point, lines: this.wrap(point ? l.slice(2) : l, size, w - (point ? 30 : 0)) }; });
+          const top = head.length * SIZE.heading * LEAD;
+          return { head, body, top, h: top + body.reduce((a, b) => a + b.lines.length * size * LEAD + 9, 0) };
+        };
+        // Beside the drawing when there is room for it, else across the whole page.
+        const slim = set(LEFT.w);
+        const beside = this.y.right > this.first && this.y.left + slim.h <= Math.max(PANEL.h, this.y.right) + 1;
+        const { head, body, top, h } = beside ? slim : set(PANEL.w);
+        const box = this.reserve(beside ? "left" : "full", h, 22);
         let y = box.y + top;
         return done(box, [...this.lines(head, box.x, box.y, SIZE.heading, "peacock", "start", true), ...body.flatMap(({ point, lines }): Item[] => {
           const at = y;
@@ -304,10 +329,11 @@ export class Layout {
         if (!table || !parent) return null;
         const cells = mark.cells.map((c, i) => this.fit(c, table.widths[i]! - 16, 90, [SIZE.label, SIZE.small, 17]));
         const h = Math.max(...cells.map((c) => c.lines.length * c.size * LEAD), 30) + 18;
-        if (table.rowY + h > PANEL.h) return null;
+        // A table on an older panel cannot grow into the one below.
+        if (parent.panel !== this.panel) return null;
         const y = table.rowY;
         table.rowY += h;
-        if (parent.panel === this.panel) this.y.right = Math.max(this.y.right, table.rowY + AIR);
+        this.y.right = Math.max(this.y.right, table.rowY - this.top + AIR);
         const box = { x: parent.box.x, y, w: parent.box.w, h };
         return done(box, [
           ...cells.flatMap((c, i) => this.lines(c.lines, table.x[i]!, y + 8, c.size, "ink")),
@@ -315,57 +341,48 @@ export class Layout {
         ], parent.panel);
       }
       case "diagram": {
-        const wide = mark.cols > 3;
         const title = mark.text ? 40 : 0;
-        const row = Math.min(186, (PANEL.h - TOP - title) / mark.rows);
-        const box = this.reserve(wide ? "full" : "right", title + row * mark.rows);
+        const plan = this.arrange(mark.id, mark.nodes ?? [], mark.edges ?? []);
+        const box = plan.w > RIGHT.w ? this.reserve("full", title + plan.h) : this.drawing(title + plan.h, plan.w);
+        this.settle(mark.id, plan, box, title);
         return done(box, title ? this.lines([mark.text], box.x, box.y, SIZE.label, "ink", "start", true) : []);
       }
       case "node": {
         const d = this.placed.get(mark.diagram);
         if (d?.mark.kind !== "diagram") return null;
-        const title = d.mark.text ? 40 : 0;
-        const cw = d.box.w / d.mark.cols;
-        const ch = (d.box.h - title) / d.mark.rows;
-        // Nobody draws on an exact grid.
-        const [cx, cy] = [d.box.x + (mark.cell.col - 0.5) * cw + chance(mark.id) * cw * 0.045, d.box.y + title + (mark.cell.row - 0.5) * ch + chance(mark.id, 1) * ch * 0.05];
-        const art = doodleOf(mark);
-        if (art) {
-          const size = Math.min(mark.big ? 134 : 108, ch * 0.6, cw * 0.64);
-          const f = this.fit(mark.text, cw * 0.84, Math.min(54, ch * 0.86 - size - 4), [24, 21, 18, 16]);
-          const w = Math.max(size, ...f.lines.map((l) => this.measure.text(l, f.size)));
-          const h = size + 4 + f.lines.length * f.size * LEAD;
-          const box = { x: cx - w / 2, y: cy - h / 2, w, h };
-          return done(box, [{ t: "doodle", name: art, box: { x: cx - size / 2, y: box.y, w: size, h: size }, pen: mark.pen }, ...this.lines(f.lines, cx, box.y + size + 4, f.size, "ink", "middle")], d.panel);
+        let plan = this.plans.get(mark.diagram)!;
+        let panel = d.panel;
+        if (!plan.nodes.has(mark.id)) {
+          // It was added later. What is there does not move, so it stands below.
+          const late = this.arrange(mark.id, [mark], []);
+          const box = this.reserve("right", late.h);
+          this.settle(mark.id, late, box, 0);
+          plan = this.plans.get(mark.id)!;
+          panel = this.panel;
         }
-        const more = mark.big ? 1.2 : 1;
-        const max = { w: Math.min(210 * more, cw * (d.mark.cols === 1 ? 0.8 : 0.66 * more)), h: Math.min(84 * more, ch * 0.6 * more) };
-        const pad = mark.shape === "circle" || mark.shape === "diamond" ? 0.74 : 0.86;
-        const f = this.fit(mark.text, max.w * pad, max.h * (pad - 0.04), [...(mark.big ? [30] : []), 25, 22, 19, 17, 15]);
-        const widest = Math.max(...f.lines.map((l) => this.measure.text(l, f.size)));
-        const w = Math.min(max.w, Math.max(96, widest / pad + 8));
-        const h = Math.min(max.h, Math.max(54, (f.lines.length * f.size * LEAD) / (pad - 0.04)));
-        const box = { x: cx - w / 2, y: cy - h / 2, w, h };
-        const text = this.lines(f.lines, box.x + w / 2, box.y + (h - f.lines.length * f.size * LEAD) / 2 + f.size * 0.13, f.size, mark.shape === "plain" ? mark.pen : "ink", "middle", mark.shape === "plain");
-        return done(box, mark.shape === "plain" ? text : [{ t: "shape", shape: mark.shape, box, pen: mark.pen }, ...text], d.panel);
+        return done(plan.nodes.get(mark.id)!, this.card(mark, plan.nodes.get(mark.id)!, plan.art.get(mark.id) ?? null), panel);
       }
       case "edge":
       case "arrow": {
         const a = this.placed.get(mark.from);
         const b = this.placed.get(mark.to);
-        if (!a || !b || overlaps(a.box, b.box)) return null;
+        if (!a || !b || overlaps(a.box, b.box) || (a.panel !== b.panel && Math.abs(mid(a.box)[1] - mid(b.box)[1]) > PANEL.h)) return null;
+        const plan = mark.kind === "edge" && this.plans.get(mark.diagram)?.edges.get(mark.id);
+        if (plan) return done(...this.link(mark, plan), a.panel);
         const blocks = [...this.placed.values()].filter((p) => p.panel === a.panel && p.mark.kind === "node" && p !== a && p !== b).map((p) => p.box);
         const back = [...this.placed.values()].some((p) => p.mark.kind === "edge" && p.mark.from === mark.to && p.mark.to === mark.from);
         const straight = [border(a.box, mid(b.box), 8), border(b.box, mid(a.box), 10)] as const;
+        // A line through a picture or a text explains nothing.
+        if ([...this.placed.values()].some((p) => p !== a && p !== b && ["picture", "sketch", "write", "plot", "table", "math"].includes(p.mark.kind) && crosses(straight[0], straight[1], p.box))) return null;
         let bow = back ? 26 : 0;
         if (blocks.some((k) => crosses(straight[0], straight[1], k)))
           bow = [70, -70, 110, -110].find((n) => {
             const pts = bend(straight[0], straight[1], n);
             return !blocks.some((k) => pts.slice(1).some((p, i) => crosses(pts[i]!, p, k)));
           }) ?? 90;
-        const points = bend(straight[0], straight[1], bow || -Math.min(20, 5 + Math.hypot(straight[1][0] - straight[0][0], straight[1][1] - straight[0][1]) * 0.1));
+        const points = bend(straight[0], straight[1], bow);
         const dashed = mark.kind === "edge" && mark.dashed;
-        const items: Item[] = [{ t: "line", points, pen: mark.pen, width: 2.2, curved: true, ...(dashed ? { dashed } : {}) }, head(points, mark.pen)];
+        const items: Item[] = [{ t: "line", points, pen: mark.pen, width: 2.4, curved: true, ...(dashed ? { dashed } : {}) }, head(points, mark.pen, 2.4)];
         const boxes: Box[] = [around(points.map(([x, y]) => ({ x, y, w: 1, h: 1 })))];
         if (mark.text) {
           const label = this.label(mark.text, points, [...blocks, a.box, b.box], a.panel);
@@ -384,7 +401,7 @@ export class Layout {
       }
       case "step": {
         const c = this.placed.get(mark.cycle);
-        if (c?.mark.kind !== "cycle") return null;
+        if (c?.mark.kind !== "cycle" || mark.index >= c.mark.steps) return null;
         const n = c.mark.steps;
         const [cx, cy] = mid(c.box);
         const at = (i: number): Point => {
@@ -420,7 +437,7 @@ export class Layout {
       }
       case "event": {
         const t = this.placed.get(mark.timeline);
-        if (t?.mark.kind !== "timeline") return null;
+        if (t?.mark.kind !== "timeline" || mark.index >= t.mark.events) return null;
         const w = t.box.w / t.mark.events;
         const x = t.box.x + w * (mark.index + 0.5) - 8;
         const y = t.box.y + 132;
@@ -438,7 +455,8 @@ export class Layout {
       case "picture": {
         // Rather a little smaller than away from what it belongs to.
         const left = PANEL.h - this.y.right;
-        return done(this.reserve("right", left >= 240 ? Math.min(400, left) : 400), []);
+        const beside = this.y.left === this.first && left < 380;
+        return done(this.drawing(left >= 260 && !beside ? Math.min(430, left) : 430, LEFT.w), []);
       }
       case "circle":
       case "underline":
@@ -450,6 +468,72 @@ export class Layout {
         return done(...this.annotate(mark.kind, target.seen ?? target.box, mark.pen), target.panel);
       }
     }
+  }
+
+  /** Decides how large the parts of a diagram are and where they stand. All cards of one diagram are equally wide. */
+  private arrange(_id: string, nodes: NodeMark[], edges: EdgeMark[]) {
+    // One pictogram for two different things explains neither.
+    const art = new Map<string, string | null>();
+    for (const n of nodes) { const a = doodleOf(n); art.set(n.id, a && ![...art.values()].includes(a) ? a : null); }
+    const known = new Set(nodes.map((n) => n.id));
+    const good = edges.filter((e) => known.has(e.from) && known.has(e.to) && e.from !== e.to);
+    const { level } = levels(nodes.map((n) => n.id), good);
+    const perLevel = [...level.values()].reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), new Map<number, number>());
+    const beside = good.length ? Math.min(3, Math.max(1, ...perLevel.values())) : Math.min(nodes.length > 4 ? 3 : 2, Math.max(1, nodes.length));
+    const widest = Math.max(120, ...nodes.map((n) => this.measure.text(n.text, SIZE.label) + 40 + (art.get(n.id) ? ICON + 8 : 0)));
+    const w = Math.min(widest, beside === 1 ? 330 : (RIGHT.w - 34 * (beside - 1)) / beside);
+    // Three narrow cards leave no room beside a pictogram, so there it stands above the words.
+    const stacked = w < 200;
+    const sized = nodes.map((n) => {
+      const icon = art.get(n.id) ? (n.big ? ICON + 14 : ICON) : 0;
+      const f = this.fit(n.text, w - 28 - (stacked ? 0 : icon && icon + 8), 100, CARD);
+      const text = f.lines.length * f.size * LEAD;
+      return { id: n.id, w, h: Math.max(54, stacked && icon ? icon + text + 18 : Math.max(icon + 14, text + 22)) };
+    });
+    // What stands on one level is equally high.
+    for (const n of sized) n.h = Math.max(...sized.filter((o) => !good.length || level.get(o.id) === level.get(n.id)).map((o) => o.h));
+    const words = good.map((e) => {
+      const lines = e.text ? this.wrap(e.text, SIZE.small, 150) : [];
+      return { id: e.id, from: e.from, to: e.to, w: lines.length ? Math.max(...lines.map((l) => this.measure.text(l, SIZE.small))) + 12 : 0, h: lines.length * SIZE.small * LEAD };
+    });
+    return { ...flow(sized, words, RIGHT.w), art };
+  }
+
+  /** Gives the parts of a diagram their places on the board. */
+  private settle(id: string, plan: ReturnType<Layout["arrange"]>, box: Box, title: number) {
+    const [dx, dy] = [box.x + (box.w - plan.w) / 2, box.y + title];
+    const to = (b: Box): Box => ({ ...b, x: b.x + dx, y: b.y + dy });
+    this.plans.set(id, {
+      art: plan.art,
+      nodes: new Map([...plan.nodes].map(([k, b]) => [k, to(b)])),
+      edges: new Map([...plan.edges].map(([k, e]) => [k, { lines: e.lines.map((l) => l.map(([x, y]) => [x + dx, y + dy] as Point)), label: e.label && to(e.label) }])),
+    });
+  }
+
+  /** One part of a diagram: a card with its name, and a pictogram if there is one for it. */
+  private card(n: NodeMark, box: Box, art: string | null): Item[] {
+    const stacked = box.w < 200;
+    const icon = art ? (n.big ? ICON + 14 : ICON) : 0;
+    const f = this.fit(n.text, box.w - 28 - (stacked ? 0 : icon && icon + 8), 100, CARD);
+    const [h, w] = [f.lines.length * f.size * LEAD, Math.max(...f.lines.map((l) => this.measure.text(l, f.size)))];
+    const items: Item[] = [{ t: "shape", shape: "round", box, pen: n.pen }];
+    if (icon && stacked) {
+      const y = box.y + (box.h - icon - h) / 2;
+      items.push({ t: "doodle", name: art!, box: { x: box.x + (box.w - icon) / 2, y, w: icon, h: icon }, pen: n.pen }, ...this.lines(f.lines, box.x + box.w / 2, y + icon + 2, f.size, "ink", "middle"));
+    } else {
+      const x = box.x + (box.w - w - (icon && icon + 8)) / 2;
+      if (icon) items.push({ t: "doodle", name: art!, box: { x, y: box.y + (box.h - icon) / 2, w: icon, h: icon }, pen: n.pen });
+      items.push(...this.lines(f.lines, icon ? x + icon + 8 : box.x + box.w / 2, box.y + (box.h - h) / 2 + f.size * 0.1, f.size, "ink", icon ? "start" : "middle"));
+    }
+    return items;
+  }
+
+  /** An arrow of a diagram, on the way that was kept free for it. */
+  private link(e: EdgeMark, plan: { lines: Point[][]; label: Box | null }): [Box, Item[]] {
+    const items: Item[] = plan.lines.map((points) => ({ t: "line", points, pen: e.pen, width: 2.6, ...(points.length > 2 ? { curved: true } : {}), ...(e.dashed ? { dashed: true } : {}) }));
+    items.push(head(plan.lines.at(-1)!, e.pen, 2.6));
+    if (plan.label && e.text) items.push(...this.lines(this.wrap(e.text, SIZE.small, 150), plan.label.x + plan.label.w / 2, plan.label.y, SIZE.small, e.pen, "middle"));
+    return [around([...plan.lines.flat().map(([x, y]) => ({ x, y, w: 1, h: 1 })), ...(plan.label ? [plan.label] : [])]), items];
   }
 
   private annotate(kind: "circle" | "underline" | "highlight" | "strike" | "point", b: Box, pen: Pen): [Box, Item[]] {
@@ -487,8 +571,7 @@ export class Layout {
           const [p, q] = [points[at - 1]!, points[at + 1]!];
           const flat = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]);
           const box = flat ? { x: x - w / 2, y: side > 0 ? y - h - 7 : y + 9, w, h } : { x: side > 0 ? x + 12 : x - w - 12, y: y - h / 2, w, h };
-          const page = Layout.panelBox(panel);
-          if (box.x < page.x || box.x + w > page.x + page.w || box.y < 0 || box.y + h > page.h) continue;
+          if (box.x < 0 || box.x + w > PANEL.w) continue;
           if (taken.some((b) => overlaps(b, box, 2))) continue;
           if (points.slice(1).some((e, i) => crosses(points[i]!, e, box))) continue;
           this.labels.push({ panel, box });

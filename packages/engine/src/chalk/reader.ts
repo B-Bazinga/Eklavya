@@ -117,6 +117,8 @@ export class ChalkReader {
   private diagrams = new Map<string, Diagram>();
   private last: { diagram?: string; table?: string; cycle?: string; timeline?: string } = {};
   private order = new Map<string, number>();
+  /** The last circle or timeline is still being written, so more may come than was announced. */
+  private growing = false;
   private code: { id: string; lines: string[]; title?: string } | null = null;
 
   feed(text: string): Line[] {
@@ -175,6 +177,7 @@ export class ChalkReader {
     }
     const text = raw.trim();
     if (!text || /^```/.test(text)) return [];
+    if (/^@\s*(panel|diagram|table)\b/.test(text)) this.growing = false;
     if (text.startsWith(">")) return this.say(text.slice(1));
     if (text.startsWith("@")) return this.command(text);
     // Models sometimes forget the ">". Plain words are meant to be spoken.
@@ -183,6 +186,8 @@ export class ChalkReader {
 
   private say(text: string): Line[] {
     const clean = text.replace(/[*_`#]+/g, " ").replace(/\s+/g, " ").trim();
+    // "source: page 11" is not something a person says.
+    if (/^\(?(sources?|references?|स्रोत|संदर्भ)\s*[:：]/iu.test(clean)) return [];
     return clean ? [{ type: "say", text: clean }] : [];
   }
 
@@ -271,7 +276,8 @@ export class ChalkReader {
     return all.find((m) => m.id.includes(wanted) || textOf(m).includes(wanted))?.id ?? null;
   }
 
-  private place(d: Diagram, wanted: Cell | null, id: string): Cell | null {
+  /** Where the teacher imagines it. The board arranges diagrams by itself; this is only for arrows that name a cell. */
+  private place(d: Diagram, wanted: Cell | null, id: string): Cell {
     const start = wanted ?? { col: 1, row: 1 };
     const col = clamp(start.col, 1, d.cols);
     const row = clamp(start.row, 1, d.rows);
@@ -280,8 +286,7 @@ export class ChalkReader {
       for (let c = 1; c <= d.cols; c++) if (!d.taken.has(`${c},${r}`)) free.push({ col: c, row: r });
     const far = (p: Cell) => Math.abs(p.col - col) + Math.abs(p.row - row) * 1.1;
     free.sort((a, b) => far(a) - far(b));
-    const cell = free[0];
-    if (!cell) return null;
+    const cell = free[0] ?? { col: 1, row: ++d.rows };
     d.taken.set(`${cell.col},${cell.row}`, id);
     return cell;
   }
@@ -303,10 +308,14 @@ export class ChalkReader {
       case "material":
       case "recall":
         return loose ? [{ type: "tool", name, query: loose }] : this.drop(line, "empty query");
-      case "panel":
+      case "panel": {
+        // After an interruption the teacher goes on where it was. The same title again means the same panel.
+        const open = this.marks().filter((x) => x.kind === "panel").at(-1);
+        if (loose && open?.kind === "panel" && slug(open.text) === slug(loose)) { this.fix(line, "this panel is open already"); return []; }
         // What comes now belongs to this panel, not to the diagram of the one before.
         if (loose) this.last = {};
         return loose ? this.put({ kind: "panel", id: this.newId(texts.length ? words[0] : undefined, loose), text: loose }) : this.drop(line, "panel without a title");
+      }
       case "heading":
       case "note":
       case "bullet": {
@@ -345,7 +354,6 @@ export class ChalkReader {
       }
       case "diagram": {
         const size = /(\d+)\s*[x×*]\s*(\d+)/i.exec(rest.replace(/"[^"]*"?/g, " "));
-        if (!size) this.fix(line, "diagram without a size");
         const cols = clamp(Number(size?.[1] ?? 3), 1, 5);
         const rows = clamp(Number(size?.[2] ?? 3), 1, 5);
         const id = this.newId(words.find((w) => !/^\d+[x×*]\d+$/i.test(w)), text || "diagram");
@@ -369,8 +377,6 @@ export class ChalkReader {
         if (!label) return [...before, ...this.drop(line, "node without a name")];
         const id = this.newId(first, label);
         const cell = this.place(d, wanted, id);
-        if (!cell) return this.drop(line, "diagram is full");
-        if (!wanted || cell.col !== wanted.col || cell.row !== wanted.row) this.fix(line, "node moved to a free cell");
         const looks = words.slice(first ? 1 : 0);
         return [...before, ...this.put({ kind: "node", id, diagram, text: label, cell, shape: this.shape(looks), pen: this.pen(looks), ...icon(looks), ...(looks.some((w) => /^(big|main)$/i.test(w)) && { big: true as const }) })];
       }
@@ -383,7 +389,12 @@ export class ChalkReader {
         const before: Line[] = [];
         const end = (i: 0 | 1): string | null => {
           const cell = ends[i];
-          if (!cell) return this.find(names[i], name === "edge" ? nodes : undefined);
+          if (!cell) {
+            // The same thing may stand in an earlier diagram too. The arrow belongs to the open one.
+            const wanted = slug(names[i] ?? "");
+            const here = wanted && this.marks().find((m) => m.kind === "node" && m.diagram === this.last.diagram && (m.id === wanted || slug(m.text) === wanted || m.id.replace(/_\d+$/, "") === wanted));
+            return here ? here.id : this.find(names[i], name === "edge" ? nodes : undefined);
+          }
           const { diagram } = this.last, d = diagram && this.diagrams.get(diagram);
           if (!d) return null;
           const there = [...this.known.values()].find((m) => m.kind === "node" && m.diagram === diagram && m.cell.col === cell.col && m.cell.row === cell.row);
@@ -409,6 +420,7 @@ export class ChalkReader {
       case "cycle":
       case "timeline": {
         const n = clamp(Number(words.find((w) => /^\d+$/.test(w)) ?? 4), 2, name === "cycle" ? 6 : 7);
+        this.growing = true;
         const id = this.newId(words.find((w) => !/^\d+$/.test(w)), text || name);
         this.last[name] = id;
         this.order.set(id, 0);
@@ -420,8 +432,8 @@ export class ChalkReader {
         const mark = parent ? this.known.get(parent) : undefined;
         if (!parent || !mark) return this.drop(line, `${name} without its ${name === "step" ? "cycle" : "timeline"}`);
         const index = this.order.get(parent) ?? 0;
-        const room = mark.kind === "cycle" ? mark.steps : mark.kind === "timeline" ? mark.events : 0;
-        if (index >= room) return this.drop(line, `more than the ${room} announced`);
+        const room = this.growing ? (name === "step" ? 6 : 7) : mark.kind === "cycle" ? mark.steps : mark.kind === "timeline" ? mark.events : 0;
+        if (index >= room) return this.drop(line, `more than ${room}`);
         this.order.set(parent, index + 1);
         if (name === "step") {
           const label = text || words.join(" ");
@@ -448,6 +460,7 @@ export class ChalkReader {
       case "picture":
       case "photo":
       case "image":
+        if (loose && this.marks().some((m) => m.kind === "picture" && slug(m.query) === slug(loose))) { this.fix(line, "this picture is on the board already"); return []; }
         return loose ? this.put({ kind: "picture", id: this.newId(texts.length ? words[0] : undefined, "picture"), query: loose, text: texts[1] ?? loose }) : this.drop(line, "picture without a description");
       case "circle":
       case "underline":
@@ -460,6 +473,12 @@ export class ChalkReader {
         if (target !== wanted) this.fix(line, "name corrected");
         const pen = this.pen(words.slice(1), name === "highlight" ? "turmeric" : "sindoor");
         return this.put({ kind: name, id: this.newId(undefined, `${name}_${target}`), target, pen });
+      }
+      case "notes": {
+        const all = rest.toLowerCase();
+        const words = /\bmix|both/.test(all) ? "mix" : /english/.test(all) ? "english" : /voice|spoken|same/.test(all) ? "voice" : null;
+        const notes = /full|sentence/.test(all) ? "full" : /exam/.test(all) ? "exam" : /point|short/.test(all) ? "points" : null;
+        return words || notes ? [{ type: "style", words, notes }] : this.drop(line, "unknown kind of notes");
       }
       case "end":
         return [];

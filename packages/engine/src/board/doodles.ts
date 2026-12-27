@@ -18,15 +18,22 @@ for (const all of Object.values(SHEETS)) for (const d of all.split("|")) {
   const [name, more = ""] = d.split(":") as [string, string?];
   for (const w of [name, ...more.split(",")]) if (w) WORDS.set(w, name);
 }
+/** Pictures that say one definite thing and are wrong for everything else. */
+const STRICT = new Set([...DOODLES.life, "moon", "star", "flower", "crown", "temple"]);
 const known = (word: string) => WORDS.get(word) ?? WORDS.get(word.replace(/s$/, "")) ?? null;
 
 /** The pictogram that a teacher named, or one that surely fits a short English name. */
 export function doodleOf(m: { icon?: string; id: string; text: string }): string | null {
   if (m.icon === "none") return null;
-  if (m.icon) return known(m.icon.toLowerCase());
   const label = m.text.toLowerCase();
   const id = m.id.toLowerCase().replace(/_\d+$/, "");
   const words = label.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
   // The last word of a name says what the thing is: "leaf cell" is a cell, "cell wall" is a wall.
-  return known(id) ?? (words.length < 4 ? known(words.at(-1) ?? "") ?? (words.length === 2 ? known(words[0]!) : null) : null);
+  const own = known(id) ?? (words.length < 4 ? known(words.at(-1) ?? "") ?? (words.length === 2 ? known(words[0]!) : null) : null);
+  if (!m.icon) return own;
+  if (own) return own;
+  // "PSI" is no moon and "NADPH" no brain. Models like to decorate, so these need a name that fits.
+  const named = known(m.icon.toLowerCase());
+  if (!named || /^[A-Z][A-Za-z]?[A-Z0-9₀-₉+⁺⁻-]*$/.test(m.text.trim())) return null;
+  return STRICT.has(named) && !words.some((w) => known(w) === named) ? null : named;
 }

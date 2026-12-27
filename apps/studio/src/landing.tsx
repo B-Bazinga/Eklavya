@@ -15,7 +15,7 @@ const Kept = lazy(() => import("./landing/Kept").then((m) => ({ default: m.Kept 
 
 const h2 = "font-display text-[clamp(38px,5.2vw,76px)] leading-[1.02] text-balance";
 const ASKED = [
-  ["Does it cost anything?", "Eklavya is free and open source. The website gives you a few free lessons a day. For more, add your own key from Sarvam, which comes with some free credit."],
+  ["Does it cost anything?", "Eklavya is free and open source. Lessons run on your own key from Sarvam, and a new account there comes with some free credit. The example lessons need no key."],
   ["What can I learn with it?", "Whatever can be explained: school subjects, exam topics, how UPI works, why bread rises. For recent facts it searches the web and names its sources."],
   ["Can it be wrong?", "Yes, like every teacher. It shows where a fact comes from when it looked it up, and the page when it teaches from your book. For an exam, check what matters."],
   ["Which languages does it speak?", "English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia. You can mix two of them, as people do."],

@@ -87,7 +87,7 @@ function Key({ room }: { room: Classroom }) {
     <>
       <p className="mt-3 max-w-[36em] text-ink-2">
         {own ? `Your own key is in use. ${desktop ? "Windows keeps it encrypted on this computer." : "It is kept in this browser. Lessons go straight from here to Sarvam. Only files take the way through our server, because Sarvam accepts them in no other way from a website; nothing of them is kept there."}`
-          : `${desktop ? "Eklavya needs a key from Sarvam to teach." : "Without a key you have a few free lessons a day."} Sarvam gives you a key with some free credit.`}
+          : `Eklavya needs a key from Sarvam to teach. Sarvam gives you a key with some free credit.`}
       </p>
       <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(e.currentTarget); }}>
         <input name="key" type="password" autoComplete="off" spellCheck={false} aria-label="Sarvam key" placeholder={own ? "Replace the key" : "Paste your key"} onChange={() => setSaved(null)} className={field} />

@@ -25,8 +25,8 @@ export const PAGES: Page[] = [
         steps("Open [Eklavya](/learn).", "Write what you want to understand, or press the feather and say it.", "Listen and watch. The teacher talks and draws at the same time.", "Interrupt whenever something is unclear. That is what it is for."),
         image("home", "The first page: ask here, scroll down for your library."),
       ] },
-      { title: "Free lessons and your own key", blocks: [
-        p("On the website you have a few free lessons a day. For more, use a key of your own from [Sarvam](https://indus.sarvam.ai), the company in Bengaluru whose models do the hearing, thinking and speaking. A new account there comes with some free credit."),
+      { title: "Your own key", blocks: [
+        p("To learn, you need a key of your own from [Sarvam](https://indus.sarvam.ai), the company in Bengaluru whose models do the hearing, thinking and speaking. A new account there comes with some free credit."),
         steps("Make an account at Sarvam and copy your key.", "Open **Settings** at the top right of Eklavya, then **Sarvam key**.", "Paste the key and press **Save**."),
         note("The key stays in your browser. In the Windows app, Windows keeps it encrypted."),
       ] },
@@ -164,7 +164,7 @@ export const PAGES: Page[] = [
       { title: "It does not hear me", blocks: [p("Allow the microphone for this page. In most browsers the switch is behind the symbol to the left of the address. Then press the feather again. Until it works, you can type.")] },
       { title: "It hears itself", blocks: [p("Use headphones, or hold space while you talk.")] },
       { title: "There is no sound", blocks: [p("Look whether the tab is muted. If the voice service does not answer, the lesson goes on in writing.")] },
-      { title: "The free lessons are used up", blocks: [p("They come back tomorrow. With [your own key](/docs) you can go on at once.")] },
+      { title: "There are no free lessons right now", blocks: [p("The website can only sometimes offer them. With [your own key](/docs) you can go on at once.")] },
       { title: "My credit runs out", blocks: [p("**Settings**, **Usage** shows what every day cost and for what. Sarvam does not tell apps how much credit is left, so write it there once. Eklavya subtracts what it uses and warns you below ₹10.")] },
       { title: "The key is not accepted", blocks: [p("Copy it again, without spaces. If it still fails, look at Sarvam whether the key is active and has credit.")] },
       { title: "Something in the lesson is wrong", blocks: [p("Say so: \"Are you sure?\" The teacher checks and corrects itself. Models make mistakes, so compare important things with your book.")] },

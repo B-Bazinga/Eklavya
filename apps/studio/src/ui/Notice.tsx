@@ -4,7 +4,7 @@ import { settings } from "../live/settings";
 const TEXT: Record<Exclude<Kind, "long">, string> = {
   key: "Sarvam did not accept the key. Check it, then ask again.",
   credit: "The Sarvam credit is used up. Add credit, then ask again.",
-  demo: "The free lessons for today are used up. Add your own key to go on.",
+  demo: "There are no free lessons right now. Add your own key to go on.",
   busy: "Sarvam is not answering right now. Ask again in a moment.",
   network: "No connection to Sarvam. Check your internet, then ask again.",
   refused: "That did not work. Try it in another way.",

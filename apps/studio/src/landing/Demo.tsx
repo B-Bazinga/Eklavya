@@ -19,7 +19,7 @@ import { Stage } from "./Stage";
 type Lesson = { asked: string; title: string; script: string; sketches?: Record<string, Sketch>; /** A page of a book is dropped in first. */ file?: string; /** Seconds after which the student has a question. */ breaks?: number; /** The part of the board below that stays empty. */ crop: number };
 type Chapter = { name: string; about: string; lesson?: Lesson };
 const CHAPTERS: Chapter[] = [
-  { name: "Ask", about: "Say it or type it. It answers within a moment, and draws what it says.", lesson: { asked: "Why is the sky blue?", title: "Why the sky is blue", script: SKY, crop: 0.26 } },
+  { name: "Ask", about: "Say it or type it. It answers within a moment, and draws what it says.", lesson: { asked: "Why is the sky blue?", title: "Why the sky is blue", script: SKY, crop: 0.08 } },
   { name: "Interrupt", about: "Speak up at any time. The pen stops, you get your answer, and the lesson goes on.", lesson: { asked: "Explain the Krebs cycle", title: "The Krebs cycle", script: KREBS, breaks: 11, crop: 0.1 } },
   { name: "Bring your page", about: "Drop in a chapter, a paper or a photo, and say “teach me this”.", lesson: { asked: "Teach me this", title: "Why a long handle helps", script: LEVER, sketches: LEVER_SKETCH, file: "Physics, page 71", crop: 0.1 } },
   { name: "Keep it", about: "Cards, a quiz, a podcast and notes are made from the lesson while you listen." },
@@ -152,7 +152,7 @@ function Play({ lesson, seen, press, onStage, onEnd }: { lesson: Lesson; seen: b
     let stop = () => {};
     void fontsReady().then(() => {
       if (gone) return;
-      const s = new Stage(svg.current!, lesson.script, lesson.sketches, lesson.crop, {}, { top: 74, right: 34, bottom: 170, left: 34 });
+      const s = new Stage(svg.current!, lesson.script, lesson.sketches, lesson.crop, {}, { top: 74, right: 34, bottom: 184, left: 34 });
       setStage(s);
       onStage(s);
       stop = s.watch();

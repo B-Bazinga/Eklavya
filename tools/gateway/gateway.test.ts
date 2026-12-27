@@ -8,8 +8,8 @@ import { startStandin, type Standin } from "../standin/server.ts";
 let sarvam: Standin;
 let gate: Server;
 let at = "";
-const start = async (o: { allowance?: number; key?: string; target?: string } = {}) => {
-  gate = createGateway({ key: o.key ?? "demo-key", secret: "s", target: o.target ?? `http://127.0.0.1:${sarvam.port}`, allowance: o.allowance ?? 30 });
+const start = async (o: { together?: number; allowance?: number; key?: string; target?: string } = {}) => {
+  gate = createGateway({ key: o.key ?? "demo-key", secret: "s", target: o.target ?? `http://127.0.0.1:${sarvam.port}`, allowance: o.allowance ?? 30, ...(o.together && { together: o.together }) });
   await new Promise<void>((r) => gate.listen(0, "127.0.0.1", r));
   at = `127.0.0.1:${(gate.address() as AddressInfo).port}`;
 };
@@ -78,6 +78,14 @@ const talk = (path: string, first: object, origin = `http://${at}`) => new Promi
   ws.on("message", (d) => { const m = JSON.parse(d.toString()); messages.push(m); if (m.data?.event_type === "final") ws.close(); });
   ws.on("close", (code) => resolve({ messages, code }));
   ws.on("error", () => {});
+});
+
+test("all visitors together have a limit too", async () => {
+  await start({ together: 0.02 });
+  let n = 0;
+  while ((await chat({}, { "x-forwarded-for": `10.0.0.${n}` })).status === 200 && n < 30) n++;
+  expect(n).toBeGreaterThan(0);
+  expect(n).toBeLessThan(30);
 });
 
 test("finding out the language is allowed, for short texts", async () => {

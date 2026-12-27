@@ -1,5 +1,6 @@
 import type { Beat } from "../chalk/types";
 import type { Usage } from "../sarvam/chat";
+import { HEARD, SPOKEN, chatCost } from "../sarvam/meter";
 import { SarvamError } from "../sarvam/route";
 
 /** Fixed points in a lesson. A hook may look at what passes, change it, or stop it by throwing. */
@@ -30,20 +31,12 @@ export class Hooks {
   }
 }
 
-/** Rupees per million tokens, from Sarvam's price list on 26 December 2026. */
-const PRICES: Record<string, [number, number]> = { "sarvam-105b": [10, 25], "sarvam-105b-conversations": [10, 25], "glm5.3": [126, 390], "glm5.3-flash": [13.5, 45] };
-
-/** Rupees for a letter that is spoken, and for a second that is listened to. */
-const SPOKEN = 2 / 1000;
-const HEARD = 0.49 / 60;
-
 /** Counts what a lesson costs, voice and hearing included, and stops it at a limit. */
 export function costLimit(rupees: number) {
   let spent = 0;
   let limit = rupees;
   const usage = (model: string, u: Usage) => {
-    const [input, output] = PRICES[model] ?? [10, 25];
-    spent += (u.prompt_tokens * input + u.completion_tokens * output) / 1e6;
+    spent += chatCost(model, u.prompt_tokens, u.completion_tokens);
   };
   return {
     get spent() { return spent; },

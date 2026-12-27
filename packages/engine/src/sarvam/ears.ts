@@ -1,3 +1,4 @@
+import { HEARD } from "./meter";
 import { SarvamError, kindOf, socket, toBase64, type Wire, type Route } from "./route";
 
 export type EarsEvents = {
@@ -40,6 +41,7 @@ export class Ears {
   /** 16 kHz mono samples. */
   hear(samples: Float32Array) {
     if (!this.wanted) return;
+    this.route().meter?.({ kind: "hear", what: "hearing", rupees: (samples.length / 16000) * HEARD });
     const pcm = new Int16Array(samples.length);
     for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, samples[i]!)) * 32767;
     const message = JSON.stringify({ event: "audio_input", audio: toBase64(new Uint8Array(pcm.buffer)) });

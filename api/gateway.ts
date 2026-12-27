@@ -10,7 +10,7 @@ import { WebSocket, WebSocketServer } from "ws";
  * Whoever brings an own key passes through here only with files, uncounted,
  * because Document AI does not answer pages of other sites.
  */
-export type GatewayOptions = { key: string; secret: string; target?: string; allowance?: number };
+export type GatewayOptions = { key: string; secret: string; target?: string; allowance?: number; /** What all visitors together may use in a day, as far as this instance knows. */ together?: number };
 
 const MODELS: Record<string, [input: number, output: number]> = { "sarvam-105b": [10, 25], "sarvam-105b-conversations": [10, 25], "glm5.3": [126, 390], "glm5.3-flash": [13.5, 45] };
 const SPEAK = 2 / 1000; // ₹ for a letter
@@ -22,17 +22,18 @@ const JOB = /^\/doc-ai\/v1\/job\/[\w%~-]+\/(status|results)$/;
 type Purse = { id: string; day: string; spent: number };
 type Job = { messages?: unknown; input?: unknown; model?: string; max_tokens?: number; [k: string]: unknown };
 
-export function createGateway({ key, secret, target = "https://api.sarvam.ai", allowance = 30 }: GatewayOptions): http.Server {
+export function createGateway({ key, secret, target = "https://api.sarvam.ai", allowance = 30, together = 300 }: GatewayOptions): http.Server {
   /** What this instance has seen, so that deleting the cookie does not help. */
   const seen = new Map<string, number>();
   let seenDay = "";
+  let everybody = 0;
   const today = () => new Date().toISOString().slice(0, 10);
   const sign = (text: string) => createHmac("sha256", secret).update(text).digest("base64url");
   const place = (req: IncomingMessage) => createHash("sha256").update(secret + String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",")[0]).digest("base64url").slice(0, 16);
 
   function purse(req: IncomingMessage): Purse {
     const day = today();
-    if (seenDay !== day) { seen.clear(); seenDay = day; }
+    if (seenDay !== day) { seen.clear(); seenDay = day; everybody = 0; }
     const [id, date, spent, mark] = (/(?:^|;\s*)visit=([^;]+)/.exec(req.headers.cookie ?? "")?.[1] ?? "").split("~");
     const mine = `${id}~${date}~${spent}`;
     const good = !!mark && mark.length === sign(mine).length && timingSafeEqual(Buffer.from(mark), Buffer.from(sign(mine)));
@@ -40,9 +41,10 @@ export function createGateway({ key, secret, target = "https://api.sarvam.ai", a
     p.spent = Math.max(p.spent, seen.get(p.id) ?? 0);
     return p;
   }
-  const used = (req: IncomingMessage, p: Purse) => Math.max(p.spent, (seen.get(place(req)) ?? 0) / 8);
+  const used = (req: IncomingMessage, p: Purse) => everybody >= together ? Infinity : Math.max(p.spent, (seen.get(place(req)) ?? 0) / 8);
   function pay(req: IncomingMessage, p: Purse, rupees: number) {
     p.spent += rupees;
+    everybody += rupees;
     seen.set(p.id, p.spent);
     // A school may share one address, so an address gets eight allowances.
     seen.set(place(req), (seen.get(place(req)) ?? 0) + rupees);
@@ -196,4 +198,4 @@ async function read(req: IncomingMessage, most: number): Promise<Buffer | "large
 }
 
 const key = process.env.SARVAM_API_KEY ?? "";
-export default createGateway({ key, secret: process.env.GATEWAY_SECRET || createHash("sha256").update(`gateway ${key}`).digest("hex"), allowance: Number(process.env.DAILY_RUPEES) || 30 });
+export default createGateway({ key, secret: process.env.GATEWAY_SECRET || createHash("sha256").update(`gateway ${key}`).digest("hex"), allowance: Number(process.env.DAILY_RUPEES) || 30, together: Number(process.env.DAILY_RUPEES_TOGETHER) || 300 });

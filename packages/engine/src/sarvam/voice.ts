@@ -1,5 +1,6 @@
 import type { Voice } from "../live/conductor";
 import { LANGUAGES, type Language } from "./languages";
+import { SPOKEN } from "./meter";
 import { SarvamError, fromBase64, socket, type Wire, type Route } from "./route";
 
 type Job = { give(samples: Float32Array): void; done(): void; fail(e: unknown): void; odd: number | null; first: boolean };
@@ -40,6 +41,8 @@ export class BulbulVoice implements Voice {
   async speak(text: string, give: (samples: Float32Array) => void, signal: AbortSignal): Promise<void> {
     const ws = await this.open();
     if (signal.aborted) return;
+    const began = performance.now();
+    let sounded = false;
     await new Promise<void>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout>;
       const settle = (f: () => void) => {
@@ -58,7 +61,7 @@ export class BulbulVoice implements Voice {
       wait(6000);
       signal.addEventListener("abort", stop);
       this.job = {
-        give: (s) => { wait(10_000); give(s); }, done: () => settle(resolve), fail: (e) => settle(() => reject(e)), odd: null, first: true,
+        give: (s) => { wait(10_000); if (!sounded) { sounded = true; this.route().meter?.({ kind: "voice", what: "voice", rupees: text.length * SPOKEN, ms: Math.round(performance.now() - began) }); } give(s); }, done: () => settle(resolve), fail: (e) => settle(() => reject(e)), odd: null, first: true,
       };
       this.configure(ws);
       ws.send(JSON.stringify({ type: "text", data: { text } }));

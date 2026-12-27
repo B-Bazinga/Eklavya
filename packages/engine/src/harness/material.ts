@@ -1,5 +1,6 @@
 import type { PDFDocument as Pdf } from "pdf-lib";
 import { SarvamError, kindOf, post, type Route } from "../sarvam/route";
+import { PAGE } from "../sarvam/meter";
 import type { Piece } from "./index-search";
 import { safe } from "./web";
 
@@ -107,6 +108,7 @@ export async function readDocument(route: Route, file: Blob, name: string, langu
   const id = encodeURIComponent(job_id);
   const began = Date.now();
   let missed = 0;
+  let read = 0;
   for (let wait = 1000; ; wait = Math.min(5000, wait * 1.35)) {
     await new Promise((r) => setTimeout(r, wait));
     signal.throwIfAborted();
@@ -120,10 +122,12 @@ export async function readDocument(route: Route, file: Blob, name: string, langu
       if (!(e instanceof SarvamError) || (e.kind !== "busy" && e.kind !== "network") || ++missed > 3) throw e;
       continue;
     }
+    read = s.usage?.pages_processed ?? read;
     onProgress(s.usage?.pages_processed ?? 0, s.usage?.pages_total ?? 0);
     if (s.status === "completed" || s.status === "partially_completed") break;
     if (s.status === "failed" || s.status === "rejected") throw new SarvamError("refused", s.error?.message ?? "The document could not be read");
   }
+  route.meter?.({ kind: "read", what: "/doc-ai", rupees: Math.max(1, read) * PAGE, ms: Date.now() - began });
   const pages: Page[] = [];
   let cursor = "";
   do {

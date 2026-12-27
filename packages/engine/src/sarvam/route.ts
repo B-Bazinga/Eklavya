@@ -1,3 +1,5 @@
+import { askedCost, chatCost, kindOfModel, type Metered } from "./meter";
+
 /**
  * The way to Sarvam. With a key the page talks to Sarvam directly; without one
  * something in between adds it (the desktop app, the demo gateway, the dev server).
@@ -9,6 +11,8 @@ export type Route = {
   /** Another way to make calls and sockets than the page's own. The Windows app has one. */
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   socket?: (url: string) => Wire;
+  /** Hears of everything that is asked and what it costs. */
+  meter?: (m: Metered) => void;
 };
 /** As much of a WebSocket as is used here. */
 export type Wire = {
@@ -61,12 +65,24 @@ async function once(route: Route, path: string, body: unknown, signal?: AbortSig
   if (route.key) headers["api-subscription-key"] = route.key;
   const init: RequestInit = { method: "POST", headers, body: JSON.stringify(body) };
   if (signal) init.signal = signal;
+  const { model = "", stream = false } = body as { model?: string; stream?: boolean };
+  const what = `${path}${model && ` ${model}`}`;
+  const began = performance.now();
   let res: Response;
   try {
     res = await (route.fetch ?? fetch)(route.http + path, init);
   } catch (e) {
     if (signal?.aborted) throw e;
+    route.meter?.({ kind: "other", what, rupees: 0, status: 0 });
     throw new SarvamError("network", "Sarvam cannot be reached");
+  }
+  const ms = Math.round(performance.now() - began);
+  if (!res.ok) route.meter?.({ kind: "other", what, rupees: 0, ms, status: res.status });
+  else if (route.meter) {
+    const known = askedCost(path, body as Record<string, unknown>);
+    if (known) route.meter({ ...known, what, ms });
+    // The answer says what it cost. A stream is counted where it is read.
+    else if (!stream) void res.clone().json().then(({ usage: u }: { usage?: { prompt_tokens: number; completion_tokens: number } }) => u && route.meter!({ kind: kindOfModel(model), what, rupees: chatCost(model, u.prompt_tokens, u.completion_tokens), ms }), () => {});
   }
   if (!res.ok) throw new SarvamError(kindOf(res.status), (await res.text().catch(() => "")).slice(0, 300), res.status, Number(res.headers.get("retry-after")) || 0);
   return res;

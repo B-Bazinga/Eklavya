@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0, 27 December 2026
+
+- **Say your question**: the microphone in the field writes down what you say, in any of the languages.
+- **A board like a magazine**: sections stand beside each other in columns, with lines between them, and the whole screen is used.
+- **Better diagrams**, drawn with Mermaid.
+- **Five teachers** with a character of their own. Hear them and choose one in the settings.
+- **More pictures or more text**: how the board is filled is a setting now, and no question at the beginning.
+- **A real player for podcasts**: parts, a line to jump on, back and forward, and what to hear next.
+- **Everything can be downloaded**: notes, cards and quizzes as pages that open in any browser.
+- **Subjects** keep sessions together, with documents that all of them use.
+- **The library** opens a session to show everything that was made from it.
+- **Your credit in percent**, always in sight, and in the settings what it went to.
+- The bar of the app is the bar of its window. The feather is smaller while you speak.
+
 ## 0.8.0, 27 December 2026
 
 - **Drawn while it is said**: every part of a diagram appears with the sentence about it.

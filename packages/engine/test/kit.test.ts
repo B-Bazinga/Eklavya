@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { startStandin, type Standin } from "../../../tools/standin/server.ts";
-import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, shuffled, readExa, sketchItems, wavHead, transcript, translateNotes, type Told } from "../src";
+import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, partsOfPodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, shuffled, readExa, sketchItems, wavHead, transcript, translateNotes, type Told } from "../src";
 
 let s: Standin;
 beforeEach(async () => { s = await startStandin({ delay: 0 }); });
@@ -23,7 +23,12 @@ test("notes, cards, quiz and podcast come from the lesson and point at real sent
   expect(quiz.map((q) => q.kind)).toEqual(["choice", "truth", "order", "choice"]);
   expect(quiz[0]!.wrong).toHaveLength(4);
   expect(quiz[2]!.wrong).toBeUndefined();
-  expect((await makePodcast(job())).map((l) => l.who).slice(0, 2)).toEqual(["A", "B"]);
+  const parts = await makePodcast(job());
+  expect(parts.map((p) => p.title)).toEqual(["Marbles in a market", "Where the red goes"]);
+  expect(parts[0]!.lines.map((l) => l.who).slice(0, 2)).toEqual(["A", "B"]);
+  // An older podcast gets parts of about a minute that begin with the one who tells.
+  const lines = Array.from({ length: 40 }, (_, i) => ({ who: (i % 2 ? "B" : "A") as "A" | "B", at: i * 5.3 }));
+  expect(partsOfPodcast(lines, 212).map((i) => lines[i]!.who)).toEqual(["A", "A", "A"]);
   expect(transcript(told)).toBe("[0] Light is mixed.\n[3] Blue scatters.  {board: Air}\n[4] STUDENT: Why?");
   const md = notesToMarkdown("Sky", notes, [{ title: "Paper", page: 2 }, { title: "Wiki", url: "https://x.org" }]);
   expect(md).toContain("## Often confused");

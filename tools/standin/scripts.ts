@@ -110,10 +110,10 @@ export const SHAPES: Record<string, unknown> = {
     ],
   },
   podcast: {
-    lines: Array.from({ length: 6 }, (_, i) => [
+    parts: ["Marbles in a market", "Where the red goes"].map((title) => ({ title, lines: Array.from({ length: 3 }, (_, i) => [
       { who: "A", text: ["So picture a crowded market, and you throw in a handful of marbles and one big football.", "The marbles are the blue light. They bounce off everybody.", "And in the evening the market is forty times longer."][i % 3]! },
       { who: "B", text: ["And the football just rolls through?", "Wait, so the blue light gets destroyed on the way?", "Then only the football comes out at the far end. That is the red sun!"][i % 3]! },
-    ]).flat(),
+    ]).flat() })),
   },
 };
 

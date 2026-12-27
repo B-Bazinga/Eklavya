@@ -20,6 +20,7 @@ export type CardText = { front: string; back: string; beat: number; kind?: CardK
 export type QuizKind = "choice" | "truth" | "order";
 export type QuizItem = { question: string; options: string[]; answer: number; why: string; beat: number; kind?: QuizKind; wrong?: string[]; doodle?: string };
 export type PodcastLine = { who: "A" | "B"; text: string };
+export type PodcastPart = { title: string; lines: PodcastLine[] };
 
 type Job = { /** What the student wants to keep from a lesson. */ style?: NoteStyle; route: Route; title: string; language: Language; told: Told[]; signal: AbortSignal; onUsage: (u: Usage) => void };
 
@@ -197,10 +198,25 @@ export function shuffled(n: number, seed: number): number[] {
   return n > 1 && all.every((v, i) => v === i) ? [...all.slice(1), 0] : all;
 }
 
-export async function makePodcast(j: Job): Promise<PodcastLine[]> {
-  const { lines } = await ask<{ lines: PodcastLine[] }>(j, "podcast", object({ lines: list(object({ who: { type: "string", enum: ["A", "B"] }, text }), 12, 44) }),
-    "Write a conversation between two people who talk the lesson through for somebody on a bus. A knows the subject and tells it with pictures from daily life. B is curious, asks what a listener would ask, and says things back in own words, once a little wrong so that A can put it right. Start in the middle of a thought, not with a welcome. 3 to 5 minutes, each line at most 40 words. Spoken language only: no formulas, no signs, numbers as words, nothing that needs to be seen. End with the one thing to remember.", 8000);
-  return lines.filter((l) => l.text.trim());
+/** A podcast in parts that can be heard one by one. */
+export async function makePodcast(j: Job): Promise<PodcastPart[]> {
+  const { parts } = await ask<{ parts: PodcastPart[] }>(j, "podcast", object({ parts: list(object({ title: text, lines: list(object({ who: { type: "string", enum: ["A", "B"] }, text }), 6, 18) }), 2, 5) }),
+    "Write a conversation between two people who talk the lesson through for somebody on a bus. A knows the subject and tells it with pictures from daily life. B is curious, asks what a listener would ask, and says things back in own words, once a little wrong so that A can put it right. They sound like friends: they react to each other, laugh about something once, and do not talk in turns of equal length. Start in the middle of a thought, not with a welcome.\nDivide it into 2 to 5 parts of about a minute each, one for each idea of the lesson, that can also be heard alone. title: what the part is about, at most 6 words, never \"Introduction\" or \"Part 1\". 3 to 6 minutes in all, each line at most 40 words. Spoken language only: no formulas, no signs, numbers as words, nothing that needs to be seen. The last part ends with the one thing to remember.", 9000);
+  return parts.map((p) => ({ title: p.title.trim(), lines: p.lines.map((l) => ({ ...l, text: spoken(l.text) })).filter((l) => l.text) })).filter((p) => p.lines.length);
+}
+
+/** Models copy the numbers of the lesson's sentences, "[12]", which nobody should hear. */
+const spoken = (s: string) => s.replace(/\s*\[\d+(?:\s*[-,]\s*\d+)*\]\s*/g, " ").trim();
+
+/** Parts for a podcast that was made without any: about a minute each, and never in the middle of an exchange. */
+export function partsOfPodcast(lines: { who: "A" | "B"; at: number }[], seconds: number): number[] {
+  const n = Math.max(1, Math.min(6, Math.round(seconds / 70)));
+  const starts = [0];
+  for (let i = 1; i < n; i++) {
+    const near = lines.reduce((a, l, k) => (k > starts.at(-1)! + 1 && l.who === "A" && Math.abs(l.at - (i * seconds) / n) < Math.abs((lines[a]?.at ?? Infinity) - (i * seconds) / n) ? k : a), -1);
+    if (near > 0) starts.push(near);
+  }
+  return starts;
 }
 
 /** Translates short texts with Sarvam Translate, keeping formulas as they are. */

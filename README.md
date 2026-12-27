@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/B-Bazinga/Eklavya/actions/workflows/check.yml"><img src="https://github.com/B-Bazinga/Eklavya/actions/workflows/check.yml/badge.svg" alt="Checks"></a>
+  <a href="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml"><img src="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml/badge.svg" alt="Checks"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.8.0-B07A1E" alt="Version 0.8.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2F7D4F" alt="MIT licence"></a>
 </p>

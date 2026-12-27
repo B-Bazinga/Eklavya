@@ -1,3 +1,4 @@
+import { mend } from "./mermaid";
 import { PENS, SHAPES, type Cell, type Line, type Mark, type Pen, type Shape, type Trouble } from "./types";
 
 type Diagram = { cols: number; rows: number; taken: Map<string, string> };
@@ -119,7 +120,7 @@ export class ChalkReader {
   private order = new Map<string, number>();
   /** The last circle or timeline is still being written, so more may come than was announced. */
   private growing = false;
-  private code: { id: string; lines: string[]; title?: string } | null = null;
+  private code: { id: string; lines: string[]; title?: string; chart?: true } | null = null;
 
   feed(text: string): Line[] {
     this.buffer += text;
@@ -192,9 +193,13 @@ export class ChalkReader {
   }
 
   private closeCode(): Line[] {
-    const { id, lines, title } = this.code!;
+    const { id, lines, title, chart } = this.code!;
     this.code = null;
     while (lines.length && !lines.at(-1)) lines.pop();
+    if (chart) {
+      const made = mend(lines.join("\n"));
+      return made ? this.put({ kind: "mermaid", id, text: title ?? "", source: made.source, type: made.kind, parts: made.parts, links: made.links }) : this.drop(`@mermaid ${id}`, "empty diagram");
+    }
     if (title !== undefined) return this.passage(id, title, lines);
     return lines.length ? this.put({ kind: "code", id, text: lines.join("\n") }) : [];
   }
@@ -264,6 +269,12 @@ export class ChalkReader {
     const textOf = (m: Mark) => ("text" in m ? slug(m.text ?? "") : "");
     const exact = all.find((m) => m.id === name || m.id === wanted) ?? all.find((m) => textOf(m) === wanted);
     if (exact) return exact.id;
+    if (!among) for (const c of all) {
+      if (c.kind !== "mermaid") continue;
+      const own = name.startsWith(`${c.id}.`) ? name.slice(c.id.length + 1) : name;
+      const part = c.parts.find((p) => p.id === own) ?? c.parts.find((p) => slug(p.id) === slug(own) || slug(p.text) === slug(own));
+      if (part) return `${c.id}.${part.id}`;
+    }
     let best: string | null = null;
     let score = Math.max(1, Math.floor(wanted.length / 4)) + 1;
     for (const m of all)
@@ -331,6 +342,15 @@ export class ChalkReader {
       case "code":
         this.code = { id: this.newId(words[0], "code"), lines: [] };
         return [];
+      case "mermaid":
+      case "chart":
+      case "flow":
+        this.code = { id: this.newId(texts.length ? words[0] : undefined, loose || "chart").replace(/\./g, "_"), lines: [], title: text || (words.length > 1 ? loose : ""), chart: true };
+        return [];
+      case "make": {
+        const what = /note|summary/i.test(rest) ? "notes" : /card/i.test(rest) ? "cards" : /quiz|test|question/i.test(rest) ? "quiz" : /podcast|audio/i.test(rest) ? "podcast" : null;
+        return what ? [{ type: "make", what }] : this.drop(line, "nothing to make");
+      }
       case "write":
       case "text":
         this.code = { id: this.newId(texts.length ? words[0] : undefined, loose || "text"), lines: [], title: loose };
@@ -463,6 +483,7 @@ export class ChalkReader {
         if (loose && this.marks().some((m) => m.kind === "picture" && slug(m.query) === slug(loose))) { this.fix(line, "this picture is on the board already"); return []; }
         return loose ? this.put({ kind: "picture", id: this.newId(texts.length ? words[0] : undefined, "picture"), query: loose, text: texts[1] ?? loose }) : this.drop(line, "picture without a description");
       case "circle":
+      case "box":
       case "underline":
       case "highlight":
       case "strike":
@@ -471,6 +492,7 @@ export class ChalkReader {
         const target = this.find(wanted);
         if (!target) return this.drop(line, "nothing with that name on the board");
         if (target !== wanted) this.fix(line, "name corrected");
+        if (this.marks().some((m) => m.kind === name && m.target === target)) { this.fix(line, "this is marked already"); return []; }
         const pen = this.pen(words.slice(1), name === "highlight" ? "turmeric" : "sindoor");
         return this.put({ kind: name, id: this.newId(undefined, `${name}_${target}`), target, pen });
       }
@@ -478,7 +500,8 @@ export class ChalkReader {
         const all = rest.toLowerCase();
         const words = /\bmix|both/.test(all) ? "mix" : /english/.test(all) ? "english" : /voice|spoken|same/.test(all) ? "voice" : null;
         const notes = /full|sentence/.test(all) ? "full" : /exam/.test(all) ? "exam" : /point|short/.test(all) ? "points" : null;
-        return words || notes ? [{ type: "style", words, notes }] : this.drop(line, "unknown kind of notes");
+        const look = /picture|diagram|visual/.test(all) ? "pictures" : /more words|more text|text/.test(all) ? "words" : /balanced/.test(all) ? "balanced" : null;
+        return words || notes || look ? [{ type: "style", words, notes, ...(look && { look }) }] : this.drop(line, "unknown kind of notes");
       }
       case "end":
         return [];

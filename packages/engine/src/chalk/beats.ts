@@ -16,7 +16,7 @@ export class BeatMaker {
 
   take(line: Line): BeatEvent[] {
     if (line.type === "tool") return [line];
-    if (line.type === "style") return [];
+    if (line.type === "style" || line.type === "make") return [];
     if (line.type === "mark") {
       // Marks before the first sentence are drawn in a beat without words.
       // So is a new panel: the eye must not leave before the sentence is over.

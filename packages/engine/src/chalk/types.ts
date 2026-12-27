@@ -9,7 +9,9 @@ export type Shape = (typeof SHAPES)[number];
 export type BoardWords = "voice" | "english" | "mix";
 /** What is written beside the drawings: short points, whole sentences, or what an exam asks for. */
 export type NoteStyle = "points" | "full" | "exam";
-export type BoardStyle = { words: BoardWords; notes: NoteStyle };
+/** What there is more of: drawings and pictures, or sentences. */
+export type BoardLook = "balanced" | "pictures" | "words";
+export type BoardStyle = { words: BoardWords; notes: NoteStyle; look?: BoardLook };
 
 export type Cell = { col: number; row: number };
 
@@ -24,12 +26,16 @@ export type Mark =
   /** A passage in full sentences. A line that begins with "- " is a point. */
   | { kind: "write"; id: string; text: string; title?: string }
   | { kind: "divider"; id: string }
-  | { kind: "table"; id: string; head: string[] }
+  | { kind: "table"; id: string; head: string[]; /** What will stand in it, so that its place can be kept. */ rows?: string[][] }
   | { kind: "row"; id: string; table: string; cells: string[] }
   /** `nodes` and `edges` are its parts. They are known before the first one is drawn, so that the whole can be arranged at once. */
   | { kind: "diagram"; id: string; cols: number; rows: number; text: string; nodes?: Extract<Mark, { kind: "node" }>[]; edges?: Extract<Mark, { kind: "edge" }>[] }
   | { kind: "node"; id: string; diagram: string; text: string; cell: Cell; shape: Shape; pen: Pen; /** A pictogram, or "none". */ icon?: string; /** The one that matters most. */ big?: true }
   | { kind: "edge"; id: string; diagram: string; from: string; to: string; text: string; pen: Pen; dashed: boolean }
+  /** A diagram in the language of mermaid. `drawn` is its picture; it is made before the diagram is shown. */
+  | { kind: "mermaid"; id: string; text: string; source: string; type: string; parts: { id: string; text: string }[]; links: { from: string; to: string }[]; drawn?: Drawn }
+  /** A thing in such a diagram appears. Its name is `diagram.part`. */
+  | { kind: "show"; id: string; diagram: string; part: string; text: string }
   | { kind: "cycle"; id: string; text: string; steps: number }
   | { kind: "step"; id: string; cycle: string; text: string; index: number; pen: Pen; icon?: string }
   | { kind: "timeline"; id: string; text: string; events: number }
@@ -40,21 +46,27 @@ export type Mark =
   /** A real picture. `query` is what to look for; it is empty when the student brought it. */
   | { kind: "picture"; id: string; query: string; text: string }
   | { kind: "circle"; id: string; target: string; pen: Pen }
+  | { kind: "box"; id: string; target: string; pen: Pen }
   | { kind: "underline"; id: string; target: string; pen: Pen }
   | { kind: "highlight"; id: string; target: string; pen: Pen }
   | { kind: "strike"; id: string; target: string; pen: Pen }
   | { kind: "point"; id: string; target: string; pen: Pen }
   | { kind: "arrow"; id: string; from: string; to: string; text: string; pen: Pen };
 
+/** The picture of a mermaid diagram: its svg, its size, and where its things are in it. */
+export type Drawn = { svg: string; w: number; h: number; parts: Record<string, { x: number; y: number; w: number; h: number }> };
+
 export type MarkKind = Mark["kind"];
 
 /** One line of chalk script, understood. */
 export type Line =
+  /** The student wants something to study with. */
+  | { type: "make"; what: "notes" | "cards" | "quiz" | "podcast" }
   | { type: "say"; text: string }
   | { type: "mark"; mark: Mark }
   | { type: "ask"; text: string }
   /** The student wants the notes another way from now on. */
-  | { type: "style"; words: BoardWords | null; notes: NoteStyle | null }
+  | { type: "style"; words: BoardWords | null; notes: NoteStyle | null; look?: BoardLook | null }
   | { type: "tool"; name: "search" | "material" | "recall"; query: string };
 
 /** One spoken sentence and the marks drawn while it is spoken. */

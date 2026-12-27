@@ -1,16 +1,16 @@
 import type { Line, Mark } from "./types";
 
 type Of<K extends Mark["kind"]> = Extract<Mark, { kind: K }>;
-type Whole = Of<"diagram"> | Of<"cycle"> | Of<"timeline"> | Of<"table">;
-type Part = Of<"node"> | Of<"edge"> | Of<"step"> | Of<"event"> | Of<"row">;
+type Whole = Of<"diagram"> | Of<"cycle"> | Of<"timeline"> | Of<"table"> | Of<"mermaid">;
+type Part = Of<"node"> | Of<"edge"> | Of<"step"> | Of<"event"> | Of<"row"> | Of<"show">;
 
-const WHOLE = new Set(["diagram", "cycle", "timeline", "table"]);
-const PART = new Set(["node", "edge", "step", "event", "row"]);
-const wholeOf = (m: Part) => (m.kind === "node" || m.kind === "edge" ? m.diagram : m.kind === "step" ? m.cycle : m.kind === "event" ? m.timeline : m.table);
+const WHOLE = new Set(["diagram", "cycle", "timeline", "table", "mermaid"]);
+const PART = new Set(["node", "edge", "step", "event", "row", "show"]);
+const wholeOf = (m: Part) => (m.kind === "node" || m.kind === "edge" || m.kind === "show" ? m.diagram : m.kind === "step" ? m.cycle : m.kind === "event" ? m.timeline : m.table);
 
 /** Tells every diagram which parts it has, where that is not known yet: in lessons from before version 0.8, and in written scripts. */
 export function withParts(marks: Mark[]): Mark[] {
-  return marks.map((m) => (m.kind !== "diagram" || m.nodes ? m : {
+  return marks.map((m) => (m.kind === "table" && !m.rows ? { ...m, rows: marks.flatMap((r) => (r.kind === "row" && r.table === m.id ? [r.cells] : [])) } : m.kind !== "diagram" || m.nodes ? m : {
     ...m,
     nodes: marks.filter((n): n is Of<"node"> => n.kind === "node" && n.diagram === m.id),
     edges: marks.filter((n): n is Of<"edge"> => n.kind === "edge" && n.diagram === m.id),
@@ -42,12 +42,16 @@ export class Spreader {
   take(line: Line): Line[] {
     const whole = line.type === "mark" && WHOLE.has(line.mark.kind);
     if (whole && this.whole) {
-      const out = this.end();
-      this.whole = (line as { mark: Whole }).mark;
-      this.held = [line];
-      return out;
+      return [...this.end(), ...this.take(line)];
     }
-    if (whole) { this.whole = (line as { mark: Whole }).mark; (this.held ??= []).push(line); return []; }
+    if (whole) {
+      this.whole = (line as { mark: Whole }).mark;
+      (this.held ??= []).push(line);
+      // The things of a mermaid diagram appear one by one, each with the sentence about it.
+      const chart = this.whole;
+      if (chart.kind === "mermaid") for (const p of chart.parts) this.held.push({ type: "mark", mark: { kind: "show", id: `${chart.id}.${p.id}`, diagram: chart.id, part: p.id, text: p.text } });
+      return [];
+    }
     if (!this.held && (!this.spoken || (line.type === "mark" && line.mark.kind === "panel") || line.type !== "say" && line.type !== "mark")) return this.pass(line);
     this.held ??= [];
     if (line.type === "tool" || line.type === "ask" || (line.type === "mark" && line.mark.kind === "panel")) return [...this.end(), ...this.pass(line)];
@@ -106,9 +110,11 @@ export class Spreader {
     const written = new Map<Part, number>();
     pieces.forEach((p, i) => { for (const m of p.marks) if (mine(m)) written.set(m, i); });
     const parts = [...written.keys()];
-    const nodes = parts.filter((m) => m.kind === "node");
+    const nodes = parts.filter((m) => m.kind === "node" || m.kind === "show");
     const edges = parts.filter((m) => m.kind === "edge");
-    if (whole.kind === "diagram") Object.assign(whole, { nodes, edges });
+    if (whole.kind === "diagram") Object.assign(whole, { nodes: nodes.filter((n) => n.kind === "node"), edges });
+    if (whole.kind === "table") whole.rows = parts.flatMap((m) => (m.kind === "row" ? [m.cells] : []));
+    const net = whole.kind === "diagram" || whole.kind === "mermaid";
     // The number that was announced is often wrong.
     if (whole.kind === "cycle" && parts.length > 1) whole.steps = parts.length;
     if (whole.kind === "timeline" && parts.length > 1) whole.events = parts.length;
@@ -117,10 +123,10 @@ export class Spreader {
     const load = pieces.map(() => 0);
     const put = (m: Mark, i: number) => { at.set(m.id, i); if (m.kind !== "edge") load[i]!++; };
     const mentioned = (names: string[], from = 0) => { const all = signs(...names); return pieces.findIndex((p, i) => i >= from && all.some((s) => p.said.includes(s))); };
-    const things = whole.kind === "diagram" ? nodes : parts;
+    const things = net ? nodes : parts;
     const most = Math.max(pieces.length > things.length ? 1 : MOST, Math.ceil(things.length / pieces.length));
-    if (whole.kind === "diagram") {
-      for (const n of nodes) { const i = mentioned([n.text, n.id]); if (i >= 0 && load[i]! < most + 1) put(n, i); }
+    if (net) {
+      for (const n of nodes) { const i = mentioned([n.text, n.kind === "show" ? n.part : n.id]); if (i >= 0 && load[i]! < most + 1) put(n, i); }
       for (const n of nodes) {
         if (at.has(n.id)) continue;
         const from = written.get(n)!;

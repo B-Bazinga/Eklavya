@@ -14,7 +14,7 @@ Say what you want to understand. Eklavya talks, draws on the board as it talks, 
 - **See the real thing.** When a drawing is not enough, a free picture goes on the board, with its maker.
 - **Make the board yours.** Add pictures from the web or your device, or have something drawn for you. Move, resize or remove any of them.
 - **Draw on the board yourself.** Circle something and ask "what is this?"
-- **Bring your own book.** Drop in a PDF, a photo of a page or a text file and say "teach me this". The talk starts while the pages are still being read.
+- **Bring your own book.** Drop in a PDF, a photo of a page or a text file and say "teach me this". The talk starts while the pages are still being read, up to 100 of them.
 - **Look things up.** For recent facts the teacher searches the web and lists its sources.
 - **Keep what you learned.** Everything is made from the lesson you had, and can be exported.
   - **Cards** with pictures, gaps, and drawings from your board where one word is covered. They come back before you forget them.

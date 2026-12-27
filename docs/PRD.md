@@ -80,7 +80,7 @@ Accounts, tracking, advertising, dashboards about "engagement". Doing the homewo
 | Board | 60 fps while drawing, on an ordinary laptop | Browser performance recording |
 | Diagram validity | 98 % of commands draw correctly at the first try | Engine counts repaired and dropped commands |
 | Facts | Every number taken from a source is linked to it | Checked by hand on ten lessons |
-| Cost | Under ₹10 for a ten-minute lesson | Usage counter in the engine |
+| Cost | Under ₹20 for a ten-minute lesson. Voice is most of it: ₹2 for 1,000 letters | Usage counter in the engine |
 
 These are targets. The README will state the measured numbers, whatever they are.
 

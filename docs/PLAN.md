@@ -79,6 +79,15 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 34 | Critical audit of requests, sound and painting | Every finding has a fix or a reason | Done, against the stand-in |
 | 35 | Windows app in Rust | A lesson, an upload and the key work in the real window | Done, the installer itself not yet run |
 
+## Audit of the whole design, 27 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 36 | Teaching: own passages for every section, checked solutions, new plan after a weak answer, half sentences joined | A test for each | Done, against the stand-in |
+| 37 | Recovery: lost sentences, failed sections, cost question | Nothing of the lesson is skipped | Done, against the stand-in |
+| 38 | Long books in parts, Hindi in Latin letters | 47 pages read in parts, "samajh nahi aata" answered in Hindi | Done, against the stand-in |
+| 39 | Study kit that follows the lesson, backup file, key tried on saving | Checked in the browser | Done |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

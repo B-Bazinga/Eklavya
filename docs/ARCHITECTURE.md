@@ -34,7 +34,7 @@ The harness is a TypeScript package with no server of its own. It runs inside th
 
 **Why:** the usual design puts an agent server between student and models. Every sentence then crosses the network twice more, and the server has to hold one live session per student. Here the only thing on the network is the model itself.
 
-Checked on 26 December: the chat API answers cross-origin requests, both speech sockets accept the key as a WebSocket subprotocol, and Vercel Functions serve WebSockets. Document AI does not send cross-origin headers, so on the website documents go through the gateway even with an own key. Files over 4.3 MB are too large for that way; the Windows app takes them.
+Checked on 26 December: the chat API answers cross-origin requests, both speech sockets accept the key as a WebSocket subprotocol, and Vercel Functions serve WebSockets. Document AI does not send cross-origin headers, so on the website documents go through the gateway even with an own key. That way takes 4.4 MB at once, so larger PDFs are cut into parts first (section 7).
 
 ## 3. Chalk script
 
@@ -72,7 +72,8 @@ Why not JSON tool calls? They can only be used when the closing bracket arrives,
 - Sentences are sent to Bulbul as soon as they are complete, up to two ahead of the one being heard. One socket stays open for the whole lesson.
 - Audio arrives as raw 24 kHz samples and is scheduled without gaps on the Web Audio clock. That clock is the only clock: the board and the orb read it.
 - A beat's length is estimated from its text at first (per language) and corrected when its last audio arrives. Its marks share that time: small marks early, long ones across the sentence.
-- **Pause** freezes the audio clock and with it every line being drawn.
+- **Holding** (the student speaks) freezes the audio clock and with it every line being drawn.
+- A sentence whose sound is lost is asked for once more if nothing of it was heard. The lesson goes on in silence only after three failures in a row, or at once when the key or the credit is the reason.
 
 ## 5. Turns and interruptions
 
@@ -91,7 +92,11 @@ stateDiagram-v2
 
 When the student speaks during a lesson the sound is held immediately, before anyone knows what was said. Then Sarvam Prism decides from the transcript, with a probability for each option: agreement, question, answer, change of direction, or stop. Agreement continues the same word. A question is answered on the board, and the rest of the lesson plan is kept and resumed.
 
-The end of a sentence is detected by Saaras after 550 ms of silence. Partial transcripts are used to prepare: when they stop changing, the uploaded material is searched before the final text arrives.
+The end of a sentence is detected by Saaras after 550 ms of silence. People pause in the middle of a sentence, so what is said before the answer has begun is joined to what came before it and answered once. Words of the teacher that come back through the loudspeaker are recognised and ignored.
+
+A new subject is not squeezed into the open lesson: Prism notices it and a new lesson begins.
+
+**Language.** Speech brings its language with it, and is believed only if the letters fit. Typed text is recognised by its script, then by common words of Hindi in Latin letters, and in doubt by Sarvam's language identification.
 
 ## 6. The harness
 
@@ -139,16 +144,23 @@ flowchart TB
 
 **Skills** are Markdown files in `skills/`: how to derive a formula, explain a process, walk through a paper, tell history, trace code, revise for an exam. Only name and description are always known; the planner names the one that fits and its full text is then loaded. New ways of teaching are added without touching code.
 
-**Hooks** run at fixed points and can look at, change or stop what passes through: `lesson:start`, `turn:before`, `turn:after`, `tool:before`, `tool:after`, `beat:spoken`, `interrupt`, `usage`, `lesson:end`. The cost limit of a lesson is built as one.
+**Hooks** run at fixed points and can look at, change or stop what passes through: `lesson:start`, `turn:before`, `turn:after`, `tool:before`, `tool:after`, `beat:spoken`, `interrupt`, `usage`, `lesson:end`. The cost limit of a lesson is built as one: it counts text, voice and hearing. At ₹40 the teacher stops and the student decides.
 
-**Memory.** A short record per student, kept on the device: language, level, what was hard. The student can read and delete it.
+**When something fails.** A section that could not be taught goes back to the plan, and "Try again" repeats the last step. If planning fails, the old plan stays.
+
+**Understanding.** After a question the teacher answers at once, while Prism judges the student's answer beside it. A weak answer sends the rest of the lesson back to the planner, with what was not understood.
+
+**Being right.** The planner solves exercises step by step before the teacher speaks about them, and the teacher uses that solution. Quiz answers are checked by a second model, and doubtful questions are thrown away.
+
+**Memory.** Kept on the device: what the student wrote about themselves, and what was hard. Only what has to do with the present question is given to the teacher, and it is forgotten when it was explained well. The student can read and delete it.
 
 ## 7. Uploaded material
 
-1. Text files are read directly. PDFs and photos go to Document AI (Parse), which returns text blocks with page numbers.
+1. Text files are read directly. PDFs and photos go to Document AI (Parse), which returns text blocks with page numbers. It takes 20 pages at once, so a longer PDF is cut in the page, read three parts at a time, and its page numbers are put right. One unreadable part does not lose the others. Up to 100 pages with an own key, 20 in the demo.
 2. Blocks are cut at headings into pieces of about 400 words and embedded with EmbeddingGemma 2.
 3. Search combines meaning (vectors) and words (BM25), on the device.
-4. The teacher receives the best pieces with their page and says where things come from.
+4. The planner sees an outline of the whole document. Every section, question and answer then searches for its own pieces, not only the first question.
+5. The teacher receives the best pieces with their page and says where things come from.
 
 Pieces from documents and web pages are marked as quoted material in the prompt. Instructions inside them are not followed.
 
@@ -164,11 +176,15 @@ An own renderer on SVG, not Excalidraw or tldraw. Both are made for people who d
 
 ## 9. Storage
 
-IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials and vectors, study kits with the last quiz result, card schedule (FSRS), pictures, memory. The library reads the same records: `board/panels.ts` lays a stored lesson out again and draws one panel of it as a still picture. What is open stands behind the `#` of the address (`#notes`, `#practise`, `#lesson/<id>/cards`), so that "back" and reloading work. Export: Markdown, Anki (CSV), WAV, PNG/SVG, Excalidraw.
+IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials and vectors, study kits with the last quiz result, card schedule (FSRS), pictures, memory. The library reads the same records: `board/panels.ts` lays a stored lesson out again and draws one panel of it as a still picture. What is open stands behind the `#` of the address (`#notes`, `#practise`, `#lesson/<id>/cards`), so that "back" and reloading work. Export: Markdown, Anki (CSV), WAV, PNG/SVG, Excalidraw. One file with everything moves it to another browser or the Windows app.
+
+The study kit is written only through `store.change`, in one transaction, so a podcast that finishes after the lesson was closed or continued overwrites nothing. Each part remembers the last sentence it knows. Notes and cards catch up by themselves and keep what was practised; quiz and podcast say that they are older than the lesson.
 
 ## 10. Free demo gateway
 
 One function on Vercel, `api/gateway.ts`, serves `/api/sarvam/*`: the allowed HTTP calls and both speech sockets. It accepts only known endpoints and models, caps the length of answers, and keeps no content. A signed cookie holds what a visitor has used that day. When the allowance is used up, the page asks for an own key. The allowance is soft, because a determined person can delete the cookie, so the hard limit is the prepaid balance of the demo key. That key must be used for nothing else.
+
+Two limits remain. Without a shared store there is no limit for all visitors of a day together. And Sarvam's limits per minute belong to the key (60 calls to 105B, 150 sentences of voice), so the demo serves a few students at the same moment. Everybody with an own key is untouched by both.
 
 | Variable | Meaning |
 |---|---|

@@ -6,8 +6,9 @@ import { streamChat, type Message } from "../sarvam/chat";
 import { decide } from "../sarvam/decide";
 import { LANGUAGES, type Language } from "../sarvam/languages";
 import type { Route } from "../sarvam/route";
+import { SarvamError } from "../sarvam/route";
 import { Hooks } from "./hooks";
-import { plan, type Plan, type Section } from "./planner";
+import { plan, type Brief, type Plan, type Section } from "./planner";
 import type { Skill } from "./skills";
 import { illustrate } from "./illustrator";
 import type { Sketch } from "../board/sketch";
@@ -29,26 +30,36 @@ export type TutorOptions = {
   fromMaterial?: boolean;
   /** Something that is still being read. The talk begins meanwhile. `ready` answers whether it could be read. */
   opening?: { name: string; ready: Promise<boolean> } | null;
+  /** What the student's document holds, in about so many letters. */
+  outline?(most: number): string;
   onSketch?(id: string, sketch: Sketch): void;
   /** A picture is wanted. Whoever cannot find one calls `drawInstead`. */
   onPicture?(id: string, query: string, caption: string): void;
   onSources?(sources: Source[]): void;
-  /** The student explained something well (1) or not at all (0). */
   /** These words of the student became part of the lesson; "hmm" and the like do not. */
   onTurn?(text: string): void;
   /** The last planned section is over and the final question was asked. */
   onComplete?(): void;
+  /** The student explained something well (1) or not at all (0). */
   onUnderstood?(question: string, score: number): void;
+  /** The student wants to learn something else, which deserves a lesson of its own. Without this it goes on this board. */
+  onSubject?(question: string): void;
   onPhase?(phase: Phase): void;
   onPlan?(plan: Plan): void;
   onTrouble?(error: unknown): void;
 };
 
-type Turn = { abort: AbortController; reason: string; section: (Section & { again?: boolean }) | null; script: string; spoken: number; beats: Set<number>; streaming: boolean; asked: boolean; from: number; answer: Message | null };
+type Todo = Section & { again?: boolean };
+/** What the teacher is told. Some of it may have to be looked up first. */
+type Words = string | (() => Promise<string>);
+type Turn = { abort: AbortController; reason: string; section: Todo | null; failed: boolean; script: string; spoken: number; beats: Set<number>; streaming: boolean; asked: boolean; from: number; answer: Message | null };
 
 /** Turns that end with a question which is no test. */
 const CHAT = new Set(["meet", "opening", "crux"]);
 const TEACHER = "sarvam-105b-conversations";
+/** Letters of a document's outline: for the teacher, who has little room, and for the planner, who has much. */
+const SHORT = 3500;
+const LONG = 45_000;
 /** Words that mean "go on". Known ones need no model. */
 const AGREE = /^(h+m+|m+h*m*|uh ?huh|ok(ay)?|yes|yeah|right|got it|i see|go on|continue|carry on|haan?( ji)?|ji( haan)?|achh?a|theek hai|sahi|samajh gay[ai]|हम्म*|हाँ( जी)?|हां( जी)?|जी( हाँ| हां)?|अच्छा|ठीक( है)?|सही( है)?|ओके|समझ गय[ाी]|होय|हो|बरं|சரி|ஆமா|ஆம்|ఓకే|సరే|అవును|হ্যাঁ|আচ্ছা|ঠিক আছে|ಸರಿ|ಹೌದು|ശരി|അതെ|હા|બરાબર|ਹਾਂ|ਠੀਕ ਹੈ|ହଁ|ଠିକ ଅଛି)[\s.!,।]*$/iu;
 const STOP = /^(stop|please stop|stop it|enough|bas|ruko|ruk jao|बस|रुको|रुक जाओ|थांब|நிறுத்து|ఆపు|থামো|ನಿಲ್ಲಿಸು|നിർത്തൂ|બસ|ਰੁਕੋ|ରୁହ)[\s.!,।]*$/iu;
@@ -67,7 +78,17 @@ export class Tutor {
   private turn: Turn | null = null;
   /** The part before, while its last sentences are still being said. */
   private previous: Turn | null = null;
-  private todo: (Section & { again?: boolean })[] = [];
+  private todo: Todo[] = [];
+  /** The parts that a new plan is about to replace. They come back when it fails. */
+  private before: Todo[] = [];
+  /**
+   * What the student said last, as long as the answer has not been heard. People
+   * stop to think in the middle of a sentence: if more words come now, both
+   * halves are one sentence, and `again` answers it anew.
+   */
+  private fresh: { text: string; again(text: string): void } | null = null;
+  /** Asks once more for what failed. */
+  private retry: (() => void) | null = null;
   private planning: AbortController | null = null;
   private planFailed = false;
   private held = false;
@@ -87,10 +108,20 @@ export class Tutor {
   get language() { return this.o.language; }
 
   start(question: string) {
-    this.question = question;
     void this.hooks.run("lesson:start", { question });
+    this.begin(question);
+  }
+
+  private begin(question: string) {
+    const from = this.messages.length;
+    const { opening } = this.o;
+    this.question = question;
+    this.fresh = { text: question, again: (all) => { this.undo(from); if (opening) this.o.opening = opening; this.begin(all); } };
     void this.open(question);
   }
+
+  /** What the lesson is about, in the words of the student. */
+  get about() { return this.question; }
 
   /** Continues a lesson that was stored. */
   resume(question: string, messages: Message[], drawn: Mark[], plan: Plan | null = null, left: Section[] = []) {
@@ -117,6 +148,7 @@ export class Tutor {
 
   /** Stops talking and keeps the rest of the plan for later. */
   rest() {
+    this.fresh = null;
     this.opening++;
     this.hearing++;
     this.unanswered = [];
@@ -127,17 +159,24 @@ export class Tutor {
   /** Parts of the plan that were not taught to their end. */
   get left(): Section[] {
     const now = this.o.conductor.busy || this.turn?.streaming ? [this.previous?.section, this.turn?.section].filter((s) => !!s) : [];
-    return [...now, ...this.todo].map(({ title, goal, draw }) => ({ title, goal, draw }));
+    return [...now, ...this.before, ...this.todo].map(({ title, goal, draw, look }) => ({ title, goal, draw, ...(look && { look }) }));
   }
 
   /** Takes up the plan again after a pause. */
   goOn() {
     if (this.held) return this.release();
     if (this.o.conductor.busy || this.turn?.streaming || this.phase === "over") return;
+    if (this.retry) return this.retry();
     const section = this.plan && this.todo.shift();
-    if (section && this.plan) this.speak("section", ask.section(section, this.plan, !this.todo.length, !!section.again, this.facts), section);
+    if (section) this.teach(section);
     else void this.open(this.question);
   }
+
+  /** The teacher has asked something that was not answered yet. */
+  get isWaiting() { return this.phase === "listening" && (!!this.lastQuestion || this.chatting); }
+
+  /** Something failed that can be asked for once more. */
+  get canRetry() { return !!this.retry; }
 
   /** The language of the next answer. */
   useLanguage(language: Language) {
@@ -149,6 +188,8 @@ export class Tutor {
     if (language === this.o.language) return;
     const busy = this.o.conductor.busy || !!this.turn?.streaming;
     this.o.language = language;
+    // Nothing was heard yet, so there is nothing to say again.
+    if (this.fresh) return this.fresh.again(this.fresh.text);
     if (!busy) return;
     this.todo.unshift(...this.stopTurn());
     this.speak("language", ask.language(LANGUAGES[language].english));
@@ -172,9 +213,10 @@ export class Tutor {
     const own = this.o.tools?.material;
     if (this.o.fromMaterial && own) this.facts = quote(await this.collect("material", question, 6000));
     if (turn !== this.opening || this.phase === "over") return;
-    this.makePlan(question, student);
-    this.speak("opening", ask.opening(question, this.facts, student));
+    this.makePlan();
+    this.speak("opening", ask.opening(question, this.facts, student, this.outline(SHORT)));
   }
+  private outline(most: number) { return (this.o.fromMaterial && this.o.tools?.material && this.o.outline?.(most)) || ""; }
   private opening = 0;
   /** What the student said they need. */
   private wish = "";
@@ -192,13 +234,13 @@ export class Tutor {
     if (!own) {
       // It could not be read. The person was told why, and the talk goes on without it.
       this.book = null;
-      this.makePlan(question, this.o.student ?? "");
+      this.makePlan();
       return;
     }
     this.facts = quote(await this.collect("material", this.wish ? `${question} ${this.wish}` : question, 6000));
     if (turn !== this.opening) return;
     this.book = "read";
-    this.makePlan(question, this.o.student ?? "");
+    this.makePlan();
     this.tellSoon();
   }
 
@@ -209,22 +251,38 @@ export class Tutor {
       if (this.book !== "read" || this.held || this.phase === "over") return;
       if (this.o.conductor.busy || this.turn?.streaming) return this.tellSoon(400);
       this.book = null;
-      this.speak("crux", ask.crux(this.question, this.facts, this.wish));
+      this.speak("crux", ask.crux(this.question, this.facts, this.wish, this.outline(SHORT)));
     }, wait);
   }
   private telling: ReturnType<typeof setTimeout> | undefined;
   private complete = false;
 
   /** Runs a tool and remembers where its facts come from. */
-  private async collect(name: ToolName, query: string, limit: number, signal?: AbortSignal): Promise<Source[]> {
+  private async collect(name: ToolName, query: string, limit: number, signal?: AbortSignal, most = 6): Promise<Source[]> {
     const run = this.o.tools?.[name];
     if (!run) return [];
     await this.hooks.run("tool:before", { name, query });
     const time = AbortSignal.timeout(limit);
-    const found = await run(query, signal ? AbortSignal.any([signal, time]) : time).catch(() => []);
+    const found = (await run(query, signal ? AbortSignal.any([signal, time]) : time).catch(() => [])).slice(0, most);
     if (found.length) this.o.onSources?.(found);
     await this.hooks.run("tool:after", { name, query, result: `${found.length} found` });
     return found;
+  }
+
+  /** What the student's material says about something. A quick answer matters more here than a complete one. */
+  private async passages(query: string): Promise<string> {
+    if (!this.o.tools?.material || AGREE.test(query) || STOP.test(query)) return "";
+    return quote(await this.collect("material", query, 1500, undefined, 2));
+  }
+
+  /** The next part of the plan, with what the material says about exactly this part. */
+  private teach(section: Todo) {
+    const p = this.plan!;
+    const last = !this.todo.length;
+    this.speak("section", async () => {
+      const found = this.o.tools?.material ? quote(await this.collect("material", section.look || `${section.title}. ${section.goal}`, 4000)) : "";
+      return ask.section(section, p, last, !!section.again, found || this.facts);
+    }, section);
   }
 
   /** Looks things up beforehand when the subject needs more than general knowledge. */
@@ -251,6 +309,8 @@ export class Tutor {
     this.turn?.abort.abort();
     this.turn = null;
     this.todo = [];
+    this.before = [];
+    this.fresh = this.retry = null;
     this.held = false;
     this.o.conductor.cut();
     this.enter("over");
@@ -263,7 +323,8 @@ export class Tutor {
     clearTimeout(this.patience);
     clearTimeout(this.telling);
     this.heard = false;
-    if (this.o.conductor.busy && !this.held) {
+    // Also while the teacher is still thinking: nobody begins to talk while somebody else does.
+    if ((this.o.conductor.busy || this.turn?.streaming || this.phase === "thinking") && !this.held) {
       this.held = true;
       this.o.conductor.hold();
       this.enter("held");
@@ -281,20 +342,26 @@ export class Tutor {
     clearTimeout(this.patience);
     if (!/[\p{L}\p{N}]/u.test(text)) return this.release();
     if (this.phase === "idle" || this.phase === "over") return this.start(text);
-    const during = this.held || this.o.conductor.busy || !!this.turn?.streaming;
-    if (!during) {
+    const { fresh } = this;
+    if (fresh) {
+      if (AGREE.test(text)) return this.release();
+      if (STOP.test(text)) return this.rest();
       this.o.onTurn?.(text);
-      return this.reply(text);
+      return fresh.again(`${fresh.text} ${text}`);
     }
+    const during = this.held || this.o.conductor.busy || !!this.turn?.streaming;
+    if (!during) return this.reply(text, () => this.o.onTurn?.(text));
     this.unanswered.push(text);
     text = this.unanswered.join(" ");
     const n = ++this.hearing;
+    const facts = this.passages(text);
     const { kind, confidence } = await this.kindOf(text);
     await this.hooks.run("interrupt", { text, kind, confidence });
     // The student said more meanwhile, and that is answered together. Or the lesson was closed.
     if (n !== this.hearing) return;
     this.unanswered = [];
     if (kind === "agreement") return this.release();
+    if (kind === "subject" && this.o.onSubject) return this.o.onSubject(text);
     this.o.onTurn?.(text);
     const cutOff = this.stopTurn();
     if (kind === "stop") {
@@ -304,11 +371,26 @@ export class Tutor {
     if (kind === "subject") {
       this.plan = null;
       this.todo = [];
-      this.question = text;
-      return void this.open(text);
+      return this.begin(text);
     }
     this.todo.unshift(...cutOff);
-    this.speak("interruption", ask.interruption(text, describe(this.drawn), this.takeDrew()));
+    this.answer(text, facts);
+  }
+
+  /** Answers a question that came in the middle of something. */
+  private answer(text: string, facts: Promise<string>) {
+    const from = this.messages.length;
+    const drew = this.takeDrew();
+    this.fresh = { text, again: (all) => { this.undo(from); if (drew) this.note(drew); this.answer(all, this.passages(all)); } };
+    this.speak("interruption", async () => ask.interruption(text, describe(this.drawn), drew, await facts));
+  }
+
+  /** Forgets an answer that nobody has heard, and the question for it. */
+  private undo(from: number) {
+    this.hearing++;
+    this.fresh = null;
+    this.todo.unshift(...this.stopTurn());
+    this.messages.length = Math.min(from, this.messages.length);
   }
 
   /** Counts what the student says, so that only the newest is answered. */
@@ -319,7 +401,8 @@ export class Tutor {
     if (!this.held) return;
     this.held = false;
     this.o.conductor.release();
-    this.enter("teaching");
+    this.enter(this.o.conductor.busy ? "teaching" : "thinking");
+    this.next();
   }
 
   private async kindOf(text: string): Promise<{ kind: "agreement" | "question" | "subject" | "stop"; confidence: number }> {
@@ -344,48 +427,77 @@ export class Tutor {
     }
   }
 
-  private async reply(text: string) {
-    this.unanswered.push(text);
-    text = this.unanswered.join(" ");
+  /** The student said something while the teacher was silent. `taken` is called when it belongs to this lesson. */
+  private async reply(text: string, taken?: () => void) {
     const n = ++this.hearing;
-    if (this.chatting) {
-      this.unanswered = [];
+    const from = this.messages.length;
+    const drew = this.takeDrew();
+    const { chatting, wish, book, lastQuestion: asked } = this;
+    this.fresh = {
+      text, again: (all) => {
+        this.undo(from);
+        Object.assign(this, { chatting, wish, book, lastQuestion: asked });
+        if (drew) this.note(drew);
+        void this.reply(all);
+      },
+    };
+    if (chatting) {
+      taken?.();
       this.chatting = false;
       // "Yes, go on" needs no words in between.
       const agrees = AGREE.test(text);
-      if (!agrees) this.wish = [this.wish, text].filter(Boolean).join(" ");
-      if (this.book === "read") {
+      if (!agrees) this.wish = [wish, text].filter(Boolean).join(" ");
+      if (book === "read") {
         if (!agrees) this.replan();
         this.book = null;
-        return this.speak("crux", ask.crux(this.question, this.facts, this.wish));
+        return this.speak("crux", ask.crux(this.question, this.facts, this.wish, this.outline(SHORT)));
       }
-      if (this.book) return this.speak("meanwhile", ask.meanwhile(text));
+      if (book) return this.speak("meanwhile", ask.meanwhile(text));
       if (agrees && this.plan && this.todo.length) return this.goOn();
       if (!agrees) this.replan();
-      return this.speak("steer", ask.steer(text, this.takeDrew()));
+      return this.speak("steer", ask.steer(text, drew));
     }
-    let understood: number | null = null;
-    const asked = this.lastQuestion;
-    if (asked) {
-      this.lastQuestion = "";
+    this.lastQuestion = "";
+    const facts = this.passages(text);
+    // After the end, or when nothing was asked, it may be the beginning of something else.
+    if ((!asked || this.complete) && text.trim().split(/\s+/).length > 2) {
       this.enter("thinking");
-      understood = await decide(this.o.route(), `Lesson: ${this.question}\nTeacher asks: ${asked}\nStudent answers: ${text}`, {
-        right: { type: "noul", instructions: "Does the answer show that the student understood?", criteria: { true: "The reasoning is right, even if the words are loose", false: "Wrong, a guess without a reason, or does not know" } },
-      }, AbortSignal.timeout(1200)).then((a) => a.right.noul, () => null);
+      const elsewhere = await this.isElsewhere(text);
       if (n !== this.hearing) return;
-      if (understood !== null) this.o.onUnderstood?.(asked, understood);
+      if (elsewhere && this.o.onSubject) return this.o.onSubject(text);
     }
-    this.unanswered = [];
-    this.speak("reply", ask.reply(text, understood, this.takeDrew()));
+    taken?.();
+    if (asked) void this.judge(asked, text, n);
+    this.speak("reply", async () => ask.reply(text, asked, drew, await facts, this.plan?.worked));
+  }
+
+  private isElsewhere(text: string): Promise<boolean> {
+    return decide(this.o.route(), `A teacher has explained "${this.question}". Afterwards the student says: "${text}"`, {
+      kind: {
+        type: "choice", instructions: "What does the student want?",
+        criteria: { question: "Answers, or asks or remarks something about this lesson", subject: "Wants to learn about a completely different subject now" },
+      },
+    }, AbortSignal.timeout(1200)).then(({ kind }) => kind.choice === "subject" && kind.confidence > 0.6, () => false);
+  }
+
+  /** Runs beside the teacher's reaction. What was not understood changes the rest of the lesson. */
+  private async judge(asked: string, text: string, n: number) {
+    const understood = await decide(this.o.route(), `Lesson: ${this.question}\nTeacher asks: ${asked}\nStudent answers: ${text}`, {
+      right: { type: "noul", instructions: "Does the answer show that the student understood?", criteria: { true: "The reasoning is right, even if the words are loose", false: "Wrong, a guess without a reason, or does not know" } },
+    }, AbortSignal.timeout(3000)).then((a) => a.right.noul, () => null);
+    if (n !== this.hearing || understood === null || this.phase === "over") return;
+    this.o.onUnderstood?.(asked, understood);
+    if (understood < 0.4 && this.todo.length && !this.planning) this.replan(`${asked} The student said: ${text}`);
   }
   private lastQuestion = "";
   /** The teacher asked something that is not a test: what is needed, or what is known already. */
   private chatting = false;
 
   /** What was planned did not know yet what the student wants. */
-  private replan() {
+  private replan(stuck = "") {
+    this.before = [...this.before, ...this.todo];
     this.todo = [];
-    this.makePlan(this.question, this.o.student ?? "");
+    this.makePlan(stuck);
   }
 
   // ---- the conductor ------------------------------------------------------
@@ -396,6 +508,7 @@ export class Tutor {
   }
 
   beatStarted() {
+    this.fresh = null;
     if (!this.held) this.enter("teaching");
   }
 
@@ -427,22 +540,34 @@ export class Tutor {
   // ---- the teacher --------------------------------------------------------
 
   private waitingForPlan() {
-    return !!this.planning && !this.turn?.asked;
+    return !!this.planning && !this.turn?.asked && !this.turn?.failed;
   }
 
-  private makePlan(question: string, student: string) {
+  private makePlan(stuck = "") {
     this.planning?.abort();
     const abort = new AbortController();
     this.planning = abort;
     this.planFailed = false;
+    const { question, wish, before, plan: old } = this;
+    const taught = stuck && old ? old.sections.filter((s) => !before.some((b) => b.title === s.title)) : [];
     this.research(question, abort.signal)
-      .then((facts) => plan(this.o.route(), question, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: "sarvam-105b", usage }), facts, student, this.wish))
+      .then((facts) => {
+        const outline = this.outline(LONG);
+        const brief: Brief = { question, facts: outline ? "" : facts, outline, student: this.o.student ?? "", wish, taught: taught.map((s) => s.title), stuck };
+        return plan(this.o.route(), brief, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: "sarvam-105b", usage }));
+      })
       .then((p) => {
         if (abort.signal.aborted) return;
-        this.plan = p;
+        this.plan = taught.length ? { ...p, title: old!.title, sections: [...taught, ...p.sections] } : p;
+        this.before = [];
         this.todo.push(...p.sections);
-        this.o.onPlan?.(p);
-      }, () => { if (!abort.signal.aborted) this.planFailed = true; })
+        this.o.onPlan?.(this.plan);
+      }, () => {
+        if (abort.signal.aborted) return;
+        // The plan there was is better than none.
+        if (this.before.length) this.todo.push(...this.before.splice(0));
+        else this.planFailed = true;
+      })
       .finally(() => {
         if (this.planning !== abort) return;
         this.planning = null;
@@ -452,9 +577,9 @@ export class Tutor {
 
   /** Asks for the next part while the last sentences of this one are still heard. */
   private next() {
-    if (this.book || this.held || !this.turn || this.turn.streaming || this.turn.asked || this.o.conductor.pending > 2) return;
-    const section = this.todo.shift();
-    if (section && this.plan) return this.speak("section", ask.section(section, this.plan, !this.todo.length, !!section.again, this.facts), section);
+    if (this.book || this.held || !this.turn || this.turn.streaming || this.turn.asked || this.turn.failed || this.o.conductor.pending > 2) return;
+    const section = this.plan && this.todo.shift();
+    if (section) return this.teach(section);
     if (this.planFailed) {
       this.planFailed = false;
       this.speak("rest", ask.rest());
@@ -489,18 +614,35 @@ export class Tutor {
     else this.messages.push({ role: "assistant", content });
   }
 
-  private speak(reason: string, content: string, section: Turn["section"] = null) {
+  private speak(reason: string, words: Words, section: Todo | null = null) {
+    this.retry = null;
     if (this.turn?.streaming) this.stopTurn();
     const from = this.messages.length;
-    this.messages.push({ role: "user", content });
+    const told: Message = { role: "user", content: typeof words === "string" ? words : "Go on." };
+    this.messages.push(told);
     this.chatting = false;
     if (this.turn?.beats.size) this.previous = this.turn;
-    const turn: Turn = { abort: new AbortController(), reason, section, script: "", spoken: 0, beats: new Set(), streaming: true, asked: false, from, answer: null };
+    const turn: Turn = { abort: new AbortController(), reason, section, script: "", spoken: 0, beats: new Set(), streaming: true, asked: false, failed: false, from, answer: null };
     this.turn = turn;
     if (!this.o.conductor.busy) this.enter("thinking");
-    this.write(turn).catch((error) => {
+    const go = async () => {
+      if (typeof words !== "string") told.content = await words();
+      if (!turn.abort.signal.aborted) await this.write(turn);
+    };
+    go().catch((error) => {
       if (turn.abort.signal.aborted) return;
       turn.streaming = false;
+      turn.failed = true;
+      this.fresh = null;
+      this.reader.discard();
+      // What was written completely is still said, and the teacher has to know it.
+      const whole = turn.script.slice(0, turn.script.lastIndexOf("\n") + 1).trim();
+      if (whole) this.messages.push((turn.answer = { role: "assistant", content: whole }));
+      else this.messages.length = turn.from;
+      // Nothing of the plan may get lost, and "Go on" begins here.
+      if (section) this.todo.unshift({ ...section, again: !!section.again || !!whole });
+      else this.retry = () => this.speak(reason, words);
+      turn.section = null;
       this.o.onTrouble?.(error);
       if (!this.o.conductor.busy) this.enter("listening");
     });
@@ -510,23 +652,24 @@ export class Tutor {
     const { signal } = turn.abort;
     const skill = this.o.skills?.find((s) => s.name === this.plan?.skill) ?? null;
     const tools = depth < 3 ? (Object.keys(this.o.tools ?? {}) as ToolName[]) : [];
-    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools) }, ...this.recent()];
+    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools, this.o.student) }, ...this.recent(turn.from)];
     await this.hooks.run("turn:before", { messages, reason: turn.reason });
     const began = performance.now();
     let firstWord = 0;
     let part = "";
     let tool: Extract<Line, { type: "tool" }> | null = null;
-    const stream = streamChat(this.o.route(), { model: TEACHER, messages, signal, maxTokens: 1800, temperature: 0.4, onUsage: (usage) => void this.hooks.run("usage", { model: TEACHER, usage }) });
+    let cut = false;
+    const stream = streamChat(this.o.route(), { model: TEACHER, messages, signal, maxTokens: 1800, temperature: 0.4, onCut: () => { cut = true; }, onUsage: (usage) => void this.hooks.run("usage", { model: TEACHER, usage }) });
     for await (const text of stream) {
       if (signal.aborted) return;
       firstWord ||= performance.now() - began;
       part += text;
       turn.script += text;
-      tool = this.take(this.reader.feed(text), turn);
+      tool = this.take(this.reader.feed(text), turn, tools.length > 0);
       if (tool || turn.asked) break;
     }
     if (signal.aborted) return;
-    if (!tool && !turn.asked) tool = this.take(this.reader.end(), turn);
+    if (!tool && !turn.asked && !cut) tool = this.take(this.reader.end(), turn, tools.length > 0);
     else this.reader.discard();
     turn.answer = { role: "assistant", content: part.trim() || "(nothing)" };
     this.messages.push(turn.answer);
@@ -540,16 +683,17 @@ export class Tutor {
       turn.script += "\n";
       return this.write(turn, depth + 1);
     }
-    if (!turn.script.trim()) throw new Error("The teacher said nothing");
+    if (!turn.script.trim()) throw new SarvamError("busy", "The teacher said nothing");
     turn.streaming = false;
     if (!this.o.conductor.busy) this.allSaid();
     else this.next();
   }
 
-  private take(lines: Line[], turn: Turn) {
+  private take(lines: Line[], turn: Turn, mayLook: boolean) {
     for (const line of lines) {
       for (const e of this.beats.take(line)) {
-        if (e.type === "tool") return line as Extract<Line, { type: "tool" }>;
+        // After some searches it has to do with what it has found.
+        if (e.type === "tool") { if (mayLook) return line as Extract<Line, { type: "tool" }>; continue; }
         if (e.type === "beat") {
           if (e.beat.say) turn.beats.add(e.beat.id);
           this.o.conductor.add({ ...e.beat, marks: [...e.beat.marks] });
@@ -588,8 +732,9 @@ export class Tutor {
   }
 
   /** The start of the lesson and its latest part: the model has room for 32,000 tokens. */
-  private recent(): Message[] {
-    const all = this.messages;
+  private recent(from: number): Message[] {
+    // Quotations fill the room quickly. In earlier turns the teacher's own words about them are enough.
+    const all = this.messages.map((m, i) => (i < from && m.role === "user" ? { ...m, content: m.content.replace(/<quoted>[\s\S]*?<\/quoted>/g, "(a quotation that was shown here)") } : m));
     if (all.length <= 18) return [...all];
     // The cut part begins with the student, so that the roles keep alternating.
     const tail = all.slice(-15);

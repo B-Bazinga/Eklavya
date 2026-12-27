@@ -1,5 +1,6 @@
 import { doodleOf } from "../board/doodles";
 import type { Beat, Mark } from "../chalk/types";
+import { SarvamError } from "../sarvam/route";
 
 /** Plays sound. Its clock stands still while paused, and everything follows it. */
 export type Output = {
@@ -89,6 +90,8 @@ export class Conductor {
   private work: AbortController = new AbortController();
   private speaking = false;
   private mute = false;
+  /** Sentences in a row that got no voice. */
+  private lost = 0;
 
   constructor(private out: Output, private voice: Voice, private on: ConductorEvents = {}) {}
 
@@ -223,9 +226,17 @@ export class Conductor {
     }, signal);
     speak()
       // One dropped connection must not silence the rest of the lesson.
-      .catch((error) => { if (signal.aborted || next.pieces.length) throw error; return speak(); })
       .catch((error) => {
+        // A sentence that is being heard already cannot begin again: it loses its end, and the next one is whole.
+        if (signal.aborted || next.start !== null) throw error;
+        next.pieces = [];
+        next.sound = 0;
+        return speak();
+      })
+      .then(() => { this.lost = 0; }, (error) => {
         if (signal.aborted) return;
+        const forGood = error instanceof SarvamError && (error.kind === "key" || error.kind === "credit");
+        if (!forGood && ++this.lost < 3) return;
         this.mute = true;
         this.on.voiceLost?.(error);
       })
@@ -249,5 +260,6 @@ export class Conductor {
   /** Try the voice again, for example after a new key was entered. */
   unmute() {
     this.mute = false;
+    this.lost = 0;
   }
 }

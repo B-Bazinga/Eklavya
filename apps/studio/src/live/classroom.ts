@@ -1,20 +1,20 @@
 import {
-  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, illustrate, languageOf, look, readDocument, readSkill, readStroke, searchWeb, textOf, toLanguage,
-  type Beat, type Box, type FoundPicture, type Language, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
+  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, outline, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
+  type Beat, type Box, type Cost, type FoundPicture, type Language, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
 } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
 import { frames } from "../ui/frames";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 import { Microphone } from "./microphone";
-import { fromFile, fromWeb } from "./photo";
+import { fromFile, fromWeb, smaller } from "./photo";
 import { desktop, settings } from "./settings";
 import { Speaker } from "./speaker";
-import { store, type Lesson, type LessonPicture, type PenStroke, type StoredBeat } from "./store";
+import { store, type Learner, type Lesson, type LessonPicture, type PenStroke, type StoredBeat } from "./store";
 import { StudyKit } from "./studykit";
 
 export type Section = { title: string; panel: number };
-export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "storage";
+export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "long" | "limit" | "storage";
 export type RoomState = {
   phase: "start" | "lesson";
   /** Which lesson is on the board. */
@@ -55,13 +55,13 @@ export class Classroom {
   readonly bulbul = new BulbulVoice(() => settings.route());
   readonly speaker = new Speaker(this.bulbul.rate);
   readonly conductor: Conductor;
-  readonly microphone = new Microphone((samples) => this.ears.hear(samples), () => { this.closeMicrophone(); this.set({ notice: "microphone" }); });
+  readonly microphone = new Microphone((samples) => { this.ears.hear(samples); this.cost?.heard(samples.length / 16000); }, () => { this.closeMicrophone(); this.set({ notice: "microphone" }); });
   readonly kit = new StudyKit(this);
   private ears = new Ears(() => settings.route(), {
     start: () => { this.stopReplay(); if (!this.tutor) this.set({ orb: "listening" }); this.tutor?.speechStarted(); },
     end: () => this.tutor?.speechEnded(),
     partial: (text) => this.heard(text),
-    final: (text, language) => { this.heard(text); if (text) void this.say(text, toLanguage(language)); else void this.tutor?.hear(""); },
+    final: (text, language) => { this.heard(text); if (text && !this.isEcho(text)) void this.say(text, toLanguage(language)); else void this.tutor?.hear(""); },
     trouble: (error) => { this.closeMicrophone(); this.trouble(error); },
   });
   tutor: Tutor | null = null;
@@ -70,7 +70,11 @@ export class Classroom {
   caption: Caption | null = null;
   view: BoardView | null = null;
   /** For the panel that developers can open: delays in milliseconds, and cost. */
-  readonly log = { firstWord: [] as number[], firstSound: [] as number[], rupees: 0 };
+  readonly log = { firstWord: [] as number[], firstSound: [] as number[] };
+  /** What the open lesson has cost. */
+  cost: Cost | null = null;
+  /** The last sentences of the teacher, to know them when they come back through the microphone. */
+  private recent: string[] = [];
   private listeners = new Set<() => void>();
   private layout: Layout | null = null;
   private svg: SVGSVGElement | null = null;
@@ -95,7 +99,7 @@ export class Classroom {
     const voice: Voice = {
       rate: this.bulbul.rate,
       speak: async (text, give, signal) => {
-        if (!this.replayed) return this.bulbul.speak(text, give, signal);
+        if (!this.replayed) { this.cost?.spoken(text); return this.bulbul.speak(text, give, signal); }
         const key = this.replayed.get(text);
         const sound = key ? await store.sound(key).catch(() => null) : null;
         if (sound?.length && !signal.aborted) give(sound);
@@ -181,15 +185,64 @@ export class Classroom {
     tutor.speechStarted();
     await this.describeDrawing();
     if (tutor !== this.tutor) return;
-    if (!this.state.language && spoken && spoken !== tutor.language && text.split(/\s+/).length > 3) {
-      this.bulbul.language = spoken;
-      tutor.useLanguage(spoken);
+    const to = this.state.language ? null : this.languageIn(text, spoken, tutor.language);
+    if (to) {
+      this.bulbul.language = to;
+      tutor.useLanguage(to);
+      if (this.lesson) {
+        this.lesson.language = to;
+        // Notes that are not written yet are written in the language of the lesson.
+        const follow = (l: Lesson) => { if (!l.kit.notes && !l.kit.cards) l.kit.language = to; };
+        follow(this.lesson);
+        void store.change(this.lesson.id, follow).catch(() => {});
+      }
     }
     await tutor.hear(text);
   }
 
-  private async begin(question: string, spoken: Language | null) {
-    const language = this.state.language ?? spoken ?? languageOf(question);
+  /** The language to go on in, when the student has changed it. One misheard sentence is no reason. */
+  private languageIn(text: string, spoken: Language | null, now: Language): Language | null {
+    const words = text.trim().split(/\s+/).length;
+    if (spoken) return spoken !== now && words > 3 && fits(spoken, text) ? spoken : null;
+    if (words < 3) return null;
+    if (isRomanHindi(text)) return now === "en-IN" ? "hi-IN" : null;
+    const written = languageOf(text);
+    return written !== "en-IN" && !fits(now, text) ? written : null;
+  }
+
+  /** The teacher's own words, heard through the loudspeaker. */
+  private isEcho(text: string) {
+    const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+    const heard = flat(text);
+    return this.conductor.busy && heard.split(" ").length > 3 && flat(this.recent.join(" ")).includes(heard);
+  }
+
+  private starting = "";
+  private async begin(text: string, spoken: Language | null) {
+    // Something said while the language of the first words is still being found out belongs to them.
+    const question = (this.starting = `${this.starting} ${text}`.trim());
+    this.set({ orb: "thinking" });
+    const [language, learner] = await Promise.all([
+      this.state.language ?? (spoken && fits(spoken, question) ? spoken : identify(settings.route(), question, AbortSignal.timeout(1500))),
+      store.learner().catch(() => ({ hard: [] })),
+    ]);
+    if (this.starting !== question) return;
+    this.starting = "";
+    this.open(question, language, learner);
+  }
+
+  /** Another subject gets a lesson of its own. The one before stays as it is. */
+  private async elsewhere(question: string) {
+    const from = this.lesson;
+    const language = this.state.language ?? (await identify(settings.route(), question, AbortSignal.timeout(1500)));
+    const learner = await store.learner().catch(() => ({ hard: [] }));
+    if (this.lesson !== from) return;
+    this.leave();
+    void this.speaker.unlock();
+    this.open(question, language, learner);
+  }
+
+  private open(question: string, language: Language, learner: Learner) {
     const now = Date.now();
     this.lesson = {
       id: crypto.randomUUID(), title: question, question, language, created: now, updated: now, seconds: 0, beats: [], sketches: {}, strokes: [], sources: [], pictures: {},
@@ -202,11 +255,10 @@ export class Classroom {
     this.images.clear();
     this.bulbul.pace = settings.pace;
     this.set({ phase: "lesson", id: this.lesson.id, title: question, complete: false, orb: "thinking" });
-    const learner = await store.learner().catch(() => ({ hard: [] }));
-    const hard = learner.hard.slice(-4).map((h) => h.what).join("; ");
-    if (!this.lesson) return;
+    // Only what has to do with this question: trouble with fractions says nothing about the Mughals.
+    const hard = find(learner.hard.map((h, i) => ({ id: String(i), source: h.what, text: `${h.what} ${h.lesson}` })), question, 3).map((h) => h.source).join("; ");
     this.talksAbout = this.material ? null : this.opening;
-    this.tutor = this.newTutor(language, hard ? `Found these questions hard before: ${hard}` : "");
+    this.tutor = this.newTutor(language, [settings.about, hard && `Found these questions hard before: ${hard}`].filter(Boolean).join("\n"));
     this.tutor.start(question);
   }
 
@@ -214,10 +266,9 @@ export class Classroom {
   private talksAbout: { name: string; ready: Promise<boolean> } | null = null;
 
   private newTutor(language: Language, student: string): Tutor {
-    const cost = costLimit(LIMIT);
+    const cost = (this.cost = costLimit(LIMIT));
     const hooks = new Hooks()
       .on("turn:after", ({ firstWord }) => { this.log.firstWord.push(Math.round(firstWord)); })
-      .on("usage", () => { queueMicrotask(() => { this.log.rupees = cost.spent; }); })
       .on("beat:spoken", () => this.saveSoon());
     cost.install(hooks);
     this.tools = {
@@ -227,6 +278,8 @@ export class Classroom {
     if (this.material) this.useMaterial(this.material);
     return new Tutor({
       route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, fromMaterial: !!this.material, opening: this.talksAbout,
+      outline: (most) => (this.material ? outline(this.material.pieces, most) : ""),
+      onSubject: (question) => void this.elsewhere(question),
       onPhase: (phase) => { if (!this.state.replaying) this.set({ orb: ORB[phase] }); },
       onPlan: (plan) => {
         if (this.lesson) Object.assign(this.lesson, { plan, title: plan.title || this.lesson.title });
@@ -241,7 +294,7 @@ export class Classroom {
         this.set({ version: this.state.version + 1 });
         this.saveSoon();
       },
-      onUnderstood: (question, score) => { if (score < 0.4) void this.remember(question); },
+      onUnderstood: (question, score) => void this.remember(question, score),
       onComplete: () => { this.set({ complete: true }); this.saveSoon(); this.kit.prepare(); if (this.state.following) this.view?.overview(); },
       onTrouble: (error) => this.trouble(error),
     });
@@ -255,7 +308,16 @@ export class Classroom {
     this.tutor?.rest();
   }
 
-  get canGoOn() { return !this.conductor.busy && !!this.tutor?.left.length; }
+  get canGoOn() { return !this.conductor.busy && !!(this.tutor?.left.length || this.tutor?.canRetry); }
+
+  /** The teacher asked something and waits for the answer. */
+  get isAsked() { return !this.conductor.busy && !!this.tutor?.isWaiting; }
+
+  /** The lesson costs more than planned, and the student wants it anyway. */
+  goOnAnyway() {
+    this.cost?.raise();
+    this.goOn();
+  }
 
   goOn() {
     void this.speaker.unlock();
@@ -371,12 +433,19 @@ export class Classroom {
     try {
       const plain = /\.(txt|md|markdown|csv)$/i.test(file.name) || file.type.startsWith("text/");
       if (!plain && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) return this.set({ notice: "file" }), false;
-      if (!plain && !desktop && file.size > 4_300_000) return this.set({ notice: "large" }), false;
       const language = this.state.language ?? this.tutor?.language ?? "en-IN";
-      const image = !plain && !/\.pdf$/i.test(name) ? await fromFile(file).catch(() => null) : null;
+      const pdf = /\.pdf$/i.test(file.name);
+      const image = !plain && !pdf ? await fromFile(file).catch(() => null) : null;
+      // The way to Sarvam on the website takes 4.4 MB at once.
+      const bytes = desktop ? 60e6 : 4_200_000;
+      const { parts, pages: all } = plain ? { parts: [], pages: 1 }
+        : pdf ? await partsOf(file, { pages: settings.mostPages, bytes, countable: !settings.hasOwnKey })
+        : { parts: [{ file: file.size > bytes ? await smaller(file).catch(() => file) : file, from: 1, pages: 1 }], pages: 1 };
+      if (abort.signal.aborted) return false;
+      if (parts.some((p) => p.file.size > bytes)) return this.set({ notice: "large" }), false;
       // A photo is put on the board, looked at, and read, if there is something to read.
       const [read, seen] = await Promise.all([
-        plain ? [{ page: 1, text: await file.text() }] : readDocument(settings.route(), file, name, language, abort.signal, show).catch((e) => { if (!image || (e instanceof SarvamError && e.kind !== "refused")) throw e; return []; }),
+        plain ? [{ page: 1, text: await file.text() }] : readParts(settings.route(), parts, parts[0]?.file === file || pdf ? name : "photo.jpg", language, abort.signal, show).catch((e) => { if (!image || (e instanceof SarvamError && e.kind !== "refused")) throw e; return []; }),
         image ? look(settings.route(), image.src, "", AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]), true).catch(() => "") : "",
       ]);
       if (abort.signal.aborted) return false;
@@ -395,6 +464,7 @@ export class Classroom {
       const material: Material = { id: crypto.randomUUID(), name, pages: read.length || 1, pieces, added: Date.now() };
       await store.saveMaterial(material).catch(() => this.set({ notice: "storage" }));
       this.useMaterial(material);
+      if (all > settings.mostPages) this.set({ notice: "long" });
       if (this.lesson) this.lesson.material = material.id;
       if (this.tutor && !this.talksAbout) this.tutor.note(`nothing, but added the document "${name}" with ${read.length || 1} pages. Use @material to look into it`);
       return true;
@@ -573,9 +643,12 @@ export class Classroom {
     return find(pieces, query, 3).map((p) => ({ title: p.source, url: "", text: p.text }));
   }
 
-  private async remember(what: string) {
-    const learner = await store.learner().catch(() => ({ hard: [] }));
-    learner.hard = [...learner.hard, { what, lesson: this.lesson?.title ?? "", at: Date.now() }].slice(-30);
+  /** Keeps what was hard, and forgets it when it was explained well. */
+  private async remember(what: string, score: number) {
+    if (score >= 0.4 && score < 0.75) return;
+    const lesson = this.lesson?.title ?? "";
+    const learner = await store.learner().catch(() => ({ hard: [] }) as Learner);
+    learner.hard = score < 0.4 ? [...learner.hard, { what, lesson, at: Date.now() }].slice(-30) : learner.hard.filter((h) => h.lesson !== lesson);
     await store.saveLearner(learner).catch(() => {});
   }
 
@@ -602,7 +675,7 @@ export class Classroom {
     this.bulbul.pace = settings.pace;
     this.set({ phase: "lesson", id, title: lesson.title, complete: true, orb: "listening", material: material ? { name: material.name, pages: material.pages } : null, version: this.state.version + 1 });
     this.restore(lesson.beats);
-    this.tutor = this.newTutor(lesson.language, "");
+    this.tutor = this.newTutor(lesson.language, settings.about);
     this.tutor.resume(lesson.question, lesson.memory, lesson.beats.flatMap((b) => b.marks), lesson.plan, lesson.left);
     this.set({ complete: !lesson.left.length });
     // At a size that can be read; the other boards are to the right.
@@ -660,7 +733,10 @@ export class Classroom {
     this.stopReplay();
     this.finishBeat();
     if (this.saving) void this.save();
-    this.kit.stop();
+    this.kit.refresh();
+    this.starting = "";
+    this.recent = [];
+    this.cost = null;
     this.tutor?.end();
     this.tutor = null;
     this.lesson = null;
@@ -685,7 +761,7 @@ export class Classroom {
     this.saving = undefined;
     const l = this.lesson;
     if (!l || !l.beats.length) return;
-    if (this.tutor) Object.assign(l, { memory: this.tutor.memory, left: this.tutor.left });
+    if (this.tutor) Object.assign(l, { memory: this.tutor.memory, left: this.tutor.left, question: this.tutor.about });
     l.updated = Date.now();
     void store.keep();
     await store.save(l).catch(() => this.set({ notice: "storage" }));
@@ -719,6 +795,7 @@ export class Classroom {
   private onBeat(beat: Beat, start: number) {
     if (beat.say) this.caption = { text: beat.say, start, end: start + 0.35 + beat.say.length * 0.066, by: "teacher" };
     if (this.state.replaying) return;
+    if (beat.say) this.recent = [...this.recent, beat.say].slice(-3);
     if (this.asked) {
       this.log.firstSound.push(Math.round(performance.now() - this.asked));
       this.asked = 0;

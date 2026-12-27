@@ -1,7 +1,7 @@
 import type { Notice as Kind } from "../live/classroom";
 import { settings } from "../live/settings";
 
-const TEXT: Record<Kind, string> = {
+const TEXT: Record<Exclude<Kind, "long">, string> = {
   key: "Sarvam did not accept the key. Check it, then ask again.",
   credit: "The Sarvam credit is used up. Add credit, then ask again.",
   demo: "The free lessons for today are used up. Add your own key to go on.",
@@ -11,14 +11,16 @@ const TEXT: Record<Kind, string> = {
   microphone: "I can't hear you. Allow the microphone for this page, or type.",
   voice: "The voice stopped working. The lesson goes on in writing.",
   file: "I can read PDFs, photos of pages, and text files.",
-  large: "On the website a file can have 4 MB. Use the Windows app for bigger ones, or bring only the chapter.",
+  large: "One page of this file is too large for the website. Use the Windows app, or bring a smaller scan.",
+  limit: "This lesson has used about ₹40 of credit, so I stopped to ask.",
   storage: "This lesson could not be stored. Your disk may be full.",
 };
 
-export function Notice({ kind, onKey }: { kind: Kind | null; onKey: () => void }) {
+export function Notice({ kind, onKey, onAnyway }: { kind: Kind | null; onKey: () => void; onAnyway?: () => void }) {
   return kind && (
     <p role="alert" className="max-w-[92vw] rounded-xl bg-ground px-3 py-1 text-center text-[17px] text-sindoor">
-      {kind === "key" && !settings.hasOwnKey ? "Eklavya needs a key from Sarvam before it can teach." : TEXT[kind]}{" "}
+      {kind === "key" && !settings.hasOwnKey ? "Eklavya needs a key from Sarvam before it can teach." : kind === "long" ? `I read the first ${settings.mostPages} pages. For the rest, bring the chapter you need.` : TEXT[kind]}{" "}
+      {kind === "limit" && onAnyway && <button type="button" onClick={onAnyway} className="border-b-[1.5px] border-sindoor font-medium">Go on anyway</button>}
       {(kind === "key" || kind === "demo" || kind === "credit") && <button type="button" onClick={onKey} className="border-b-[1.5px] border-sindoor font-medium">Open settings</button>}
     </p>
   );

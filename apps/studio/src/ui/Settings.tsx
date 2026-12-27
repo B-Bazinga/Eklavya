@@ -64,32 +64,40 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
 function Key({ room }: { room: Classroom }) {
   const [own, setOwn] = useState(settings.hasOwnKey);
   const [failed, setFailed] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<"asking" | "good" | "wrong" | "empty" | "unsure" | null>(null);
   const save = async (form: HTMLFormElement) => {
     const key = String(new FormData(form).get("key") ?? "");
     if (!key.trim()) return;
+    setSaved("asking");
     await settings.setKey(key);
     form.reset();
     setOwn(settings.hasOwnKey);
     setFailed(!settings.hasOwnKey);
-    setSaved(settings.hasOwnKey);
     room.bulbul.close();
     room.set({ notice: null });
+    if (!settings.hasOwnKey) return setSaved(null);
+    // A mistake shows here, and not in the middle of the first question.
+    const trouble = await settings.check();
+    setSaved(!trouble ? "good" : trouble === "key" ? "wrong" : trouble === "credit" ? "empty" : "unsure");
   };
   return (
     <>
       <p className="mt-3 max-w-[36em] text-ink-2">
-        {own ? `Your own key is in use. ${desktop ? "Windows keeps it encrypted on this computer." : "It is kept in this browser and sent only to Sarvam."}`
+        {own ? `Your own key is in use. ${desktop ? "Windows keeps it encrypted on this computer." : "It is kept in this browser. Lessons go straight from here to Sarvam. Only files take the way through our server, because Sarvam accepts them in no other way from a website; nothing of them is kept there."}`
           : `${desktop ? "Eklavya needs a key from Sarvam to teach." : "Without a key you have a few free lessons a day."} Sarvam gives you a key with some free credit.`}
       </p>
       <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(e.currentTarget); }}>
-        <input name="key" type="password" autoComplete="off" spellCheck={false} aria-label="Sarvam key" placeholder={own ? "Replace the key" : "Paste your key"} onChange={() => setSaved(false)} className={field} />
+        <input name="key" type="password" autoComplete="off" spellCheck={false} aria-label="Sarvam key" placeholder={own ? "Replace the key" : "Paste your key"} onChange={() => setSaved(null)} className={field} />
         <button type="submit" className={`${pill} !h-12`}>Save</button>
       </form>
       {failed && <p role="alert" className="mt-3 text-sindoor">Windows could not store the key.</p>}
-      {saved && <p role="status" className="mt-3 flex items-center gap-2"><Icon icon={Tick02Icon} size={20} />Saved. Ask your first question.</p>}
+      {saved === "asking" && <p role="status" className="mt-3 text-ink-2">Trying the key</p>}
+      {saved === "good" && <p role="status" className="mt-3 flex items-center gap-2"><Icon icon={Tick02Icon} size={20} />The key works. Ask your first question.</p>}
+      {saved === "wrong" && <p role="alert" className="mt-3 text-sindoor">Sarvam does not accept this key. Copy it once more, from its beginning to its end.</p>}
+      {saved === "empty" && <p role="alert" className="mt-3 text-sindoor">The key is right, but there is no credit left on it.</p>}
+      {saved === "unsure" && <p role="status" className="mt-3 text-ink-2">Saved. Sarvam did not answer just now, so the key was not tried.</p>}
       <p className="mt-5 flex gap-6">
-        {own ? <button type="button" className={quiet} onClick={() => void settings.setKey("").then(() => { setOwn(false); setSaved(false); room.bulbul.close(); })}>Remove the key</button>
+        {own ? <button type="button" className={quiet} onClick={() => void settings.setKey("").then(() => { setOwn(false); setSaved(null); room.bulbul.close(); })}>Remove the key</button>
           : <a href="https://indus.sarvam.ai" target="_blank" rel="noreferrer" className="border-b-[1.5px] border-line font-medium hover:border-peacock">Get a key</a>}
       </p>
     </>
@@ -101,6 +109,8 @@ function Teacher({ room }: { room: Classroom }) {
   const [pictures, setPictures] = useState(settings.pictures);
   return (
     <div className="mt-1">
+      <label className="block border-b-[1.5px] border-line py-6"><span className="font-medium">About you</span><span className="block text-[16px] leading-[1.5] text-ink-2">Your class, your exam, what you like. The next lesson is made for that.</span>
+        <input defaultValue={settings.about} maxLength={240} placeholder="Class 10, CBSE. I like cricket." onChange={(e) => settings.setAbout(e.target.value)} className={`${field} mt-3 w-full`} /></label>
       <Row name="Language" note="By itself the teacher answers in the language you ask in.">
         <span className="relative flex w-fit items-center"><select aria-label="Language" value={room.state.language ?? ""} onChange={(e) => room.setLanguage((e.target.value || null) as Language | null)} className={`${pill} appearance-none bg-raised !pr-11`}>
           <option value="">As you ask</option>
@@ -150,6 +160,30 @@ function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
   const [learner, setLearner] = useState<Learner>({ hard: [] });
   const [used, setUsed] = useState("");
   const [asking, setAsking] = useState(false);
+  const [moved, setMoved] = useState("");
+  const taken = useRef<HTMLInputElement>(null);
+  const take = async () => {
+    setMoved("Packing everything");
+    try {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await store.backup());
+      a.download = `Eklavya ${new Date().toISOString().slice(0, 10)}.eklavya`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      setMoved("");
+    } catch { setMoved("That did not work. The lessons may be too many for one file."); }
+  };
+  const bring = async (file: File | undefined) => {
+    if (!file) return;
+    setMoved("Unpacking");
+    try {
+      const n = await store.restore(file);
+      setMoved(n ? `${n} ${n === 1 ? "lesson is" : "lessons are"} here now.` : "Everything in this file was here already.");
+      void store.learner().then(setLearner);
+      count();
+      onChanged();
+    } catch { setMoved("This is not a file that Eklavya made."); }
+  };
   const count = () => void navigator.storage?.estimate?.().then(({ usage = 0 }) => setUsed(usage > 1e6 ? `${Math.round(usage / 1e6)} MB` : "less than 1 MB"));
   useEffect(() => { void store.learner().then(setLearner, () => {}); count(); }, []);
   const forget = (l: Learner) => { setLearner(l); void store.saveLearner(l).then(onChanged); };
@@ -163,11 +197,16 @@ function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
           <ul className="mt-2">{learner.hard.map((h) => <li key={h.at} className="flex items-center gap-1 border-b-[1.5px] border-line text-[16px]"><span className="flex-1 py-2.5 leading-[1.45]">{h.what}</span><IconButton icon={Cancel01Icon} label="Forget this" onClick={() => forget({ hard: learner.hard.filter((x) => x !== h) })} /></li>)}</ul>
         </>
       ) : <p className="text-ink-2">Nothing yet.</p>}
+      <h4 className="mt-8 text-[19px] font-semibold">Take it with you</h4>
+      <p className="max-w-[36em] text-ink-2">One file with all lessons, voices, books and cards, for another computer or the Windows app. Your keys are not in it.</p>
+      <p className="mt-3 flex flex-wrap gap-2"><button type="button" className={pill} onClick={() => void take()}>Save to a file</button><button type="button" className={pill} onClick={() => taken.current?.click()}>Bring a file</button></p>
+      <input ref={taken} type="file" accept=".eklavya" hidden aria-hidden onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ""; }} />
+      {moved && <p role="status" className="mt-3">{moved}</p>}
       <h4 className="mt-8 text-[19px] font-semibold">Start from nothing</h4>
       {asking ? (
         <div className="mt-1 flex flex-wrap items-center gap-x-6"><p className="w-full">All lessons, books, cards and voices are deleted from this device. This cannot be undone.</p>
           <button type="button" autoFocus className="h-11 font-medium" onClick={() => setAsking(false)}>Keep them</button>
-          <button type="button" className="h-11 font-medium text-sindoor" onClick={() => { room.leave(); void store.removeAll().then(() => { setAsking(false); setLearner({ hard: [] }); count(); onChanged(); }); }}>Delete everything</button></div>
+          <button type="button" className="h-11 font-medium text-sindoor" onClick={() => { room.leave(); room.kit.stop(); void store.removeAll().then(() => { setAsking(false); setLearner({ hard: [] }); count(); onChanged(); }); }}>Delete everything</button></div>
       ) : <button type="button" className={`${quiet} mt-1`} onClick={() => setAsking(true)}>Delete everything on this device</button>}
     </>
   );

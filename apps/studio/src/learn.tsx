@@ -258,7 +258,7 @@ function App() {
           {started && <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-[74%] bg-linear-to-t from-ground from-45% to-transparent transition-opacity duration-300 ${heard ? "" : "opacity-0"}`} />}
           {started && (
             <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 max-sm:bottom-2 [&>*]:pointer-events-auto">
-              <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} />
+              <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} onAnyway={() => room.goOnAnyway()} />
               <Caption room={room} />
               {pen && (
                 <div role="toolbar" aria-label="Pen" className="flex items-center gap-1 rounded-full border-[1.5px] border-line bg-raised px-1.5">
@@ -278,9 +278,10 @@ function App() {
                 </div>
               )}
               {!adding && type}
-              {!type && !pen && !adding && !chosen && !heard && (state.replaying ? <button type="button" className={pill} onClick={() => room.stopReplay()}>Stop the replay</button> : quiet && (room.canGoOn || state.complete) && (
-                <div className="flex gap-2">
-                  {room.canGoOn && <button type="button" className={pill} onClick={() => room.goOn()}>Go on with the lesson</button>}
+              {!type && !pen && !adding && !chosen && !heard && (state.replaying ? <button type="button" className={pill} onClick={() => room.stopReplay()}>Stop the replay</button> : quiet && (room.canGoOn || state.complete || (room.isAsked && !state.microphone)) && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {room.isAsked && !state.microphone && <button type="button" className={`${pill} gap-2`} onClick={() => void room.toggleMicrophone()}><Icon icon={Mic01Icon} size={19} />Answer</button>}
+                  {room.canGoOn && state.notice !== "limit" && <button type="button" className={pill} onClick={() => room.goOn()}>{room.tutor?.canRetry ? "Try again" : "Go on with the lesson"}</button>}
                   {state.complete && <button type="button" className={pill} onClick={() => room.replay(0)}>Play it again</button>}
                   {state.complete && !drawer && <button type="button" className={pill} onClick={() => setDrawer(true)}>Study kit</button>}
                 </div>

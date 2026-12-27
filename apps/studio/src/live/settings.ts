@@ -1,4 +1,4 @@
-import { DIRECT, type Route } from "@eklavya/engine";
+import { DIRECT, SarvamError, post, type Route, type SarvamTrouble as Trouble } from "@eklavya/engine";
 import { desktop } from "./desktop";
 
 export { desktop };
@@ -18,6 +18,18 @@ export const settings = {
     else if (k) localStorage.setItem(KEY, k);
     else localStorage.removeItem(KEY);
   },
+  /** Asks Sarvam something very small. Answers with what is wrong, or null. */
+  async check(): Promise<Trouble | null> {
+    try { await post(this.route(), "/text-lid", { input: "Namaste" }, AbortSignal.timeout(8000)); return null; }
+    catch (e) { return e instanceof SarvamError ? e.kind : "network"; }
+  },
+  /** A longer document is read up to here: every page costs half a rupee, and the free demo has 30 a day. */
+  get mostPages() { return this.hasOwnKey ? 100 : 20; },
+
+  /** What the student wrote about themselves: class, exam, interests. */
+  get about() { return localStorage.getItem("about") ?? ""; },
+  setAbout(text: string) { const t = text.trim().slice(0, 240); t ? localStorage.setItem("about", t) : localStorage.removeItem("about"); },
+
   get exaKey() { return localStorage.getItem(EXA) || undefined; },
   setExaKey(key: string) { key.trim() ? localStorage.setItem(EXA, key.trim()) : localStorage.removeItem(EXA); },
 

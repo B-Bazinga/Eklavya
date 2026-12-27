@@ -11,8 +11,8 @@ Say what you want to understand. Eklavya talks, draws on the board as it talks, 
 - **Have a conversation, not a lecture.** The teacher gives you the core of the matter first, asks what you need, and goes on from your answer.
 - **Ask by voice or by typing**, in English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia. Mixing two languages is fine.
 - **Interrupt.** The voice stops, the pen stops. You get your answer on the same board, and the lesson goes on from where it was.
-- **See the real thing.** When a drawing is not enough, a free picture goes on the board, with its maker.
-- **Make the board yours.** Add pictures from the web or your device, or have something drawn for you. Move, resize or remove any of them.
+- **See the real thing.** A free picture from the web goes on the board, with its maker, or an isometric figure is built for exactly your question.
+- **Make the board yours.** Add pictures from the web or your device, or have a figure built for you. Move, resize or remove any of them.
 - **Draw on the board yourself.** Circle something and ask "what is this?"
 - **Bring your own book.** Drop in a PDF, a photo of a page or a text file and say "teach me this". The talk starts while the pages are still being read, up to 100 of them.
 - **Look things up.** For recent facts the teacher searches the web and lists its sources.
@@ -20,7 +20,7 @@ Say what you want to understand. Eklavya talks, draws on the board as it talks, 
   - **Cards** with pictures, gaps, and drawings from your board where one word is covered. They come back before you forget them.
   - **A quiz** against the clock, with choices, true or false, and steps to put in order. A wrong answer is explained at once.
   - **A podcast** for two voices. Read along word by word, and jump to any line.
-  - **Notes** with the drawings in place.
+  - **Notes** with the drawings in place, and every part written out in full: derivations, worked examples, practice questions.
 - **Find everything again.** Your library keeps every lesson, note, card, quiz, podcast, drawing and book on your device. Replay a lesson, go on where you stopped, or practise the cards that are waiting.
 
 ![The library with its shelves](docs/screens/app-library.webp)
@@ -73,11 +73,10 @@ The teacher model does not write an answer that is then read out. It writes a sc
 | Sarvam model | Its part |
 |---|---|
 | Saaras V4 | Hears you, and hears when you interrupt |
-| Sarvam 105B Conversations | Teaches: speaks and draws |
-| Sarvam 105B | Plans the lesson, writes notes, cards, quiz and podcast |
+| Sarvam 105B Conversations | Teaches: speaks and draws. Plans the lesson, writes notes, cards, quiz and podcast |
 | Sarvam Prism | Decides in a moment: a question, or just "hmm"? |
 | Bulbul V4 Flash | Speaks |
-| GLM 5.3 and GLM 5.3 Flash on Sarvam | Draw detailed figures and the pictures you ask for, look at your drawings and choose pictures |
+| GLM 5.3 Flash on Sarvam | Builds figures, checks solutions, looks at your drawings and chooses pictures |
 | EmbeddingGemma 2 on Sarvam | Finds the right place in your book |
 | Document AI | Reads PDFs, scans and photos |
 | Sarvam Translate | Translates your notes |
@@ -89,3 +88,7 @@ More: [what it should do](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [d
 Eklavya, in the Mahabharata, wanted to master the bow. So he shaped a teacher out of clay, stood it in the forest and practised in front of it every day, until few archers could match him. This project is for everyone who learns like that. Only this teacher answers.
 
 Built for the Sarvam Year-End Hackathon. [MIT license](LICENSE).
+
+## Thanks
+
+The isometric figures follow the approach of [Anatomy](https://github.com/wheresryan22/anatomy) by Ryan, MIT licence.

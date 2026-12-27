@@ -23,7 +23,7 @@ flowchart LR
 
 ## 2. The harness runs beside the student
 
-The harness is a TypeScript package with no server of its own. It runs inside the page, in the desktop app and in the browser alike, and talks to Sarvam directly.
+The harness is a TypeScript package. It runs inside the page, in the desktop app and in the browser alike, and talks to Sarvam over the shortest way there is.
 
 | | Desktop app | Website, own key | Website, free demo |
 |---|---|---|---|
@@ -33,6 +33,17 @@ The harness is a TypeScript package with no server of its own. It runs inside th
 | Extra network hop | none | none | one |
 
 **Why:** the usual design puts an agent server between student and models. Every sentence then crosses the network twice more, and the server has to hold one live session per student. Here the only thing on the network is the model itself.
+
+**What a server would be good for, and who does it here:**
+
+| Job | Windows app | Website |
+|---|---|---|
+| Keep the key away from the page | the Rust program | the gateway, for the free demo |
+| Count what is used and warn in time | meter on every call (`meter.ts`), Settings > Usage | the same, and the gateway counts each visitor and all visitors of a day |
+| Go on after a mistake of a service | fallback model, repeated calls, "Try again" | the same |
+| A record of what happened | `eklavya.log`, written by the Rust program | the last 2,000 lines in the page |
+| Keep lessons | IndexedDB, and a backup file | the same |
+| One student on several devices | not yet: this is the one thing that needs a server with accounts | not yet |
 
 Checked on 26 December: the chat API answers cross-origin requests, both speech sockets accept the key as a WebSocket subprotocol, and Vercel Functions serve WebSockets. Document AI does not send cross-origin headers, so on the website documents go through the gateway even with an own key. That way takes 4.4 MB at once, so larger PDFs are cut into parts first (section 7).
 
@@ -60,7 +71,7 @@ Why not JSON tool calls? They can only be used when the closing bracket arrives,
 |---|---|
 | Structure | `panel`, `heading`, `note`, `bullet`, `math`, `code`, `table`/`row`, `divider` |
 | Diagram | `diagram`, `node`, `edge` |
-| Special | `plot`, `timeline`/`event`, `cycle`/`step`, `sketch`, `picture` |
+| Special | `plot`, `timeline`/`event`, `cycle`/`step`, `figure`, `picture`, `write` |
 | Pointing | `circle`, `underline`, `highlight`, `strike`, `arrow`, `point` |
 | Teaching | `ask` (ends the turn and listens) |
 | Tools | `search`, `material`, `recall` |
@@ -116,7 +127,7 @@ flowchart TB
   Skills[(Skills)] --> Planner --> Teacher
   Lookup --> Planner
   Teacher -- "@search, @material, @recall" --> Lookup --> Teacher
-  Teacher -- "@sketch" --> Illustrator --> Board
+  Teacher -- "@figure" --> Illustrator --> Board
   Teacher -- "@picture" --> Pictures[Finds a free picture and looks at it] --> Board
   Pictures -- nothing fits --> Illustrator
   Eyes --> Teacher
@@ -129,14 +140,21 @@ flowchart TB
 | Agent | Model | Does | File |
 |---|---|---|---|
 | Teacher | `sarvam-105b-conversations` | Speaks and draws | `teacher.ts` |
-| Planner | `sarvam-105b` | Goal, sections, likely misunderstandings, which skill fits | `planner.ts` |
-| Illustrator | `glm5.3` | Turns "cross-section of a heart, labelled" into strokes | `illustrator.ts` |
+| Planner | `sarvam-105b-conversations` | Goal, sections, likely misunderstandings, which skill fits | `planner.ts` |
+| Figure builder | `glm5.3-flash` | Says which solid parts stand where; `board/iso.ts` draws them | `illustrator.ts` |
 | Eyes | `glm5.3-flash` | Says what the student drew, circled or brought | `look.ts` |
 | Pictures | `glm5.3-flash` | Takes the one of four found pictures that fits, or none | `pictures.ts` |
 | Judge | `sarvam-prism` | Interruption or "hmm"? Web search needed? Answer right? | `tutor.ts` |
-| Study kit | `sarvam-105b`, `bulbul:v4-flash` | Notes, cards, quiz, and a podcast for two voices | `kit.ts` |
+| Solver | `glm5.3-flash`, thinking | Solves the student's exercise a second time, without seeing the first solution | `planner.ts` |
+| Study kit | `sarvam-105b-conversations`, `bulbul:v4-flash` | Notes, cards, quiz, and a podcast for two voices | `kit.ts` |
 
-**Pictures.** `@picture` keeps its place on the board at once and the search runs beside the lesson: main pictures of Wikipedia articles, then Wikimedia Commons, only with a free licence. A search alone would also bring wrong or unsuitable ones, so a model with eyes looks at small copies and may refuse them all. If none is left, or pictures are turned off, the illustrator draws the thing into the same place. The image is stored with the lesson and shown with its maker.
+**Pictures.** `@picture` keeps its place on the board at once and the search runs beside the lesson: main pictures of Wikipedia articles, then Wikimedia Commons, only with a free licence. A search alone would also bring wrong or unsuitable ones, so a model with eyes looks at small copies and may refuse them all. If none is left, or pictures are turned off, a figure is built in the same place. The image is stored with the lesson and shown with its maker.
+
+**Figures.** Models draw badly with free lines: a heart came out like a beetle, and arrows on a slope pointed the wrong way. They are good at saying what stands where. So `@figure` asks for a list of solid parts (box, cylinder, pipe, wheel, tree, battery and more) with place, size, tone and name, and `board/iso.ts` makes the picture: one isometric camera, three tones on every solid, painted from back to front, names in two columns. It takes 2 to 4 seconds. The approach comes from [Anatomy](https://github.com/wheresryan22/anatomy) by Ryan (MIT). Bodies, animals and places are always real pictures. No model on Sarvam generates images.
+
+**How much is said.** Nothing in the design limits the length of an answer. The rule "one line, one thing" is about the form, so that voice and pen can start at once. The student chooses the depth (short, normal, thorough; thorough is set). `@write` puts whole passages on the board, and after a lesson `makeDetails` writes every section out in full, with derivations, worked examples, tables and practice questions.
+
+**Answers in a fixed shape.** Sarvam's JSON mode gets stuck printing blanks until the allowance is used up, in about two of three long plans. So the shape is described in words, and `sarvam/shape.ts` repairs and checks what comes back. If it cannot be used, `glm5.3-flash` is asked. Measured with the real API: 16 of 16 plans whole.
 
 **No dead air.** The teacher opens the lesson at once from its own knowledge while the planner works. Each following section is requested while the previous one is still being spoken.
 
@@ -184,17 +202,18 @@ The study kit is written only through `store.change`, in one transaction, so a p
 
 One function on Vercel, `api/gateway.ts`, serves `/api/sarvam/*`: the allowed HTTP calls and both speech sockets. It accepts only known endpoints and models, caps the length of answers, and keeps no content. A signed cookie holds what a visitor has used that day. When the allowance is used up, the page asks for an own key. The allowance is soft, because a determined person can delete the cookie, so the hard limit is the prepaid balance of the demo key. That key must be used for nothing else.
 
-Two limits remain. Without a shared store there is no limit for all visitors of a day together. And Sarvam's limits per minute belong to the key (60 calls to 105B, 150 sentences of voice), so the demo serves a few students at the same moment. Everybody with an own key is untouched by both.
+All visitors of a day together have a limit too, counted by each running instance of the function, so it is approximate. Sarvam's limits per minute belong to the key (60 calls to 105B, 150 sentences of voice), so the demo serves a few students at the same moment. Everybody with an own key is untouched by this.
 
 | Variable | Meaning |
 |---|---|
 | `SARVAM_API_KEY` | The demo key |
 | `GATEWAY_SECRET` | Signs the cookie; any long random text |
 | `DAILY_RUPEES` | Allowance per visitor and day, 30 if not set |
+| `DAILY_RUPEES_TOGETHER` | Allowance for all visitors of a day, 300 if not set |
 
 ## 11. The Windows app
 
-A small Rust program (Tauri 2) shows the same built page in WebView2, the browser engine that belongs to Windows. All connections to Sarvam are made in Rust: `call`, `upload` and `socket` in `src/wire.rs` accept only known paths and add the key there. The key is kept in the Windows Credential Manager. The page can ask whether there is a key or set a new one, and cannot read it.
+A small Rust program (Tauri 2) shows the same built page in WebView2, the browser engine that belongs to Windows. All connections to Sarvam are made in Rust: `call`, `upload` and `socket` in `src/wire.rs` accept only known paths and add the key there. The key is kept in the Windows Credential Manager. The page can ask whether there is a key or set a new one, and cannot read it. The program also writes the log, one JSON line for every call with its time and price, every turn and every trouble. It never contains the key. It stays on the computer, starts anew at 4 MB, and is deleted with "Delete everything".
 
 **Why Rust:** Sarvam has official SDKs for Python and JavaScript, none for Rust or Go. None is needed in the shell, because the harness stays in TypeScript inside the page and the shell only carries bytes. Go (Wails) would use the same WebView2 and add a garbage-collected runtime. Bun (Electrobun) would bring a second JavaScript runtime.
 

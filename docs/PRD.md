@@ -89,9 +89,8 @@ These are targets. The README will state the measured numbers, whatever they are
 | Product | Job in Eklavya |
 |---|---|
 | Saaras v4, realtime | Hears the student, finds the end of the sentence, notices interruptions |
-| Sarvam 105B Conversations | The teacher: speaks and draws live |
-| Sarvam 105B | Lesson planning, notes, flashcards, podcast script |
-| Token Factory (GLM 5.3, GLM 5.3 Flash, EmbeddingGemma 2) | Detailed illustrations, reading images, searching uploaded material |
+| Sarvam 105B Conversations | The teacher: speaks and draws live. Also lesson planning, notes, flashcards, quiz, podcast script |
+| Token Factory (GLM 5.3 Flash, EmbeddingGemma 2) | Isometric figures, checking solutions, reading images, searching uploaded material |
 | Sarvam Prism | Fast decisions with a probability: is this an interruption or just "hmm"? does this need a web search? did the student understand? |
 | Bulbul v4 Flash | The teacher's voice, and the two podcast hosts |
 | Document AI | Reads uploaded PDFs, scans and photos of pages |

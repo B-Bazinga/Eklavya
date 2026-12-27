@@ -88,6 +88,16 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 38 | Long books in parts, Hindi in Latin letters | 47 pages read in parts, "samajh nahi aata" answered in Hindi | Done, against the stand-in |
 | 39 | Study kit that follows the lesson, backup file, key tried on saving | Checked in the browser | Done |
 
+## First lessons with the real models, 27 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 40 | Depth: long answers, passages on the board, notes written out in full | A lesson on the quadratic formula and its notes hold every step | Done, with the real API |
+| 41 | Usage in the settings, log, limit for all visitors | Counts real calls, warns below ₹10 | Done |
+| 42 | Dependable plans and kits without Sarvam's JSON mode | 16 of 16 plans whole | Done, with the real API |
+| 43 | Isometric figures instead of free drawings, better picture search | A dam, a water cycle, a distillation, a heart from Wikimedia | Done, with the real API |
+| 44 | Live lesson by the user in the installed app | Watched and logged | Next |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

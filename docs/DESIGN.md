@@ -133,7 +133,7 @@ Short, warm, no exclamation marks. The teacher is "the teacher", never "AI assis
 
 One idea: show the teacher at work, once and properly.
 
-1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL, one dot for each point of the screen). Only the peacock has colour, the leaves move a little, and a feather's eye of colour follows the pointer. "Powered by Sarvam" stands under the buttons, as words only. All of it begins on one line, the T of the headline included.
+1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL, one dot for each point of the screen). Only the peacock has colour, the leaves move a little, and a feather's eye of colour follows the pointer. The landscape runs on behind the headline and fades only around the small line below it. All of it begins on one line, the T of the headline included.
 2. **A teacher that draws while it talks**: the application itself in a window, running in a loop with a pointer of its own: ask, interrupt, bring your page, keep it. In the second the visitor can interrupt too.
 3. **No question is too small to ask**: under the pointer the letters run through all eleven scripts and settle in the next language.
 4. **What you learn stays with you**: cards, quiz, podcast and notes, each the real part of the app and ready to try.

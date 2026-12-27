@@ -23,23 +23,18 @@ const ASKED = [
   ["Do I need a microphone?", "No. You can type every question and read every sentence. Talking is only quicker."],
 ] as const;
 
-/** Begins where the words in the buttons above it begin. */
-const Powered = () => (
-  <a href="https://www.sarvam.ai" className="inline-flex h-13 items-center px-7 text-[17px] text-ink-2 transition-colors duration-150 hover:text-ink">Powered by Sarvam</a>
-);
-
 function Hero() {
   const text = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
   return (
     <section className="relative h-[calc(100svh-10.5rem)] max-h-[1060px] min-h-[600px] overflow-hidden max-sm:min-h-[740px]">
-      <Valley clear={text} />
+      <Valley text={text} clear={line} />
       <div className={`${wide} relative pt-[clamp(16px,6svh,84px)]`}>
         <div ref={text} className="w-fit">
           {/* The T begins a little inside its box; the margin puts it on the same line as everything below. */}
           <h1 className="-ml-[0.032em] font-display text-[clamp(56px,min(9.8vw,17svh),164px)] leading-[0.9] tracking-[-0.015em]">Teach<br />yourself<br />anything</h1>
-          <p className="mt-[clamp(20px,2.4vw,34px)] text-[clamp(20px,1.7vw,24px)] leading-[1.4]">Ask. It talks, and draws while you listen.</p>
+          <p ref={line} className="mt-[clamp(20px,2.4vw,34px)] w-fit text-[clamp(20px,1.7vw,24px)] leading-[1.4]">Ask. It talks, and draws while you listen.</p>
           <div className="mt-7 flex flex-wrap items-center gap-3"><Download className={strong} /></div>
-          <div className="mt-3"><Powered /></div>
         </div>
       </div>
     </section>

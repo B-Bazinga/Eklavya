@@ -10,7 +10,7 @@ const vertex = "attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}";
  * only the bird has colour. Around the pointer everything gets some.
  *
  * R size, S place and size of the painting in pixels, c cell, m pointer, q the
- * text that must stay readable (left, top, right, bottom), a how much is printed.
+ * small line that must stay readable (left, top, right, bottom), a how much is printed.
  */
 const fragment = /* glsl */ `precision highp float;uniform vec2 R,m;uniform vec4 S,q;uniform float c,t,a,near,px;uniform vec3 ink;uniform sampler2D pic;
 float b2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
@@ -23,8 +23,8 @@ u.x+=leaves*.0032*sin(t*1.1+u.y*22.+u.x*9.)+smoothstep(.62,.8,u.y)*smoothstep(.5
 u.y+=leaves*.0022*sin(t*1.5+u.x*31.);
 vec3 s=texture2D(pic,clamp(u,.002,.998)).rgb;float bird=smoothstep(.35,.65,s.g);
 float d=1.-s.r;d=mix(smoothstep(.10,1.06,d),smoothstep(.14,.92,d),bird);
-d*=smoothstep(0.,.10,u.y);
-vec2 o=max(max(q.xy-p,p-q.zw),0.);d*=smoothstep(0.,1.,length(o)/(px*62.));
+d*=smoothstep(0.,S.y>1.?.32:.10,u.y);
+vec2 o=max(max(q.xy-p,p-q.zw),0.);d*=smoothstep(0.,1.,length(o)/(px*46.));
 vec2 e=(u-vec2(.62,.55))*vec2(1.7,1.);d*=smoothstep(0.,.5,a*2.1-length(e));
 float r=length(p-m)/(px*108.);float eye=near*smoothstep(1.,.7,r);
 d=mix(d,min(1.,d*1.15+.03),eye);
@@ -35,8 +35,8 @@ plume=mix(plume,vec3(.16,.13,.58),smoothstep(.16,.24,along)*smoothstep(.74,.9,d)
 vec3 k=mix(ink,ring(r),eye*(1.-bird));k=mix(k,plume,bird);
 float bright=step(.5,ink.r);gl_FragColor=vec4(mix(k,k*1.35+.12,bright*max(bird,eye)),1.);}`;
 
-/** The first thing one sees. `clear` is the text over it, around which the print fades. */
-export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
+/** The first thing one sees. The scene runs on behind the headline. `text` is everything over it, `clear` the small line, around which the print fades. */
+export function Valley({ text: over, clear }: { text: RefObject<HTMLElement | null>; clear: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const night = useNight();
   const dark = useRef(night);
@@ -76,7 +76,8 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
       if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
       // As wide as the window or as high, but never so large that only a part of the bird is left.
       const box = canvas.getBoundingClientRect();
-      const text = clear.current?.getBoundingClientRect();
+      const text = over.current?.getBoundingClientRect();
+      const line = clear.current?.getBoundingClientRect();
       // Where the text is above the scene, the head of the bird stays below it.
       const below = W < 1024 && text ? ((H - (text.bottom - box.top)) / 0.7) * 1.778 : Infinity;
       const wide = Math.max(W, Math.min(H * 1.778, W * 2.15, below));
@@ -98,7 +99,7 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
       gl.uniform1f(u.a, calm ? 2 : time / 1.7);
       gl.uniform2f(u.m, eye.x * ratio, eye.y * ratio);
       gl.uniform1f(u.near, calm ? 0 : eye.near);
-      gl.uniform4f(u.q, ...(text ? [text.left - box.left, text.top - box.top, text.right - box.left, text.bottom - box.top].map((n) => n * ratio) : [0, 0, 0, 0]) as [number, number, number, number]);
+      gl.uniform4f(u.q, ...(line ? [line.left - box.left, line.top - box.top, line.right - box.left, line.bottom - box.top].map((n) => n * ratio) : [0, 0, 0, 0]) as [number, number, number, number]);
       gl.uniform3f(u.ink, ...(dark.current ? [0.9, 0.95, 0.93] : [0.078, 0.125, 0.114]) as [number, number, number]);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -129,6 +130,6 @@ export function Valley({ clear }: { clear: RefObject<HTMLElement | null> }) {
     };
     addEventListener("pointermove", move);
     return () => { stop(); see.disconnect(); size.disconnect(); removeEventListener("pointermove", move); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
-  }, [clear]);
+  }, [over, clear]);
   return <canvas ref={ref} role="img" aria-label="A peacock on a rock under a banyan tree, beside a river with lotus flowers, printed in dots of ink" className="absolute inset-0 size-full" />;
 }

@@ -166,6 +166,9 @@ export class ChalkReader {
     }
   }
 
+  /** The line before asked for a picture. */
+  private described = false;
+
   private line(raw: string): Line[] {
     if (this.code) {
       if (/^\s*(```|@end\b)/.test(raw)) return this.closeCode();
@@ -179,8 +182,12 @@ export class ChalkReader {
     const text = raw.trim();
     if (!text || /^```/.test(text)) return [];
     if (/^@\s*(panel|diagram|table)\b/.test(text)) this.growing = false;
-    if (text.startsWith(">")) return this.say(text.slice(1));
+    const described = this.described;
+    if (text.startsWith(">")) { this.described = false; return described && /^>\s*an?\b.*\blabel+ed\b/i.test(text) ? [] : this.say(text.slice(1)); }
+    this.described = /^@\s*(figure|sketch|picture)\b/.test(text);
     if (text.startsWith("@")) return this.command(text);
+    // What a model writes on the line below a picture says what it should look like. Nobody says that aloud.
+    if (described) return [];
     // Models sometimes forget the ">". Plain words are meant to be spoken.
     return /[\p{L}\p{N}]/u.test(text) ? this.say(text) : [];
   }

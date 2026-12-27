@@ -22,6 +22,11 @@ const LEAF = `@panel "How a leaf makes food"
 @ask "So what happens at night?"`;
 
 describe("reading chalk script", () => {
+  it("does not say aloud what a figure should look like", () => {
+    const { lines } = read('> Look at the box.\n@figure box "energy in and out" "Balance"\nA box with an arrow in from the left.\n> That is the balance.\n@figure b "more" "Two"\n> A box with an arrow labelled 360 J.\nPlain words are said.');
+    expect(lines.flatMap((l) => (l.type === "say" ? [l.text] : []))).toEqual(["Look at the box.", "That is the balance.", "Plain words are said."]);
+  });
+
   it("gives the same result however the text is cut into pieces", () => {
     const whole = read(LEAF).lines;
     expect(whole).toHaveLength(10);

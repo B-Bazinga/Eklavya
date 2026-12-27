@@ -575,7 +575,7 @@ export class Layout {
       case "sketch":
       case "picture": {
         // Rather a little smaller than away from what it belongs to.
-        return done(this.drawing(this.room(mark.kind === "sketch" ? 420 : 372, 250)), []);
+        return done(this.drawing(this.room(mark.kind === "sketch" ? 330 : 372, 250)), []);
       }
       case "circle":
       case "box":

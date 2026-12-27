@@ -64,11 +64,12 @@ export const REPLY = `> Yes, that is the right thought. Our eyes are much less s
 export const PLAN = {
   title: "Why the sky is blue",
   sections: [
-    { title: "How strong is the effect?", goal: "Explain how scattering depends on wavelength", draw: "a graph of one over wavelength to the fourth" },
-    { title: "Then why is a sunset red?", goal: "Use the idea for the evening sky", draw: "a table comparing noon and sunset" },
+    { title: "How strong is the effect?", goal: "Explain how scattering depends on wavelength", draw: "a graph of one over wavelength to the fourth", look: "intensity wavelength fourth power" },
+    { title: "Then why is a sunset red?", goal: "Use the idea for the evening sky", draw: "a table comparing noon and sunset", look: "sunset evening light" },
   ],
   misunderstanding: "That the sky reflects the sea",
   skill: "explain-a-process",
+  worked: "",
 };
 
 /** Answers in a fixed shape, by the name of the shape. */

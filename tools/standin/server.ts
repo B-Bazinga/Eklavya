@@ -8,15 +8,20 @@ export type StandinOptions = {
   port?: number;
   /** 1 is about as fast as a real model, 0 has no delays. */
   delay?: number;
-  /** Answer every request with this status. */
-  fail?: number;
+  /** Answer every request with this status. Can be changed while it runs. */
+  fail?: number | undefined;
+  /** What the judge says about every answer, 0 to 1. */
+  judge?: number;
+  /** What the teacher writes, instead of the prepared lesson. */
+  script?(last: string): string | null;
 };
 
 const RATE = 24000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Imitates the Sarvam endpoints that Eklavya uses, for work and tests without a key. */
-export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {}): Promise<Standin> {
+export function startStandin(o: StandinOptions = {}): Promise<Standin> {
+  const { port = 0, delay = 1 } = o;
   const seen: Standin["seen"] = [];
   let polls = 0;
   const server = createServer((req, res) => void answer(req, res).catch(() => res.destroy()));
@@ -32,21 +37,22 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
     const path = new URL(req.url ?? "/", "http://x").pathname;
     const body = req.headers["content-type"]?.includes("json") ? JSON.parse(raw || "{}") : { bytes: raw.length };
     seen.push({ path, body });
-    if (fail) return void res.writeHead(fail, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: `status ${fail}` } }));
+    if (o.fail) return void res.writeHead(o.fail, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: `status ${o.fail}` } }));
     const json = (o: unknown) => void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(o));
 
     if (path === "/v2/systemone") {
       await sleep(80 * delay);
-      const said = /says in the middle of it: "(.*)"$/s.exec(body.state)?.[1] ?? "";
+      const said = /student says(?: in the middle of it)?: "(.*)"$/s.exec(body.state)?.[1] ?? "";
       const kind = /(teach me|instead|other topic)/i.test(said) ? "subject" : "question";
       return json({
         model: "sarvam-prism", usage: { input_tokens: 40, output_tokens: 0 },
         answers: Object.fromEntries(Object.entries(body.questions as Record<string, { type: string }>).map(([id, q]) =>
-          [id, q.type === "noul" ? { type: "noul", noul: 0.9 } : { type: "choice", choice: kind, confidence: 0.9, probabilities: { [kind]: 0.9 } }])),
+          [id, q.type === "noul" ? { type: "noul", noul: o.judge ?? 0.9 } : { type: "choice", choice: kind, confidence: 0.9, probabilities: { [kind]: 0.9 } }])),
       });
     }
     if (path === "/v2/embeddings")
       return json({ data: (body.input as string[]).map((text, index) => ({ index, embedding: vector(text.replace(/^.*?(text|query): /, "")) })) });
+    if (path === "/text-lid") return json({ request_id: "x", language_code: /\b(enna|eppadi|seiyum)\b/i.test(body.input) ? "ta-IN" : "en-IN", script_code: "Latn" });
     if (path === "/translate") return json({ request_id: "x", translated_text: `${body.target_language_code.slice(0, 2)}: ${body.input}`, source_language_code: body.source_language_code });
     if (path === "/doc-ai/v1/job/parse") {
       polls = 0;
@@ -69,13 +75,13 @@ export function startStandin({ port = 0, delay = 1, fail }: StandinOptions = {})
       await sleep(1500 * delay);
       return json({ choices: [{ message: { role: "assistant", content: JSON.stringify(SHAPES[body.response_format.json_schema.name]) } }], usage });
     }
-    const script = last.startsWith("The student asks") || last.startsWith("Now you have read it") ? OPENING
+    const script = o.script?.(last) ?? (last.startsWith("The student asks") || last.startsWith("Now you have read it") ? OPENING
       : last.startsWith("The student brought") ? MEET
       : last.startsWith("The student answers") ? (last.includes("still reading") ? MEANWHILE : STEER)
       : last.startsWith("The student interrupts") ? INTERRUPTION
       : last.startsWith("From now on speak") ? "> So the light changes its direction, not its colour.\n"
       : last.startsWith("The student says") ? REPLY
-      : SECTIONS.find((s) => PLAN.sections.some((p) => last.includes(`"${p.title}"`) && s.includes(p.title))) ?? SECTIONS.at(-1)!;
+      : SECTIONS.find((s) => PLAN.sections.some((p) => last.includes(`"${p.title}"`) && s.includes(p.title))) ?? SECTIONS.at(-1)!);
     res.writeHead(200, { "content-type": "text/event-stream" });
     await sleep(280 * delay);
     for (const piece of script.match(/[\s\S]{1,5}/g) ?? []) {

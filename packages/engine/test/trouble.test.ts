@@ -94,6 +94,7 @@ describe("the student", () => {
     const { tutor, judged, prompts } = lesson();
     tutor.start("Why is the sky blue?");
     await settle();
+    tutor.beatStarted();
     const before = prompts.length;
     void tutor.hear("Wait, what is scattering");
     void tutor.hear("and why does it need air?");
@@ -108,6 +109,7 @@ describe("the student", () => {
     const { tutor, conductor, judged, prompts } = lesson();
     tutor.start("Why is the sky blue?");
     await settle();
+    tutor.beatStarted();
     const before = prompts.length;
     void tutor.hear("Wait, what is scattering");
     await settle();

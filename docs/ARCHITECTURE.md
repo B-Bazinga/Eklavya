@@ -141,6 +141,8 @@ flowchart TB
 |---|---|---|---|
 | Teacher | `sarvam-105b-conversations` | Speaks and draws | `teacher.ts` |
 | Planner | `sarvam-105b-conversations` | Goal, sections, likely misunderstandings, which skill fits | `planner.ts` |
+| Draughtsman | `glm5.3-flash` | Prepares the one drawing of a section before the teacher needs it. `@ready` puts it on the board | `draughtsman.ts` |
+| Scribe | `sarvam-105b-conversations` | Writes a short note for a sentence that would leave the board silent | `scribe.ts` |
 | Figure builder | `glm5.3-flash` | Says which solid parts stand where; `board/iso.ts` draws them | `illustrator.ts` |
 | Eyes | `glm5.3-flash` | Says what the student drew, circled or brought | `look.ts` |
 | Pictures | `glm5.3-flash` | Takes the one of four found pictures that fits, or none | `pictures.ts` |
@@ -197,6 +199,10 @@ An own renderer on SVG, not Excalidraw or tldraw. Both are made for people who d
 IndexedDB: lessons (beats, marks, times), audio of spoken sentences, materials and vectors, study kits with the last quiz result, card schedule (FSRS), pictures, memory. The library reads the same records: `board/panels.ts` lays a stored lesson out again and draws one panel of it as a still picture. What is open stands behind the `#` of the address (`#documents`, `#subject/<id>`, `#practise`, `#lesson/<id>/cards`), so that "back" and reloading work. A subject is a record with a name and the ids of its documents; a lesson names its subject, and the teacher searches the documents of both. Export (`live/files.tsx`): notes, cards and quiz as single HTML files with their fonts and pictures inside, Markdown, Anki, WAV, PNG, Excalidraw. One file with everything moves it to another browser or the Windows app.
 
 The study kit is written only through `store.change`, in one transaction, so a podcast that finishes after the lesson was closed or continued overwrites nothing. Each part remembers the last sentence it knows. Notes and cards catch up by themselves and keep what was practised; quiz and podcast say that they are older than the lesson.
+
+**Recordings.** `film/films.ts` records a class after it was left, one after the other and never while a teacher talks. `film/film.ts` lets the same conductor run the stored lesson on a clock of its own, draws every frame on a canvas and encodes H.264 and AAC with WebCodecs. Nothing leaves the computer. Videos have a store of their own and are not part of a backup.
+
+**Files.** Every file that leaves the app goes through `live/files.tsx`. `about.ts` gives it a name and says in its own format what it is (tags in MP4 and M4A, meta tags in HTML, front matter in Markdown, a text field in PNG). `folder.ts` puts it into the chosen folder. In the Windows app `files.rs` does that: it only writes inside this folder and never over a file that exists.
 
 ## 10. Free demo gateway
 

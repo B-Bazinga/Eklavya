@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml"><img src="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml/badge.svg" alt="Checks"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.9.0-B07A1E" alt="Version 0.9.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.10.0-B07A1E" alt="Version 0.10.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2F7D4F" alt="MIT licence"></a>
 </p>
 
@@ -29,16 +29,18 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screens/app-start.webp" alt="The first page: the feather, a question field and a place to upload"><br><b>Ask, or bring your book</b><br>By voice or by typing. Or drop in a PDF, a photo of a page or a text file and say “teach me this”. It begins while the pages are still being read.</td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screens/app-start-night.webp"><img src="docs/screens/app-start.webp" alt="The first page: the feather, a question field and a place to upload, above a lotus lake"></picture><br><b>Ask, or bring your book</b><br>By voice or by typing. Or drop in a PDF, a photo of a page or a text file and say “teach me this”. It begins while the pages are still being read.</td>
 <td width="50%"><img src="docs/screens/app-hindi.webp" alt="A lesson in Hindi about how milk becomes curd"><br><b>In your language</b><br>English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia, also mixed. The board can be in English while the voice is not.</td>
 </tr>
 <tr>
 <td><img src="docs/screens/app-quiz.webp" alt="A quiz question with its explanation"><br><b>Practise</b><br>Cards that come back before you forget them, and a quiz that explains every wrong answer. Both are made from the lesson you had.</td>
-<td><img src="docs/screens/app-podcast.webp" alt="The podcast with its parts, and the words as they are spoken"><br><b>Keep it</b><br>Full notes with the drawings in place, and a podcast in short parts. Everything can be downloaded; cards and quizzes become pages that open in any browser.</td>
+<td><img src="docs/screens/app-podcast.webp" alt="The podcast with its parts, and the words as they are spoken"><br><b>Keep it</b><br>Full notes with the drawings in place, and a podcast in as many languages as you like. Everything goes into one folder, under a name that says what it is.</td>
 </tr>
 </table>
 
 **A conversation, not a lecture.** You get the core of the matter first, then what you need. Interrupt at any time: you get your answer on the same board, and the lesson goes on from where it was. Talk in the room that isn’t meant for the teacher should not stop it.
+
+**Watch the class again.** Every class becomes a video with the board, the voice and subtitles. It is made on your computer and stays there.
 
 **Teachers with a character.** A storyteller, a patient one, a coach before the exam: hear them and choose one.
 
@@ -82,7 +84,7 @@ The teacher model does not write an answer that is then read out. It writes a sc
 | Sarvam 105B Conversations | Teaches: speaks and draws. Plans the lesson, writes notes, cards, quiz and podcast |
 | Sarvam Prism | Decides in a moment: a question, or just "hmm"? |
 | Bulbul V4 Flash | Speaks |
-| GLM 5.3 Flash on Sarvam | Builds figures, checks solutions, looks at your drawings and chooses pictures |
+| GLM 5.3 Flash on Sarvam | Prepares diagrams, builds figures, checks solutions, looks at your drawings and chooses pictures |
 | EmbeddingGemma 2 on Sarvam | Finds the right place in your book |
 | Document AI | Reads PDFs, scans and photos |
 | Sarvam Translate | Translates your notes |

@@ -119,6 +119,16 @@ State on 26 December: everything is built. The parts that need a real key have o
 | 54 | Downloads as HTML | They open without a network, by day and by night | Done |
 | 55 | Subjects, sessions that open, credit in percent | Wide and on a phone | Done |
 
+## After the third live lesson, 27 December
+
+| # | Step | Done when | State |
+|---|---|---|---|
+| 56 | The lake of the first page printed in dots, like the landing page | Readable at every width, day and night | Done |
+| 57 | Notes while talking, prepared diagrams, charts | No two sentences in a row leave the board silent | Done, with the real API |
+| 58 | Podcasts in several languages | A second one is made and can be sent | Done, with the real API |
+| 59 | Class recordings | A real class becomes a video by itself | Done |
+| 60 | One folder, names and data in every file | A file says by itself what it is | Done |
+
 ## If time runs short
 
 Cut from the bottom of this list: quiz, Excalidraw export, podcast, illustrator. Never cut: voice, interruption, board, Indian languages.

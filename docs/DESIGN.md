@@ -55,7 +55,7 @@ Interface sizes: 13, 15, 18, 24, 40, 72. Line height 1.5 for reading, 1.0 for di
 ## 4. The three moments
 
 ### Before
-The first page is a place, not an empty sheet: a lotus lake with cranes and a peacock, drawn in ink. The orb floats above it, with one question, "What shall we learn?", the field, and three suggestions. The library lies below, one scroll away. Anything can be dropped anywhere.
+The first page is a place, not an empty sheet: a lotus lake with cranes and a peacock, printed in dots of ink by the same shader as the landing page. Only the peacock has colour, only the reeds move, and nothing follows the pointer. The orb floats above it, with one question, "What shall we learn?", the field, and three suggestions. The library lies below, one scroll away. Anything can be dropped anywhere.
 
 - **Somebody new** finds a weaver bird building its nest where the library will be, with an offer to put three example lessons there.
 - **Somebody who comes back** finds the last lesson and the waiting cards first.
@@ -133,7 +133,7 @@ Short, warm, no exclamation marks. The teacher is "the teacher", never "AI assis
 
 One idea: show the teacher at work, once and properly.
 
-1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL, one dot for each point of the screen). Only the peacock has colour, the leaves move a little, and a feather's eye of colour follows the pointer. The landscape runs on behind the headline and fades only around the small line below it. All of it begins on one line, the T of the headline included.
+1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL, one dot for each point of the screen). Only the peacock has colour, and the leaves move a little. Nothing follows the pointer. The landscape runs on behind the headline and fades only around the small line below it. All of it begins on one line, the T of the headline included.
 2. **A teacher that draws while it talks**: the application itself in a window, running in a loop with a pointer of its own: ask, interrupt, bring your page, keep it. In the second the visitor can interrupt too.
 3. **No question is too small to ask**: under the pointer the letters run through all eleven scripts and settle in the next language.
 4. **What you learn stays with you**: cards, quiz, podcast and notes, each the real part of the app and ready to try.

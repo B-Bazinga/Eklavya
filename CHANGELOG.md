@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0, 27 December 2026
+
+- **It writes while it talks**: names, numbers and important facts go on the board as they are said, so you can read along.
+- **Better diagrams**: they are prepared before the teacher needs them, with signs, colours that mean something and one thing in the middle. There are charts too.
+- **The first page of the app** is printed in dots of ink now, like the website.
+- **Class recordings**: every class becomes a video with board, voice and subtitles, made on your own computer.
+- **Podcasts in more languages**: make the same podcast in any of the eleven, and share it.
+- **One folder for your files**, and you choose where it is. Every session has a folder of its own in it.
+- **Files say what they are**: session, kind, language and date are in the name, and also inside the file.
+- Podcasts are saved as M4A, which is much smaller.
+- The teacher no longer reads the internal names of drawings aloud.
+
 ## 0.9.0, 27 December 2026
 
 - **Say your question**: the microphone in the field writes down what you say, in any of the languages.

@@ -1,4 +1,4 @@
-import { BeatMaker, ChalkReader, Conductor, Layout, guess, type Beat, type Mark, type Output, type Picture, type Sketch } from "@eklavya/engine";
+import { BeatMaker, ChalkReader, Conductor, Layout, guess, spread, type Beat, type Mark, type Output, type Picture, type Sketch } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
@@ -19,7 +19,7 @@ const RATE = 1000;
 
 const beatsOf = (script: string, first: number, reader = new ChalkReader()): Beat[] => {
   const maker = new BeatMaker(first);
-  return [...reader.feed(`${script.trim()}\n`), ...reader.end()].flatMap((l) => maker.take(l)).flatMap((e) => (e.type === "beat" ? [e.beat] : []));
+  return spread([...reader.feed(`${script.trim()}\n`), ...reader.end()]).flatMap((l) => maker.take(l)).flatMap((e) => (e.type === "beat" ? [e.beat] : []));
 };
 
 /** Plays a written lesson on a real board, with the same parts as the app. */

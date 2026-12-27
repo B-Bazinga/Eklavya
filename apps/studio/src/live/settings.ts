@@ -1,4 +1,4 @@
-import { DIRECT, SarvamError, post, type Depth, type Route, type SarvamTrouble as Trouble } from "@eklavya/engine";
+import { DIRECT, SarvamError, USUAL, post, type BoardStyle, type Depth, type Route, type SarvamTrouble as Trouble } from "@eklavya/engine";
 import { desktop } from "./desktop";
 import { usage } from "./usage";
 
@@ -34,6 +34,11 @@ export const settings = {
   /** How far the teacher goes into things, and whether the notes are written out. */
   get depth(): Depth { return (localStorage.getItem("depth") as Depth | null) ?? "deep"; },
   setDepth(d: Depth) { localStorage.setItem("depth", d); },
+
+  /** How the board and the notes are written. Null until the student has chosen. */
+  get chosenBoard(): BoardStyle | null { try { return JSON.parse(localStorage.getItem("board") ?? "null") as BoardStyle | null; } catch { return null; } },
+  get board(): BoardStyle { return this.chosenBoard ?? USUAL; },
+  setBoard(b: BoardStyle) { localStorage.setItem("board", JSON.stringify(b)); },
 
   get exaKey() { return localStorage.getItem(EXA) || undefined; },
   setExaKey(key: string) { key.trim() ? localStorage.setItem(EXA, key.trim()) : localStorage.removeItem(EXA); },

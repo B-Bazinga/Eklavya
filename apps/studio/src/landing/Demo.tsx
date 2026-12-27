@@ -1,4 +1,4 @@
-import { ArrowUp02Icon, Attachment01Icon, Book02Icon, Cancel01Icon, Home01Icon, ImageAdd02Icon, Mic01Icon, MinusSignIcon, Moon02Icon, PencilEdit02Icon, Settings01Icon, SquareIcon, TextIcon } from "@hugeicons/core-free-icons";
+import { ArrowUp02Icon, FileUploadIcon, Book02Icon, Cancel01Icon, Home01Icon, ImageAdd02Icon, Mic01Icon, MinusSignIcon, Moon02Icon, PencilEdit02Icon, Settings01Icon, SquareIcon, TextIcon } from "@hugeicons/core-free-icons";
 import type { Sketch } from "@eklavya/engine";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
@@ -175,7 +175,7 @@ function Play({ lesson, seen, press, onStage, onEnd }: { lesson: Lesson; seen: b
               <div className="mt-3 w-full">
                 {page === "in" && <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mb-1.5 pl-5 text-[16px] font-medium">{lesson.file}</motion.p>}
                 <div data-do="field" className="flex items-center rounded-full border-[1.5px] border-line bg-raised p-1">
-                  <span className="grid size-11 place-items-center"><Icon icon={Attachment01Icon} /></span>
+                  <span className="grid size-11 place-items-center"><Icon icon={FileUploadIcon} /></span>
                   <span className={`min-w-0 flex-1 truncate text-[19px] max-sm:text-[17px] ${typed ? "" : "text-ink-2"}`}>{typed ? lesson.asked.slice(0, typed) : "What do you want to understand?"}{typed > 0 && <span className="ml-px inline-block h-[1.1em] w-[2px] translate-y-[0.2em] bg-peacock" />}</span>
                   <span data-do="send" className="grid size-11 place-items-center rounded-full bg-ink text-ground"><Icon icon={ArrowUp02Icon} /></span>
                 </div>
@@ -194,7 +194,7 @@ function Play({ lesson, seen, press, onStage, onEnd }: { lesson: Lesson; seen: b
 
 const Tools = ({ children }: { children: React.ReactNode }) => {
   const idle = (icon: typeof TextIcon, name?: string) => <span data-do={name} className="grid size-11 place-items-center text-ink max-sm:size-9 max-[380px]:size-8"><Icon icon={icon} /></span>;
-  return <div className="flex items-center gap-3 max-sm:gap-1">{idle(Mic01Icon)}{idle(PencilEdit02Icon)}{idle(ImageAdd02Icon)}{children}{idle(TextIcon)}{idle(Attachment01Icon)}{idle(Book02Icon, "book")}</div>;
+  return <div className="flex items-center gap-3 max-sm:gap-1">{idle(Mic01Icon)}{idle(PencilEdit02Icon)}{idle(ImageAdd02Icon)}{children}{idle(TextIcon)}{idle(FileUploadIcon)}{idle(Book02Icon, "book")}</div>;
 };
 
 function Under({ stage, lesson, onEnd }: { stage: Stage; lesson: Lesson; onEnd: () => void }) {

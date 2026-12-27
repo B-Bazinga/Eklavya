@@ -1,4 +1,4 @@
-import { Layout, PANEL, moved, type Box, type Drawing, type Item, type Move, type Pen, type Point } from "@eklavya/engine";
+import { PANEL, moved, type Box, type Drawing, type Item, type Move, type Pen, type Point } from "@eklavya/engine";
 import gsap from "gsap";
 import { doodle } from "./doodles";
 import { brush, byHand, frame, wash, type Inked } from "./hand";
@@ -69,7 +69,7 @@ export class BoardView {
     this.over = make("g", {}, this.root);
     this.student = make("g", {}, this.root);
     this.tip = make("circle", { r: 5, opacity: 0 }, this.root);
-    this.look(Layout.panelBox(0), 0);
+    this.look(this.page(0), 0);
   }
 
   // ---- drawing -----------------------------------------------------------
@@ -126,17 +126,18 @@ export class BoardView {
     return boardPicture(this.root, this.everything());
   }
 
-  /** The part of a panel that has something on it, so that a half empty one is not shown small. */
-  filled(panel: number): Box {
-    const page = Layout.panelBox(panel);
-    const end = Math.max(0, ...this.drawings.filter((d) => d.panel === panel).map((d) => { const b = this.boxNow(d); return b.y + b.h; }));
-    return end ? { ...page, h: Math.min(page.h, Math.max(page.h * 0.45, end + 20)) } : page;
+  /** Where a panel lies on the long page, and how far down it goes. */
+  page(panel: number): Box {
+    const mine = this.drawings.filter((d) => d.panel === panel);
+    if (!mine.length) return { x: 0, y: 0, w: PANEL.w, h: PANEL.h };
+    const y = Math.min(...mine.map((d) => d.box.y));
+    return { x: 0, y, w: PANEL.w, h: Math.max(PANEL.h * 0.45, ...mine.map((d) => { const b = this.boxNow(d); return b.y + b.h + 20 - y; })) };
   }
 
   /** A copy of what is on one panel, to be put somewhere else. */
   copyOf(panel: number): { nodes: Node[]; box: Box } | null {
     const mine = this.drawings.filter((d) => d.panel === panel);
-    const drawn = mine.filter((d) => d.box.x - Layout.panelBox(panel).x > 500 || d.box.w > 700);
+    const drawn = mine.filter((d) => d.box.x > 500 || d.box.w > 700);
     if (!drawn.length) return null;
     const ids = new Set(drawn.map((d) => d.id));
     const boxes = drawn.map((d) => this.boxNow(d));
@@ -436,15 +437,21 @@ export class BoardView {
 
   private follow(d: Drawing, seconds: number) {
     this.focus = null;
-    const panel = Layout.panelBox(d.panel);
+    const panel = this.page(d.panel);
     const room = this.room();
-    // A whole panel, or on small screens only the column that is being used.
-    if (Math.min(room.w / PANEL.w, room.h / PANEL.h) >= 0.5) return this.look(panel, seconds);
-    const right = d.box.x + d.box.w / 2 - panel.x > 500;
-    const column = d.box.w > 700 ? panel : { x: panel.x + (right ? 530 : 0), y: 0, w: right ? 590 : 540, h: 0 };
+    const end = d.box.y + d.box.h;
+    // A whole panel, always at the same size. If something is longer than that, the page moves up while it is drawn.
+    const whole = Math.min(room.w / PANEL.w, room.h / PANEL.h, 1.6);
+    if (whole >= 0.5) {
+      const h = room.h / whole;
+      return this.look({ x: 0, y: Math.max(panel.y, end + 24 - h), w: PANEL.w, h }, seconds);
+    }
+    // On small screens only the column that is being used.
+    const right = d.box.x + d.box.w / 2 > 500;
+    const column = d.box.w > 700 ? panel : { x: right ? 530 : 0, w: right ? 590 : 540 };
     const k = Math.min(0.85, room.w / column.w);
     const h = room.h / k;
-    this.look({ ...column, y: Math.max(0, Math.min(PANEL.h - h * 0.6, d.box.y + d.box.h - h * 0.7)), h }, seconds);
+    this.look({ x: column.x, w: column.w, y: Math.max(panel.y, end - h * 0.8), h }, seconds);
   }
 
   look(b: Box, seconds = 0.9) {
@@ -454,10 +461,10 @@ export class BoardView {
   }
 
   private everything(): Box {
-    if (!this.boxes.length) return Layout.panelBox(0);
-    const x = Math.min(...this.boxes.map((b) => b.x));
-    const right = Math.max(...this.boxes.map((b) => b.x + b.w));
-    return { x, y: 0, w: Math.max(PANEL.w, right - x), h: PANEL.h };
+    if (!this.boxes.length) return this.page(0);
+    const x = Math.min(0, ...this.boxes.map((b) => b.x));
+    const right = Math.max(PANEL.w, ...this.boxes.map((b) => b.x + b.w));
+    return { x, y: 0, w: right - x, h: Math.max(...this.boxes.map((b) => b.y + b.h)) + 20 };
   }
 
   /** Shows everything that was drawn, if it can still be read then. */
@@ -476,6 +483,8 @@ export class BoardView {
     this.focus = b;
     // On a phone a whole panel would be too small to read, so its first column comes first.
     if (b.w > 700 && this.svg.clientWidth < 700) this.look({ x: b.x, y: b.y, w: 590, h: Math.min(b.h, 720) });
+    // What is longer than the window is shown from its beginning.
+    else if (b.h > PANEL.h) this.look({ ...b, h: PANEL.h });
     else this.look(b);
   }
 
@@ -549,8 +558,9 @@ export class BoardView {
       this.following = true;
       this.onFollow?.(true);
     }
-    const last = this.boxes.at(-1);
-    this.look(Layout.panelBox(last ? Math.max(0, Math.floor((last.x + 1) / (PANEL.w + PANEL.gap))) : 0));
+    const last = this.drawings.findLast((d) => d.items.length);
+    if (last) this.follow(last, 0.9);
+    else this.look(this.page(0));
   }
 
   /** From the screen to the board. */

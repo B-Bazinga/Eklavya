@@ -1,7 +1,8 @@
 import {
   BulbulVoice, Conductor, Ears, Hooks, LANGUAGES, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, outline, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
-  type Beat, type Box, type Cost, type FoundPicture, type Language, type Made, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
+  type Beat, type BoardStyle, type Box, type Cost, type FoundPicture, type Language, type Made, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice, withParts,
 } from "@eklavya/engine";
+import { strokesOf } from "../board/panels";
 import { BoardView } from "../board/BoardView";
 import { frames } from "../ui/frames";
 import { createMeasure } from "../board/measure";
@@ -33,6 +34,10 @@ export type RoomState = {
   /** A file that is being read. */
   reading: { name: string; done: number; all: number } | null;
   material: { name: string; pages: number } | null;
+  /** Something that was heard and not taken for a question. */
+  aside: string | null;
+  /** How the board is written, or null as long as nobody has chosen. */
+  board: BoardStyle | null;
   replaying: boolean;
   /** The lesson came to its end, so there is something to study. */
   complete: boolean;
@@ -43,7 +48,7 @@ export type Caption = { text: string; start: number; end: number; by: "teacher" 
 
 const EMPTY: RoomState = {
   phase: "start", id: null, orb: "idle", title: "", sections: [], current: 0, following: true, microphone: false, language: toLanguage(localStorage.getItem("language") ?? undefined),
-  notice: null, reading: null, material: null, replaying: false, complete: false, version: 0,
+  notice: null, reading: null, material: null, aside: null, board: settings.chosenBoard, replaying: false, complete: false, version: 0,
 };
 const ORB: Record<Phase, OrbState> = { idle: "idle", thinking: "thinking", teaching: "speaking", held: "held", listening: "listening", over: "idle" };
 const SKILLS = Object.values(import.meta.glob("../../../../skills/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>).map(readSkill);
@@ -60,12 +65,23 @@ export class Classroom {
   readonly microphone = new Microphone((samples) => { this.ears.hear(samples); this.cost?.heard(samples.length / 16000); }, () => { this.closeMicrophone(); this.set({ notice: "microphone" }); });
   readonly kit = new StudyKit(this);
   private ears = new Ears(() => settings.route(), {
-    start: () => { this.stopReplay(); if (!this.tutor) this.set({ orb: "listening" }); this.tutor?.speechStarted(); },
+    start: () => { if (this.state.replaying) return; if (!this.tutor) this.set({ orb: "listening" }); this.tutor?.speechStarted(); },
     end: () => this.tutor?.speechEnded(),
-    partial: (text) => this.heard(text),
-    final: (text, language) => { this.heard(text); if (text && !this.isEcho(text)) void this.say(text, toLanguage(language)); else void this.tutor?.hear(""); },
+    partial: (text) => { if (this.isEcho(text)) return; this.heard(text); void this.tutor?.overhear(text); },
+    final: (text, language) => {
+      const sure = this.pressed;
+      this.pressed = false;
+      if (!text || this.isEcho(text)) return void this.tutor?.hear("");
+      const spoken = toLanguage(language) ?? null;
+      // A lesson that is being played again stops only for a question.
+      if (this.state.replaying && !sure) return void this.tutor?.isForMe(text).then((n) => { if (n > 0.6 && this.state.replaying) void this.say(text, spoken, true); }, () => {});
+      this.heard(text);
+      void this.say(text, spoken, sure);
+    },
     trouble: (error) => { this.closeMicrophone(); this.trouble(error); },
   });
+  /** The talk key is held, so every word is for the teacher. */
+  private pressed = false;
   tutor: Tutor | null = null;
   lesson: Lesson | null = null;
   state: RoomState = EMPTY;
@@ -174,24 +190,37 @@ export class Classroom {
 
   // ---- what the student does ----------------------------------------------
 
-  /** Something was typed or said. */
-  async say(text: string, spoken: Language | null = null) {
+  /** Something was typed or said. `sure`: it is certainly meant for the teacher. */
+  async say(text: string, spoken: Language | null = null, sure = !spoken) {
     if (!text.trim()) return;
     journal("student", { text, spoken });
     void this.speaker.unlock();
     this.stopReplay();
-    this.set({ notice: null });
+    this.set({ notice: null, aside: null });
     this.conductor.unmute();
     this.asked = performance.now();
     if (!this.tutor) return this.begin(text, spoken);
-    if (!this.state.following) this.view?.followAgain();
     // The connection may have been closed during a long pause. It is made while the answer is written.
     this.bulbul.warm();
     // Typing interrupts like speaking does.
     const { tutor } = this;
-    tutor.speechStarted();
+    if (sure) tutor.speechStarted(true);
+    this.words = { text, spoken };
     await this.describeDrawing();
     if (tutor !== this.tutor) return;
+    await tutor.hear(text, sure);
+  }
+
+  /** What was heard last, and in which language. */
+  private words: { text: string; spoken: Language | null } | null = null;
+
+  /** The student changed the language. This is asked only for words that are part of the lesson: the television changes nothing. */
+  private followLanguage() {
+    const { tutor, words } = this;
+    this.words = null;
+    if (!tutor || !words) return;
+    const { text, spoken } = words;
+    if (!this.state.following) this.view?.followAgain();
     const to = this.state.language ? null : this.languageIn(text, spoken, tutor.language);
     if (to) {
       this.bulbul.language = to;
@@ -199,12 +228,38 @@ export class Classroom {
       if (this.lesson) {
         this.lesson.language = to;
         // Notes that are not written yet are written in the language of the lesson.
-        const follow = (l: Lesson) => { if (!l.kit.notes && !l.kit.cards) l.kit.language = to; };
-        follow(this.lesson);
-        void store.change(this.lesson.id, follow).catch(() => {});
+        this.writeKitIn(to);
       }
     }
-    await tutor.hear(text);
+  }
+
+  private writeKitIn(spoken: Language) {
+    if (!this.lesson) return;
+    const follow = (l: Lesson) => { if (!l.kit.notes && !l.kit.cards) l.kit.language = this.written(spoken); };
+    follow(this.lesson);
+    void store.change(this.lesson.id, follow).catch(() => {});
+  }
+  /** The language of the notes, when this one is spoken. */
+  private written = (spoken: Language): Language => (settings.board.words === "english" ? "en-IN" : spoken);
+
+  /** The student chose how the board is written. It holds from the next words of the teacher on. */
+  setBoard(board: BoardStyle) {
+    settings.setBoard(board);
+    journal("board", { ...board });
+    this.tutor?.useBoard(board);
+    if (this.lesson) this.writeKitIn(this.lesson.language);
+    this.set({ board });
+  }
+
+  forgetAside() {
+    this.set({ aside: null });
+  }
+
+  /** It was for the teacher after all. */
+  meantIt() {
+    const text = this.state.aside;
+    this.set({ aside: null });
+    if (text) void this.say(text, null, true);
   }
 
   /** The language to go on in, when the student has changed it. One misheard sentence is no reason. */
@@ -253,7 +308,7 @@ export class Classroom {
     const now = Date.now();
     this.lesson = {
       id: crypto.randomUUID(), title: question, question, language, created: now, updated: now, seconds: 0, beats: [], sketches: {}, strokes: [], sources: [], pictures: {},
-      material: this.material?.id ?? null, memory: [], plan: null, left: [], kit: { language },
+      material: this.material?.id ?? null, memory: [], plan: null, left: [], kit: { language: this.written(language) }, downward: true,
     };
     journal("lesson", { id: this.lesson.id, question, language, depth: settings.depth, material: this.material?.name ?? this.opening?.name });
     this.lessonStart = this.speaker.now();
@@ -292,7 +347,9 @@ export class Classroom {
     };
     if (this.material) this.useMaterial(this.material);
     return new Tutor({
-      route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, depth: settings.depth, fromMaterial: !!this.material, opening: this.talksAbout,
+      route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, depth: settings.depth, board: settings.board,
+      onBoard: (board) => this.setBoard(board),
+      onAside: (text) => { journal("not for the teacher", { text }); this.words = null; this.caption = null; this.set({ aside: text }); }, fromMaterial: !!this.material, opening: this.talksAbout,
       outline: (most) => (this.material ? outline(this.material.pieces, most) : ""),
       onSubject: (question) => void this.elsewhere(question),
       onPhase: (phase) => { if (!this.state.replaying) this.set({ orb: ORB[phase] }); },
@@ -302,7 +359,7 @@ export class Classroom {
         if (this.lesson) Object.assign(this.lesson, { plan, title: plan.title || this.lesson.title });
         this.set({ title: plan.title || this.state.title });
       },
-      onTurn: (text) => this.record(text),
+      onTurn: (text) => { this.followLanguage(); this.record(text); },
       onFigure: (id, made) => this.onFigure(id, made),
       onPicture: (id, query) => void this.findPicture(id, query),
       onSources: (sources) => {
@@ -349,6 +406,7 @@ export class Classroom {
     if (!this.state.microphone) return void (this.asking && this.closeMicrophone());
     this.microphone.close();
     // The ears need a moment of silence to know that the sentence is over.
+    this.pressed = true;
     this.ears.hear(new Float32Array(16000));
     this.set({ microphone: false });
     clearTimeout(this.quiet);
@@ -693,9 +751,9 @@ export class Classroom {
     this.set({ phase: "lesson", id, title: lesson.title, complete: true, orb: "listening", material: material ? { name: material.name, pages: material.pages } : null, version: this.state.version + 1 });
     this.restore(lesson.beats);
     this.tutor = this.newTutor(lesson.language, settings.about);
-    this.tutor.resume(lesson.question, lesson.memory, lesson.beats.flatMap((b) => b.marks), lesson.plan, lesson.left);
+    this.tutor.resume(lesson.question, lesson.memory, withParts(lesson.beats.flatMap((b) => b.marks)), lesson.plan, lesson.left);
     this.set({ complete: !lesson.left.length });
-    // At a size that can be read; the other boards are to the right.
+    // At a size that can be read; the other panels are below.
     this.goTo(0);
     return true;
   }
@@ -711,8 +769,17 @@ export class Classroom {
   }
 
   private restore(beats: StoredBeat[]) {
-    for (const m of beats.flatMap((b) => b.marks)) this.show(m, 0, 0);
-    if (this.lesson) for (const s of this.lesson.strokes) this.view?.addStroke(s);
+    const whole = this.whole();
+    for (const m of beats.flatMap((b) => b.marks)) this.show(whole(m), 0, 0);
+    if (!this.lesson) return;
+    Object.assign(this.lesson, { strokes: strokesOf(this.lesson, (panel) => this.view?.page(panel).y ?? 0), downward: true });
+    for (const s of this.lesson.strokes) this.view?.addStroke(s);
+  }
+
+  /** Diagrams have to know all of their parts, also those that come later. */
+  private whole() {
+    const all = new Map(withParts(this.lesson?.beats.flatMap((b) => b.marks) ?? []).map((m) => [m.id, m]));
+    return (m: Mark) => all.get(m.id) ?? m;
   }
 
   /** Plays the lesson again from a sentence, with the stored voice. Costs nothing. */
@@ -729,7 +796,8 @@ export class Classroom {
     this.set({ replaying: true, orb: "speaking", notice: null });
     this.restore(lesson.beats.slice(0, i));
     this.conductor.unmute();
-    for (const b of lesson.beats.slice(i)) if (b.by === "teacher") this.conductor.add({ id: b.id, say: b.say, marks: b.marks });
+    const whole = this.whole();
+    for (const b of lesson.beats.slice(i)) if (b.by === "teacher") this.conductor.add({ id: b.id, say: b.say, marks: b.marks.map(whole) });
   }
 
   /** Ends the replay and leaves the finished board. */
@@ -764,7 +832,7 @@ export class Classroom {
     this.clearBoard();
     this.bulbul.close();
     this.speaker.rest();
-    this.set({ ...EMPTY, language: this.state.language, microphone: this.state.microphone, orb: this.state.microphone ? "listening" : "idle", version: this.state.version + 1 });
+    this.set({ ...EMPTY, language: this.state.language, board: this.state.board, microphone: this.state.microphone, orb: this.state.microphone ? "listening" : "idle", version: this.state.version + 1 });
   }
 
   /** Stores soon, but not after every word. */
@@ -895,7 +963,7 @@ export class Classroom {
   goTo(i: number) {
     const s = this.state.sections[i];
     if (!s || !this.view) return;
-    this.view.visit(this.view.filled(s.panel));
+    this.view.visit(this.view.page(s.panel));
     if (!this.conductor.busy) this.set({ current: i });
   }
 }

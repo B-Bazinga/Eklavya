@@ -40,8 +40,17 @@ export class Speaker implements Output {
 
   resume() {
     this.gain.gain.cancelScheduledValues(0);
-    this.gain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.02);
+    this.gain.gain.setTargetAtTime(this.loud, this.ctx.currentTime, 0.02);
     void this.ctx.resume();
+  }
+
+  private loud = 1;
+  /** Goes on quietly while somebody else may be talking. */
+  soften(on: boolean) {
+    this.loud = on ? 0.4 : 1;
+    if (this.ctx.state !== "running") return;
+    this.gain.gain.cancelScheduledValues(0);
+    this.gain.gain.setTargetAtTime(this.loud, this.ctx.currentTime, on ? 0.05 : 0.15);
   }
 
   cut() {

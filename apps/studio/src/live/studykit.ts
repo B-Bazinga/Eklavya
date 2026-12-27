@@ -132,7 +132,7 @@ export class StudyKit {
       const board = b.marks.map(textOf).filter(Boolean).join("; ");
       return { beat: b.id, by: b.by, text: b.say, ...(board && { board }) };
     });
-    return { route: settings.route(), title: lesson.title, language: lesson.kit.language, told, signal: this.abort.signal, onUsage: (u: Usage) => cost?.usage("sarvam-105b-conversations", u) };
+    return { style: settings.board.notes, route: settings.route(), title: lesson.title, language: lesson.kit.language, told, signal: this.abort.signal, onUsage: (u: Usage) => cost?.usage("sarvam-105b-conversations", u) };
   }
 
   /** Two voices, spoken side by side, joined with short pauses. */

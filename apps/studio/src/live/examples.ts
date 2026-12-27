@@ -1,4 +1,4 @@
-import { BeatMaker, ChalkReader, guess, newCard, type CardKind, type Language, type Mark, type Notes, type QuizItem } from "@eklavya/engine";
+import { BeatMaker, ChalkReader, guess, newCard, spread, type CardKind, type Language, type Mark, type Notes, type QuizItem } from "@eklavya/engine";
 import { store, type Lesson, type LessonPicture, type StoredBeat } from "./store";
 
 type Written = {
@@ -175,7 +175,7 @@ function build(w: Written): Lesson {
   const maker = new BeatMaker();
   const beats: StoredBeat[] = [];
   const marks: Mark[] = [];
-  for (const e of [...reader.feed(`${w.script.trim()}\n`), ...reader.end()].flatMap((l) => maker.take(l))) {
+  for (const e of spread([...reader.feed(`${w.script.trim()}\n`), ...reader.end()]).flatMap((l) => maker.take(l))) {
     if (e.type === "beat") beats.push({ id: e.beat.id, say: e.beat.say, marks: e.beat.marks, start: 0, end: 0, panel: 0, by: "teacher" });
     if (e.type === "mark") marks.push(e.mark);
   }
@@ -193,7 +193,7 @@ function build(w: Written): Lesson {
   const quiz: QuizItem[] = w.quiz.map(({ says, ...q }) => ({ ...q, beat: beat(says) }));
   const now = Date.now();
   return {
-    id: w.id, title: w.title, question: w.question, language: w.language, created: now, updated: now, seconds: at, beats, sketches: {}, strokes: [], sources: [], material: null, example: true,
+    id: w.id, title: w.title, question: w.question, language: w.language, created: now, updated: now, seconds: at, beats, sketches: {}, strokes: [], downward: true, sources: [], material: null, example: true,
     pictures: Object.fromEntries(Object.entries(w.pictures ?? {}).map(([k, { file: _, ...about }]) => [k, about])),
     memory: [{ role: "user", content: `The student asks: ${w.question}` }, { role: "assistant", content: w.script.trim() }], plan: null, left: [],
     kit: { language: w.language, notes, quiz, cards: w.cards.map(([kind, front, back, says, doodle], i) => newCard({ kind, front, back, beat: beat(says), ...(doodle && { doodle }) }, `${w.id}-${i}`)) },

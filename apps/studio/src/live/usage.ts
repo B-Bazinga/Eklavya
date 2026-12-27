@@ -56,6 +56,8 @@ class Usage {
   /** What should be left of the credit, or null when nobody said how much there was. */
   get left() { const c = this.kept.credit; return c ? Math.max(0, c.rupees - (this.kept.total - c.total)) : null; }
   get credit() { return this.kept.credit ?? null; }
+  /** The same in whole percent. */
+  get share() { const c = this.kept.credit; return c ? (c.rupees ? Math.min(100, Math.round((this.left! / c.rupees) * 100)) : 0) : null; }
   setCredit(rupees: number | null) {
     if (rupees === null) delete this.kept.credit;
     else this.kept.credit = { rupees, at: Date.now(), total: this.kept.total };

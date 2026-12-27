@@ -1,11 +1,13 @@
-import { ArrowDown01Icon, ArrowTurnBackwardIcon, Book02Icon, CloudUploadIcon, Delete02Icon, FileUploadIcon, Home01Icon, ImageAdd02Icon, Mic01Icon, MicOff01Icon, Moon02Icon, PencilEdit02Icon, Settings01Icon, Sun03Icon, Target02Icon, TextIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowTurnBackwardIcon, Book02Icon, CloudUploadIcon, Delete02Icon, FileUploadIcon, Folder01Icon, Home01Icon, ImageAdd02Icon, Mic01Icon, MicOff01Icon, Moon02Icon, PencilEdit02Icon, Settings01Icon, Sun03Icon, Target02Icon, TextIcon } from "@hugeicons/core-free-icons";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { fontsReady } from "./board/measure";
 import { Classroom } from "./live/classroom";
+import { Dictation } from "./live/dictation";
 import { addExamples } from "./live/examples";
 import { desktop, settings } from "./live/settings";
+import { LOW, usage } from "./live/usage";
 import type { PenStroke } from "./live/store";
 import { Orb } from "./orb/Orb";
 import "./styles.css";
@@ -24,21 +26,22 @@ import { Settings, type SettingsPart } from "./ui/Settings";
 import { Surface } from "./ui/Surface";
 import { TypeBar } from "./ui/TypeBar";
 import { DropZone, FILES } from "./ui/Upload";
-import { SHELVES, Vault, useThings, type Shelf } from "./ui/Vault";
+import { Vault, useThings, type Shelf } from "./ui/Vault";
 
 const travel = { type: "spring", stiffness: 260, damping: 30 } as const;
 const PROMPTS = [["What shall we learn?", "en"], ["आज क्या सीखें?", "hi"], ["இன்று என்ன கற்கலாம்?", "ta"], ["আজ কী শিখব?", "bn"], ["ఈరోజు ఏం నేర్చుకుందాం?", "te"], ["आज काय शिकायचं?", "mr"]] as const;
 const PENS: [PenStroke["pen"], string][] = [["ink", "Black"], ["peacock", "Blue"], ["sindoor", "Red"]];
 const isField = (e: Event) => !!(e.target as HTMLElement).closest?.("input, textarea, select, [popover], dialog");
 
-/** Where one is, as it stands behind the # of the address: a shelf of the library, the cards, a lesson, or a part of its kit. */
+/** Where one is, as it stands behind the # of the address: the library, a subject, the cards, a lesson, or a part of its kit. */
 type Place = { shelf: Shelf; practice: boolean; lesson: string | null; part: Tab | null };
 const readPlace = (hash: string): Place => {
   const [a = "", b = "", c = ""] = hash.replace(/^#/, "").split("/");
   const named = <T extends string>(all: readonly T[], s: string) => all.find((t) => t.toLowerCase() === s) ?? null;
-  return { shelf: named(SHELVES, a) ?? "Lessons", practice: a === "practise", lesson: a === "lesson" && b ? decodeURIComponent(b) : null, part: a === "lesson" ? named(TABS, c) : null };
+  return { shelf: a === "documents" ? a : a === "subject" && b ? decodeURIComponent(b) : "all", practice: a === "practise", lesson: a === "lesson" && b ? decodeURIComponent(b) : null, part: a === "lesson" ? named(TABS, c) : null };
 };
 const go = (to: string) => { location.hash = to; };
+const shelfAt = (s: Shelf) => (s === "all" ? "library" : s === "documents" ? s : `subject/${encodeURIComponent(s)}`);
 const lessonAt = (id: string, part?: Tab | null) => `lesson/${encodeURIComponent(id)}${part ? `/${part.toLowerCase()}` : ""}`;
 const onHash = (f: () => void) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); };
 
@@ -46,6 +49,7 @@ function App() {
   const room = useMemo(() => new Classroom(), []);
   if (import.meta.env.DEV) Object.assign(window, { room });
   const state = useSyncExternalStore(room.subscribe, room.snapshot);
+  const dictation = useMemo(() => new Dictation(() => room.set({ notice: "microphone" })), [room]);
   const svg = useRef<SVGSVGElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -60,7 +64,7 @@ function App() {
   const place = useMemo(() => readPlace(hash), [hash]);
   /** A panel of the board to look at when the lesson is open. */
   const look = useRef<number | null>(null);
-  const [things, reload] = useThings(`${state.id}${place.practice}${state.material?.name}`);
+  const [things, reload] = useThings(`${state.id}${place.practice}${place.part}${state.material?.name}${state.subject?.books}`);
   const [pen, setPen] = useState<PenStroke["pen"] | null>(null);
   const [numbers, setNumbers] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -77,6 +81,13 @@ function App() {
   const [phone, setPhone] = useState(() => matchMedia("(max-width: 899px)").matches);
   const started = state.phase !== "start";
   const close = useCallback(() => setDrawer(false), []);
+  // What is asked on the page of a subject belongs to that subject.
+  const subject = place.shelf === "all" || place.shelf === "documents" ? null : place.shelf;
+  useEffect(() => { if (!place.lesson && !started) void room.setSubject(subject); }, [room, subject, place.lesson, started]);
+  // Who asks for cards while learning sees them being made.
+  useEffect(() => { if (!state.made) return; setTab(({ notes: "Notes", cards: "Cards", quiz: "Quiz", podcast: "Podcast" } as const)[state.made]); setDrawer(true); room.set({ made: null }); }, [room, state.made]);
+  // The one who is dictating does not talk to the teacher at the same time.
+  useEffect(() => { if (state.microphone) dictation.cancel(); }, [dictation, state.microphone]);
 
   useEffect(() => {
     let stop = () => {};
@@ -200,7 +211,7 @@ function App() {
       <Orb state={state.notice && state.orb !== "speaking" ? "trouble" : state.orb} level={room.level} bands={room.bands} />
     </motion.button>
   );
-  const typeBar = <TypeBar key={typing === null ? "waits" : "on"} waits={typing === null} start={typing ?? ""} material={state.material} reading={state.reading} onSend={say} onClose={() => setTyping(null)} onFile={() => files.current?.click()} onDrop={() => room.dropMaterial()} />;
+  const typeBar = <TypeBar key={typing === null ? "waits" : "on"} waits={typing === null} start={typing ?? ""} material={state.material} reading={state.reading} dictation={dictation} heard={state.microphone} onSend={say} onClose={() => setTyping(null)} onFile={() => files.current?.click()} onDrop={() => room.dropMaterial()} />;
   const microphone = (
     <button type="button" aria-pressed={state.microphone} aria-label={micLabel} title={micLabel} onClick={() => void room.toggleMicrophone()}
       className={`flex h-11 shrink-0 items-center gap-2 rounded-full border-[1.5px] px-4 text-[16px] font-medium transition-colors duration-150 max-sm:px-3 ${state.microphone ? "border-ink bg-ink text-ground" : "border-line bg-ground hover:border-ink-2"}`}>
@@ -209,11 +220,12 @@ function App() {
   );
   const type = typing !== null && !heard && typeBar;
   const open = (id: string, part?: Tab, panel?: number) => { look.current = panel ?? null; go(lessonAt(id, part)); };
+  const showShelf = (s: Shelf) => { history.replaceState(null, "", `#${shelfAt(s)}`); dispatchEvent(new HashChangeEvent("hashchange")); };
   const quiet = started && state.orb === "listening" && !state.replaying;
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="relative h-full overflow-hidden"
+      <main className="relative h-full overflow-hidden [--drawer:min(520px,46vw)]"
         onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropping(true); } }}
         onDragLeave={(e) => { if (!e.relatedTarget) setDropping(false); }}
         onDrop={(e) => { e.preventDefault(); setDropping(false); addFile(e.dataTransfer.files); }}>
@@ -221,12 +233,13 @@ function App() {
 
         <Bar title={started ? state.title : undefined} onHome={() => go("")}>
           {started && <button type="button" title="Library" aria-label="Library" onClick={() => go("")} className={barButton}><Icon icon={Home01Icon} size={20} /></button>}
+          <Credit onOpen={() => setPopup("Usage")} />
           <button type="button" title={night ? "Day" : "Night"} aria-label={night ? "Day" : "Night"} onClick={(e) => turn(e.currentTarget)} className={barButton}><Icon icon={night ? Sun03Icon : Moon02Icon} size={20} /></button>
           <button type="button" title="Settings" aria-label="Settings" onClick={() => setPopup("Teacher")} className={barButton}><Icon icon={Settings01Icon} size={20} /></button>
           <LanguageMenu value={state.language} onChange={(l) => room.setLanguage(l)} />
         </Bar>
 
-        <div className="absolute inset-x-0 top-12 bottom-0" inert={!!place.part || place.practice} style={drawer && !phone ? { right: "min(440px, 50vw)" } : undefined}>
+        <div className="absolute inset-x-0 top-12 bottom-0" inert={!!place.part || place.practice} style={drawer && !phone ? { right: "var(--drawer)" } : undefined}>
           <div className="absolute inset-0 overflow-hidden" style={started ? { backgroundImage: "radial-gradient(var(--line) 1.1px, transparent 1.2px)", backgroundSize: "26px 26px" } : undefined}>
             <Surface svg={svg} room={room} pen={pen} onChoose={setChosen} />
           </div>
@@ -243,6 +256,7 @@ function App() {
                     {orb(heard ? Math.min(200, innerHeight * 0.24) : Math.min(168, innerWidth * 0.4, innerHeight * 0.19))}
                     <Rotating />
                     <div className="mt-4 flex w-full flex-col items-center gap-3">
+                      {state.subject && <p className="flex h-10 max-w-full items-center gap-2 rounded-full border-[1.5px] border-line bg-raised pr-1 pl-4 text-[15px]"><Icon icon={Folder01Icon} size={18} /><span className="truncate leading-[1.5]"><b className="font-semibold">{state.subject.name}</b>{state.subject.books > 0 && <span className="text-ink-2">, with {state.subject.books} {state.subject.books === 1 ? "document" : "documents"}</span>}</span><button type="button" aria-label="Leave the subject" title="Leave the subject" onClick={() => showShelf("all")} className="grid size-8 place-items-center rounded-full text-[18px] leading-none text-ink-2 hover:bg-line hover:text-ink">×</button></p>}
                       {typeBar}
                       {!state.material && !state.reading && <div className="w-[min(38rem,calc(100vw-2.5rem))] max-w-full"><DropZone onChoose={() => files.current?.click()} onFiles={(f) => { setDropping(false); addFile(f); }} /></div>}
                       <div className="flex flex-wrap items-center justify-center gap-2">{microphone}</div>
@@ -255,10 +269,10 @@ function App() {
                       ))}
                     </div>
                   </div>
-                  {things && <button type="button" onClick={() => vault.current?.scrollIntoView({ behavior: "smooth" })} className={`${pill} relative mx-auto mt-auto mb-5 gap-2`}>{things.lessons.length ? "Your lessons" : "Your library"}<Icon icon={ArrowDown01Icon} size={18} /></button>}
+                  {things && <button type="button" onClick={() => vault.current?.scrollIntoView({ behavior: "smooth" })} className={`${pill} relative mx-auto mt-auto mb-5 gap-2`}>{things.lessons.length ? "Your sessions" : "Your library"}<Icon icon={ArrowDown01Icon} size={18} /></button>}
                 </section>
                 <div ref={vault} className="pt-10" />
-                {things && <Vault things={things} reload={reload} shelf={place.shelf} onShelf={(s) => { history.replaceState(null, "", `#${s.toLowerCase()}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onOpen={open} onPractice={() => go("practise")} onAsk={say} onFile={() => files.current?.click()} onFiles={(f) => { setDropping(false); addFile(f); }} onBook={(m) => { room.takeMaterial(m); setTyping(""); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+                {things && <Vault things={things} reload={reload} shelf={place.shelf} onShelf={showShelf} onAdd={(id, books) => void room.fileUnder(id, books).then(reload)} onOpen={open} onPractice={() => go("practise")} onAsk={say} onFile={() => files.current?.click()} onFiles={(f) => { setDropping(false); addFile(f); }} onBook={(m) => { room.takeMaterial(m); setTyping(""); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); }} />}
               </motion.div>
             )}
           </AnimatePresence>
@@ -314,8 +328,8 @@ function App() {
 
         <AnimatePresence>
           {drawer && started && !place.part && <KitDrawer key="kit" room={room} tab={tab} onTab={setTab} onLarge={() => go(lessonAt(state.id!, tab))} onClose={close} />}
-          {place.part && place.lesson === state.id && <Reader key="reader" room={room} tab={place.part} onTab={(t) => { history.replaceState(null, "", `#${lessonAt(place.lesson!, t)}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onBoard={() => go(lessonAt(place.lesson!))} onBack={() => go("")} />}
-          {place.practice && things && <Practice key="practice" lessons={things.lessons} onBack={() => go("cards")} onLesson={(id) => open(id)} />}
+          {place.part && place.lesson === state.id && <Reader key="reader" room={room} tab={place.part} lessons={things?.lessons ?? []} onOther={(id) => { history.replaceState(null, "", `#${lessonAt(id, "Podcast")}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onTab={(t) => { history.replaceState(null, "", `#${lessonAt(place.lesson!, t)}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onBoard={() => go(lessonAt(place.lesson!))} onBack={() => go(shelfAt(room.lesson?.subject ?? "all"))} />}
+          {place.practice && things && <Practice key="practice" lessons={things.lessons} onBack={() => go("library")} onLesson={(id) => open(id)} />}
         </AnimatePresence>
         {popup && <Settings room={room} start={popup} onClose={() => setPopup(null)} onChanged={reload} />}
 
@@ -326,6 +340,19 @@ function App() {
         )}
       </main>
     </MotionConfig>
+  );
+}
+
+/** How much of the credit is left, always in sight once the student has said how much there was. */
+function Credit({ onOpen }: { onOpen: () => void }) {
+  const share = useSyncExternalStore(usage.subscribe, () => usage.share);
+  if (share === null) return null;
+  const low = (usage.left ?? 0) < LOW;
+  const label = `${share} percent of your credit is left`;
+  return (
+    <button type="button" title={label} aria-label={label} onClick={onOpen} className={`flex h-9 shrink-0 items-center gap-2 rounded-lg px-2 text-[14px] tabular-nums transition-colors duration-150 hover:bg-line/70 ${low ? "text-sindoor" : "text-ink-2"}`}>
+      <svg aria-hidden viewBox="0 0 20 20" className="size-[18px] -rotate-90" fill="none" strokeWidth="3"><circle cx="10" cy="10" r="8" stroke="var(--line)" /><circle cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${share} 100`} stroke="currentColor" className={low ? "" : "text-peacock"} /></svg>{share}%
+    </button>
   );
 }
 

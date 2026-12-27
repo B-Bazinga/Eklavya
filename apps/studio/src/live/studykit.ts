@@ -1,23 +1,25 @@
 import {
-  BulbulVoice, LANGUAGES, answer, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, wavHead, translateCards, translateNotes, textOf,
+  BulbulVoice, LANGUAGES, answer, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, translate, wavHead, translateCards, translateNotes, textOf,
   type Answer, type Language, type Notes, type Piece, type Told, type Usage,
 } from "@eklavya/engine";
 import { doodleFile } from "../board/doodles";
 import { chartPicture } from "../board/mermaid";
 import type { Classroom } from "./classroom";
 import { envelope, type Envelope } from "./envelope";
-import { download, type FileKind } from "./files";
+import { download, makeFile, type FileKind } from "./files";
+import { folder } from "./folder";
 import { journal } from "./journal";
 import { settings } from "./settings";
-import { store, type Kit, type Lesson, type QuizResult } from "./store";
+import { podcastKey, store, type Kit, type Lesson, type Podcast, type QuizResult } from "./store";
 
 export type Part = "notes" | "cards" | "quiz" | "podcast";
 export type Work = "making" | "failed" | undefined;
 
 /** Everything that is made from a lesson afterwards. */
 export class StudyKit {
-  private works = new Map<string, Partial<Record<Part | "translate" | "details" | "file", Work>>>();
+  private works = new Map<string, Partial<Record<Part | "translate" | "details" | "file" | `podcast ${Language}`, Work>>>();
   private spoken = new Map<string, number>();
+  private keeping: Promise<void> = Promise.resolve();
   private abort = new AbortController();
   private running = new Map<string, Promise<void>>();
 
@@ -25,8 +27,8 @@ export class StudyKit {
 
   /** What is being made for the lesson that is open. */
   get work() { return this.works.get(this.room.lesson?.id ?? "") ?? {}; }
-  /** How much of its podcast has been spoken, 0 to 1. */
-  get progress() { return this.spoken.get(this.room.lesson?.id ?? "") ?? 0; }
+  /** How much of its podcast in a language has been spoken, 0 to 1. */
+  progress(language: Language) { return this.spoken.get(`${this.room.lesson?.id} ${language}`) ?? 0; }
 
   /** Notes and cards are ready when the student looks for them, and know the whole lesson. */
   prepare() {
@@ -55,6 +57,7 @@ export class StudyKit {
   make(part: Part, again = false): Promise<void> {
     const lesson = this.room.lesson;
     if (!lesson || (lesson.kit[part] && !again)) return Promise.resolve();
+    if (part === "podcast") return this.makePodcast(lesson.kit.language);
     const name = `${lesson.id}/${part}`;
     const running = this.running.get(name);
     if (running) return running;
@@ -68,6 +71,49 @@ export class StudyKit {
     const open = this.room.lesson;
     if (open?.id === id) change(open.kit);
     await store.change(id, (l) => { if (l !== open) change(l.kit); });
+  }
+
+  /** Two voices talk the lesson through, in any language: another one than that of the lesson, for a friend. */
+  async makePodcast(language: Language): Promise<void> {
+    const lesson = this.room.lesson;
+    if (!lesson) return;
+    const { id } = lesson;
+    const name = `${id}/podcast ${language}`;
+    if (this.running.has(name)) return this.running.get(name);
+    const { signal } = this.abort;
+    const p = (async () => {
+      this.show(id, `podcast ${language}`, "making");
+      this.show(id, "podcast", "making");
+      let failed = false;
+      try {
+        const upTo = lesson.beats.filter((b) => b.say).at(-1)?.id ?? 0;
+        const route = settings.route();
+        const [parts, [title = lesson.title]] = await Promise.all([makePodcast({ ...this.job(lesson), language }), translate(route, [lesson.title], lesson.language, language, signal).catch(() => [lesson.title])]);
+        const made = await this.record(id, language, parts.flatMap((x) => x.lines), signal);
+        let from = 0;
+        const starts = parts.map((x) => { const at = from; from += x.lines.length; return { title: x.title, from: at }; });
+        const podcast: Podcast = { ...made.podcast, parts: starts, title, upTo };
+        signal.throwIfAborted();
+        // Where it is kept depends on what is there by now, so two that are ready at once take turns.
+        await (this.keeping = this.keeping.catch(() => {}).then(async () => {
+          const now = await store.lesson(id);
+          if (!now) return;
+          await store.saveSound(podcastKey(now, language), made.sound);
+          await this.put(id, (k) => {
+            if (!k.podcast || k.podcast.language === language) { k.podcast = podcast; k.upTo = { ...k.upTo, podcast: upTo }; }
+            else k.podcasts = { ...k.podcasts, [language]: podcast };
+          });
+        }));
+      } catch (e) {
+        if (signal.aborted) return;
+        failed = true;
+        if (this.room.lesson?.id === id) this.room.trouble(e);
+      }
+      this.show(id, `podcast ${language}`, failed ? "failed" : undefined);
+      this.show(id, "podcast", undefined);
+    })().finally(() => this.running.delete(name));
+    this.running.set(name, p);
+    return p;
   }
 
   private async run(part: Part, lesson: Lesson) {
@@ -91,15 +137,9 @@ export class StudyKit {
       } else if (part === "cards") {
         const cards = (await makeCards(job)).map((c) => newCard(c, crypto.randomUUID()));
         change = (k) => { const old = known < 0 ? [] : k.cards ?? []; k.cards = [...old, ...cards.filter((c) => !old.some((o) => o.front === c.front))]; };
-      } else if (part === "quiz") {
+      } else {
         const quiz = await makeQuiz(job);
         change = (k) => { k.quiz = quiz; };
-      } else {
-        const parts = await makePodcast(job);
-        const podcast = await this.record(id, kit.language, parts.flatMap((p) => p.lines), signal);
-        let from = 0;
-        const starts = parts.map((p) => { const at = from; from += p.lines.length; return { title: p.title, from: at }; });
-        change = (k) => { k.podcast = { ...podcast, parts: starts }; };
       }
       if (signal.aborted) return;
       await this.put(id, (k) => { change(k); k.upTo = { ...k.upTo, [part]: upTo }; });
@@ -147,7 +187,8 @@ export class StudyKit {
     const voices = { A: new BulbulVoice(() => settings.route()), B: new BulbulVoice(() => settings.route()) };
     for (const v of Object.values(voices)) Object.assign(v, { language, pace: 1.04 });
     voices.B.speaker = LANGUAGES[language].second;
-    this.spoken.set(id, 0);
+    const name = `${id} ${language}`;
+    this.spoken.set(name, 0);
     const spoken: Float32Array[][] = Array.from(lines, () => []);
     let done = 0;
     try {
@@ -157,8 +198,8 @@ export class StudyKit {
           await voices[who].speak(line.text, (s) => spoken[i]!.push(s), signal);
           signal.throwIfAborted();
           cost?.spoken(line.text);
-          this.spoken.set(id, ++done / lines.length);
-          this.show(id, "podcast", "making");
+          this.spoken.set(name, ++done / lines.length);
+          this.show(id, `podcast ${language}`, "making");
         }
       }));
     } finally {
@@ -173,8 +214,7 @@ export class StudyKit {
       at += spoken[i]!.reduce((a, s) => a + s.length, 0) / store.rate + 0.22;
       return line;
     });
-    await store.saveSound(`${id}/podcast`, all);
-    return { lines: timed, seconds: at, language };
+    return { podcast: { lines: timed, seconds: at, language }, sound: all };
   }
 
   /** Notes and cards in another language. The learning history of the cards stays. */
@@ -219,21 +259,38 @@ export class StudyKit {
     if (lesson) void this.put(lesson.id, (k) => { k.result = result; }).catch(() => this.room.set({ notice: "storage" }));
   }
 
-  async podcast(): Promise<{ file: Blob; envelope: Envelope } | null> {
-    const sound = this.room.lesson && (await store.pcm(`${this.room.lesson.id}/podcast`));
+  async podcast(language: Language): Promise<{ file: Blob; envelope: Envelope } | null> {
+    const sound = this.room.lesson && (await store.pcm(podcastKey(this.room.lesson, language)));
     return sound ? { file: new Blob([wavHead(sound.length, store.rate), sound], { type: "audio/wav" }), envelope: envelope(sound, store.rate) } : null;
   }
 
   /** One part of the open lesson as a file. */
-  async export(what: FileKind) {
+  async export(what: FileKind, language?: Language) {
     const { lesson, view } = this.room;
     if (!lesson) return;
     this.show(lesson.id, "file", "making");
-    try { await download(lesson, what, view ? () => view.shown() : undefined, doodleFile, chartPicture); this.show(lesson.id, "file", undefined); }
+    try { await download(lesson, what, language, view ? () => view.shown() : undefined, doodleFile, chartPicture); this.show(lesson.id, "file", undefined); }
     catch (e) { journal("file", { what, error: String(e) }); this.show(lesson.id, "file", "failed"); }
   }
 
-  private show(id: string, part: Part | "translate" | "details" | "file", work: Work) {
+  /** Gives the podcast to another program, like a messenger. Where that is not possible it is saved. */
+  async share(language: Language) {
+    const { lesson } = this.room;
+    if (!lesson) return;
+    this.show(lesson.id, "file", "making");
+    try {
+      const made = await makeFile(lesson, "podcast", language);
+      if (made) {
+        const file = new File([made.blob], made.name, { type: made.blob.type });
+        const data = { files: [file], title: made.about.title, text: made.about.description };
+        const given = navigator.canShare?.(data) && (await navigator.share(data).then(() => true, (e: unknown) => (e as Error).name === "AbortError"));
+        if (!given) await folder.save(made.name, made.blob, made.about.folder);
+      }
+      this.show(lesson.id, "file", undefined);
+    } catch (e) { journal("share", { error: String(e) }); this.show(lesson.id, "file", "failed"); }
+  }
+
+  private show(id: string, part: Part | "translate" | "details" | "file" | `podcast ${Language}`, work: Work) {
     this.works.set(id, { ...this.works.get(id), [part]: work });
     this.changed();
   }

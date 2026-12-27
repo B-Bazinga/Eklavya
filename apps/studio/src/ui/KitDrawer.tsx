@@ -1,11 +1,13 @@
-import { ArrowExpand01Icon, BookOpen01Icon, Cards01Icon, Download04Icon, HeadphonesIcon, Link01Icon, Note01Icon, PlayIcon, QuizIcon, Refresh01Icon, TranslateIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowExpand01Icon, BookOpen01Icon, Cards01Icon, Download04Icon, HeadphonesIcon, Link01Icon, Note01Icon, PlayIcon, QuizIcon, Refresh01Icon, Share08Icon, TranslateIcon, Video01Icon } from "@hugeicons/core-free-icons";
 import { LANGUAGES, due, partsOfPodcast, type Card, type Language, type Notes as NotesType, type QuizItem } from "@eklavya/engine";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Classroom } from "../live/classroom";
 import { at, type Envelope } from "../live/envelope";
 import type { FileKind } from "../live/files";
-import type { Lesson } from "../live/store";
+import { podcastsOf, type Lesson } from "../live/store";
+import { films } from "../film/films";
+import { Recording } from "./Films";
 import type { Part } from "../live/studykit";
 import { Cover } from "./Cover";
 import { Deck, toneOf } from "./Deck";
@@ -17,9 +19,9 @@ import { Player, minutes, type PlayerPart } from "./Player";
 import { QuizPlay } from "./QuizPlay";
 import { Rich } from "./Rich";
 
-export const TABS = ["Notes", "Cards", "Quiz", "Podcast", "Sources"] as const;
+export const TABS = ["Notes", "Cards", "Quiz", "Podcast", "Recording", "Sources"] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_ICONS = { Notes: Note01Icon, Cards: Cards01Icon, Quiz: QuizIcon, Podcast: HeadphonesIcon, Sources: Link01Icon } as const;
+export const TAB_ICONS = { Notes: Note01Icon, Cards: Cards01Icon, Quiz: QuizIcon, Podcast: HeadphonesIcon, Recording: Video01Icon, Sources: Link01Icon } as const;
 
 /** In a few letters, how far a part of the kit is. Empty when there is nothing of it yet. */
 export function stateOf(l: Lesson, tab: Tab): string {
@@ -27,7 +29,8 @@ export function stateOf(l: Lesson, tab: Tab): string {
   if (tab === "Notes") return kit.notes ? "Ready" : "";
   if (tab === "Cards") { const n = kit.cards ? due(kit.cards).length : 0; return kit.cards ? (n ? `${n} waiting` : `${kit.cards.length}`) : ""; }
   if (tab === "Quiz") return kit.quiz ? (kit.result ? `${kit.result.right} of ${kit.result.of}` : `${kit.quiz.length} questions`) : "";
-  if (tab === "Podcast") return kit.podcast ? minutes(kit.podcast.seconds) : "";
+  if (tab === "Podcast") { const n = podcastsOf(kit).length; return n > 1 ? `${n} languages` : kit.podcast ? minutes(kit.podcast.seconds) : ""; }
+  if (tab === "Recording") { const f = films.of(l.id); return films.now?.id === l.id ? `${Math.round(films.now.p * 100)} %` : f ? minutes(f.seconds) : ""; }
   const n = l.sources.length + Object.values(l.pictures ?? {}).filter((p) => p.credit).length;
   return n ? String(n) : "";
 }
@@ -58,6 +61,7 @@ export function KitPart({ room, tab, large, others = [], onOther }: { room: Clas
   const kit = room.lesson?.kit;
   const enough = (room.lesson?.beats.filter((b) => b.say && b.by === "teacher").length ?? 0) >= 4;
   useEffect(() => { if (enough) room.kit.prepare(); }, [room, enough]);
+  if (tab === "Recording" && room.lesson?.beats.length) return <Recording room={room} large={large} />;
   return !kit || !enough ? <Nothing name="seedling" title="Not yet">Your notes, cards and podcast are made from the lesson. Come back when the teacher has said a little more.</Nothing>
     : tab === "Notes" ? <Made room={room} part="notes" wait="Writing your notes">{kit.notes && <Notes room={room} notes={kit.notes} large={large} />}</Made>
     : tab === "Cards" ? <Made room={room} part="cards" wait="Writing your cards">{kit.cards && <Cards key={room.lesson!.id} room={room} cards={kit.cards} />}</Made>
@@ -102,7 +106,7 @@ const Actions = ({ children }: { children: ReactNode }) => <div className="mb-6 
 const small = `${pill} gap-2 !h-10 !px-3.5 !text-[15px]`;
 
 /** Something that is being made, was made, or could not be made. */
-function Made({ room, part, wait, children }: { room: Classroom; part: Part; wait: string; children: ReactNode }) {
+function Made({ room, part, wait, children, p = 0 }: { room: Classroom; part: Part; wait: string; children: ReactNode; /** How far it is, from 0 to 1. */ p?: number }) {
   const work = room.kit.work[part];
   if (children) return children;
   if (work === "failed") return (
@@ -111,7 +115,6 @@ function Made({ room, part, wait, children }: { room: Classroom; part: Part; wai
       <button type="button" className={strong} onClick={() => void room.kit.make(part, true)}>Try again</button>
     </div>
   );
-  const p = part === "podcast" ? room.kit.progress : 0;
   return (
     <div role="status" className="grid max-w-[30em] gap-4">
       <p className="flex items-center gap-3 text-[17px] text-ink-2"><Dots />{wait}{p > 0 && `, ${Math.round(p * 100)} %`}</p>
@@ -230,41 +233,72 @@ export const partsOfKit = (p: NonNullable<Lesson["kit"]["podcast"]>): PlayerPart
 /** The podcast that is opened next begins to play by itself. */
 let goesOn = false;
 
+/** The languages in which the podcast is there, and all others in which it can be made. */
+function Languages({ room, now, onNow }: { room: Classroom; now: Language; onNow: (l: Language) => void }) {
+  const have = podcastsOf(room.lesson!.kit).map((p) => p.language);
+  const all = Object.keys(LANGUAGES) as Language[];
+  const making = all.filter((l) => !have.includes(l) && room.kit.work[`podcast ${l}`]);
+  const shown = [...have, ...making];
+  const rest = all.filter((l) => !shown.includes(l));
+  return (
+    <div role="group" aria-label="Languages of the podcast" className="flex flex-wrap items-center gap-1.5">
+      {shown.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === now} onClick={() => onNow(l)} className={`flex h-9 items-center gap-2 rounded-full px-3.5 text-[15px] transition-colors duration-150 ${l === now ? "bg-ink font-medium text-ground" : "border-[1.5px] border-line text-ink-2 hover:text-ink"}`}>{LANGUAGES[l].name}{room.kit.work[`podcast ${l}`] === "making" && <span className="text-[13px] tabular-nums">{Math.round(room.kit.progress(l) * 100)} %</span>}</button>)}
+      {rest.length > 0 && <label className={`${pill} relative gap-1.5 !h-9 !px-3 !text-[15px] focus-within:outline-2 focus-within:outline-peacock`}><Icon icon={Add01Icon} size={17} />In another language
+        <select aria-label="Make the podcast in another language" value="" onChange={(e) => { const l = e.target.value as Language; if (!l) return; onNow(l); void room.kit.makePodcast(l); }} className="absolute inset-0 cursor-pointer opacity-0"><option value="">Choose a language</option>{rest.map((l) => <option key={l} value={l}>{LANGUAGES[l].name === LANGUAGES[l].english ? LANGUAGES[l].name : `${LANGUAGES[l].name}, ${LANGUAGES[l].english}`}</option>)}</select></label>}
+    </div>
+  );
+}
+
 function Podcast({ room, large, others, onOther }: { room: Classroom; large?: boolean | undefined; others: Lesson[]; onOther?: ((id: string) => void) | undefined }) {
   const lesson = room.lesson!;
-  const { podcast } = lesson.kit;
+  const all = podcastsOf(lesson.kit);
+  const [chosen, setChosen] = useState<Language | null>(null);
+  const language = chosen ?? (all.find((p) => p.language === lesson.kit.language) ?? all[0])?.language ?? lesson.kit.language;
+  const podcast = all.find((p) => p.language === language);
+  const work = room.kit.work[`podcast ${language}`];
   const audio = useRef<HTMLAudioElement>(null);
   const [url, setUrl] = useState("");
   const [sound, setSound] = useState<Envelope | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   useEffect(() => {
+    setUrl("");
+    setPlaying(false);
     if (!podcast) return;
     let made = "";
     let gone = false;
-    void room.kit.podcast().then((p) => { if (!p || gone) return; setUrl((made = URL.createObjectURL(p.file))); setSound(p.envelope); });
+    void room.kit.podcast(language).then((p) => { if (!p || gone) return; setUrl((made = URL.createObjectURL(p.file))); setSound(p.envelope); });
     return () => { gone = true; if (made) URL.revokeObjectURL(made); };
-  }, [room, podcast]);
+  }, [room, podcast, language]);
   useEffect(() => { if (url && goesOn) { goesOn = false; void audio.current?.play().catch(() => {}); } }, [url]);
   const now = useCallback(() => audio.current?.currentTime ?? 0, []);
   const bands = useCallback((t: number) => (audio.current?.paused === false ? at(sound, t) : at(null, 0)), [sound]);
   const parts = useMemo(() => (podcast ? partsOfKit(podcast) : []), [podcast]);
-  if (!podcast) {
-    if (room.kit.work.podcast) return <Made room={room} part="podcast" wait={room.kit.progress ? "Recording" : "Writing the conversation"}>{null}</Made>;
-    return <Nothing name="train" title="For the bus" action={<button type="button" className={strong} onClick={() => void room.kit.make("podcast")}>Make the podcast</button>}>Two voices talk this lesson through in {LANGUAGES[lesson.kit.language].name}, in short parts that you can hear one by one, and you can read along. Making it takes about a minute.</Nothing>;
-  }
+  const name = LANGUAGES[language].name;
+  if (!podcast) return (
+    <div className={plays(room, "Podcast") ? "px-6 pt-5 pb-8" : ""}>
+      {(all.length > 0 || work) && <div className="mb-7"><Languages room={room} now={language} onNow={setChosen} /></div>}
+      {work === "making" ? <Made room={room} part="cards" p={room.kit.progress(language)} wait={room.kit.progress(language) ? `Recording it in ${name}` : `Writing the conversation in ${name}`}>{null}</Made>
+        : <Nothing name="train" title={work === "failed" ? "That did not work" : "For the bus"} action={<div className="flex flex-wrap items-center gap-2"><button type="button" className={strong} onClick={() => void room.kit.makePodcast(language)}>{work === "failed" ? "Try again" : `Make it in ${name}`}</button>{!all.length && !work && <Languages room={room} now={language} onNow={setChosen} />}</div>}>Two voices talk this lesson through, in short parts that you can hear one by one, and you can read along. Make it in your own language, and in that of a friend. It takes about a minute.</Nothing>}
+    </div>
+  );
   const narrow = matchMedia("(max-width: 1023px)").matches;
-  const other = podcast.language !== lesson.kit.language;
   const queue = others.filter((l) => l.kit.podcast && l.id !== lesson.id);
   const go = (id: string) => { goesOn = true; onOther?.(id); };
+  const old = podcast.upTo !== undefined && lesson.beats.filter((b) => b.say && b.id > podcast.upTo!).length >= 3;
   return (
     <div className="flex h-full flex-col">
       <audio ref={audio} src={url || undefined} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-      <div className="min-h-0 flex-1"><Player title={lesson.title} lines={podcast.lines} parts={parts} seconds={podcast.seconds} now={now} bands={bands} playing={playing} lang={podcast.language} small={!large || narrow} speed={speed} cover={<Sleeve lesson={lesson} />}
+      <div className={`flex shrink-0 flex-wrap items-center gap-2 pb-4 ${!large || narrow ? "px-6 pt-4" : ""}`}>
+        <Languages room={room} now={language} onNow={setChosen} />
+        <button type="button" disabled={room.kit.work.file === "making"} onClick={() => void room.kit.share(language)} className={`${pill} gap-2 !h-9 !px-3.5 !text-[15px] lg:ml-auto`}><Icon icon={Share08Icon} size={17} />{room.kit.work.file === "making" ? "Packing it" : "Share"}</button>
+      </div>
+      {(old || work) && <div className={`shrink-0 pb-4 ${!large || narrow ? "px-6" : ""}`}>{work === "making" ? <p role="status" className="text-[15px] text-ink-2">Making it new, {Math.round(room.kit.progress(language) * 100)} %</p> : <p className="text-[15px] text-ink-2">{work === "failed" ? "That did not work." : "The lesson went on after this was recorded."} <button type="button" onClick={() => void room.kit.makePodcast(language)} className="border-b-[1.5px] border-line font-medium text-ink hover:border-peacock">{work === "failed" ? "Try again" : "Make it new"}</button></p>}</div>}
+      <div className="min-h-0 flex-1"><Player key={language} title={podcast.title ?? lesson.title} lines={podcast.lines} parts={parts} seconds={podcast.seconds} now={now} bands={bands} playing={playing} lang={podcast.language} small={!large || narrow} speed={speed} cover={<Sleeve lesson={lesson} />}
         onToggle={() => { room.hush(); void (playing ? audio.current?.pause() : audio.current?.play()); }}
         onJump={(to) => { if (audio.current) { audio.current.currentTime = Math.min(podcast.seconds - 0.05, Math.max(0, to)); if (!playing) { room.hush(); void audio.current.play(); } } }}
         onSpeed={() => { const s = speed >= 1.75 ? 0.75 : speed + 0.25; setSpeed(s); if (audio.current) audio.current.playbackRate = s; }}
-        onSave={() => void room.kit.export("podcast")} onNext={queue[0] && onOther ? () => go(queue[0]!.id) : undefined}
+        onSave={() => void room.kit.export("podcast", language)} onNext={queue[0] && onOther ? () => go(queue[0]!.id) : undefined}
         more={queue.length > 0 && onOther && (
           <div className="mt-6 border-t-[1.5px] border-line pt-5">
             <h3 className="mb-2 text-[15px] font-semibold text-ink-2">From your other sessions</h3>
@@ -273,8 +307,6 @@ function Podcast({ room, large, others, onOther }: { room: Classroom; large?: bo
             ))}</ul>
           </div>
         )} /></div>
-      {!other && <div className="shrink-0 px-6 empty:hidden [&>p]:my-3"><Older room={room} part="podcast">The lesson went on after this was recorded.</Older></div>}
-      {other && <div className="shrink-0 px-6 py-3">{room.kit.work.podcast ? <Made room={room} part="podcast" wait="Recording">{null}</Made> : <button type="button" className={small} onClick={() => void room.kit.make("podcast", true)}>Make it in {LANGUAGES[lesson.kit.language].name}</button>}</div>}
     </div>
   );
 }

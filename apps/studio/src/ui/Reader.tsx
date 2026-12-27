@@ -10,9 +10,11 @@ import { Doodle } from "./Doodle";
 import { Icon, pill, strong } from "./Icon";
 import { KitPart, TABS, TAB_ICONS, plays, stateOf, type Tab } from "./KitDrawer";
 import { Sheet } from "./Sheet";
+import { useFilms } from "./Films";
 
 /** A session on a page of its own: its parts at the left, one of them open. */
 export function Reader({ room, tab, lessons, onTab, onBoard, onBack, onOther }: { room: Classroom; tab: Tab; lessons: Lesson[]; onTab: (t: Tab) => void; onBoard: () => void; onBack: () => void; onOther: (id: string) => void }) {
+  useFilms();
   const l = room.lesson!;
   const work = room.kit.work as Record<string, string | undefined>;
   const same = lessons.filter((x) => (x.subject ?? "") === (l.subject ?? ""));
@@ -34,7 +36,7 @@ export function Reader({ room, tab, lessons, onTab, onBoard, onBack, onOther }: 
         </nav>
       </aside>
       <div role="tabpanel" aria-label={tab} className={`min-h-0 ${plays(room, tab) ? "lg:px-[clamp(1.25rem,4vw,3.5rem)] lg:pt-8" : "overflow-y-auto"}`}>
-        <div className={plays(room, tab) ? "mx-auto h-full max-w-[1180px]" : `mx-auto pt-8 pb-24 ${tab === "Cards" ? "w-[min(480px,100%-2.5rem)] [--deck:min(25.5rem,calc((100dvh-20rem)*0.8))]" : tab === "Quiz" ? "w-[min(860px,100%-2.5rem)]" : "w-[min(740px,100%-2.5rem)]"}`}>
+        <div className={plays(room, tab) ? "mx-auto h-full max-w-[1180px]" : `mx-auto pt-8 pb-24 ${tab === "Cards" ? "w-[min(480px,100%-2.5rem)] [--deck:min(25.5rem,calc((100dvh-20rem)*0.8))]" : tab === "Quiz" ? "w-[min(860px,100%-2.5rem)]" : tab === "Recording" ? "w-[min(1060px,100%-2.5rem)]" : "w-[min(740px,100%-2.5rem)]"}`}>
           <KitPart room={room} tab={tab} large others={same} onOther={onOther} />
         </div>
       </div>

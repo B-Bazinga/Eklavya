@@ -13,6 +13,7 @@ import { Hooks } from "./hooks";
 import { plan, solve, type Brief, type Plan, type Section } from "./planner";
 import type { Skill } from "./skills";
 import { illustrate, type Made } from "./illustrator";
+import { personaOf, type PersonaId } from "./personas";
 import { quote, type Source } from "./web";
 import { USUAL, ask, describe, instructions, unfinished, type Depth, type ToolName } from "./teacher";
 
@@ -33,6 +34,12 @@ export type TutorOptions = {
   depth?: Depth;
   /** How the student wants the board to be written. */
   board?: BoardStyle;
+  /** Who the teacher is. */
+  persona?: PersonaId;
+  /** Draws a mermaid diagram into its mark, before it is shown. One without a picture is left out. */
+  onChart?(mark: Extract<Mark, { kind: "mermaid" }>): Promise<void>;
+  /** The student asked for something to study with. */
+  onMake?(what: "notes" | "cards" | "quiz" | "podcast"): void;
   /** The student asked the teacher for other notes. */
   onBoard?(board: BoardStyle): void;
   /** Something was heard that was not meant for the teacher. The lesson goes on. */
@@ -75,6 +82,12 @@ const LONG = 45_000;
 /** Words that mean "go on". Known ones need no model. */
 const AGREE = /^(h+m+|m+h*m*|uh ?huh|ok(ay)?|yes|yeah|right|got it|i see|go on|continue|carry on|haan?( ji)?|ji( haan)?|achh?a|theek hai|sahi|samajh gay[ai]|हम्म*|हाँ( जी)?|हां( जी)?|जी( हाँ| हां)?|अच्छा|ठीक( है)?|सही( है)?|ओके|समझ गय[ाी]|होय|हो|बरं|சரி|ஆமா|ஆம்|ఓకే|సరే|అవును|হ্যাঁ|আচ্ছা|ঠিক আছে|ಸರಿ|ಹೌದು|ശരി|അതെ|હા|બરાબર|ਹਾਂ|ਠੀਕ ਹੈ|ହଁ|ଠିକ ଅଛି)[\s.!,।]*$/iu;
 const STOP = /^(stop|please stop|stop it|enough|bas|ruko|ruk jao|बस|रुको|रुक जाओ|थांब|நிறுத்து|ఆపు|থামো|ನಿಲ್ಲಿಸು|നിർത്തൂ|બસ|ਰੁਕੋ|ରୁହ)[\s.!,।]*$/iu;
+
+/** Words with which people end a conversation. */
+const BYE = /\b(i'?m (good|done|fine)|that'?s (all|it|enough)|(good ?)?bye|thanks?|thank you|see you|let'?s (stop|finish|end)|no more|enough for (now|today)|shukriya|dhanyava+d|alvida|bas itna)\b|धन्यवाद|शुक्रिया|अलविदा|आज के लिए (बस|इतना)|நன்றி|ధన్యవాద|ধন্যবাদ|ধন্যবাদ|ધન્યવાદ|આભાર|ಧನ್ಯವಾದ|നന്ദി|ਧੰਨਵਾਦ|ଧନ୍ୟବାଦ/iu;
+const isBye = (text: string) => BYE.test(text) && text.trim().split(/\s+/).length < 12 && !/[?？]|\b(but|what|why|how|explain|next|another|again|more about|make|tell|show)\b/i.test(text);
+/** Questions that ask what the student wants, not what they understood. */
+export const isOffer = (question: string) => /\b(anything else|any (other )?questions?|would you like|do you want|want (me )?to|shall (we|i)|should (we|i)|ready (to|for)|does (that|this) make sense|which (part|side)|what would you)\b|और कुछ|कुछ और|क्या आप चाह/iu.test(question);
 
 const FOR_ME = {
   type: "noul", instructions: "Is this said to the teacher, so that the teacher has to react now?",
@@ -194,6 +207,7 @@ export class Tutor {
 
   /** Takes up the plan again after a pause. */
   goOn() {
+    this.over = false;
     if (this.held) return this.release();
     if (this.o.conductor.busy || this.turn?.streaming || this.phase === "over") return;
     if (this.retry) return this.retry();
@@ -216,6 +230,11 @@ export class Tutor {
   /** How the board is written from the next answer on. */
   useBoard(board: BoardStyle) {
     this.o.board = board;
+  }
+
+  /** Who talks from the next answer on. */
+  usePersona(persona: PersonaId) {
+    this.o.persona = persona;
   }
 
   /** The next sentence is in the new language. */
@@ -442,6 +461,10 @@ export class Tutor {
     if (kind === "subject" && this.o.onSubject) return this.o.onSubject(text);
     this.o.onTurn?.(text);
     const cutOff = this.stopTurn();
+    if (kind === "goodbye") {
+      this.todo.unshift(...cutOff);
+      return this.farewell(text);
+    }
     if (kind === "stop") {
       this.todo.unshift(...cutOff);
       return this.enter("listening");
@@ -460,6 +483,17 @@ export class Tutor {
     this.release();
     this.o.onAside?.(text);
   }
+
+  /** The student has had enough for today. What was not taught stays for another time. */
+  private farewell(text: string) {
+    this.planning?.abort();
+    this.chatting = false;
+    this.lastQuestion = "";
+    this.over = true;
+    this.speak("goodbye", ask.goodbye(text));
+  }
+  /** The student said goodbye, so nothing begins by itself. */
+  private over = false;
 
   /** Answers a question that came in the middle of something. */
   private answer(text: string, facts: Promise<string>) {
@@ -501,9 +535,10 @@ export class Tutor {
     return (await decide(this.o.route(), this.moment(text, before), { forme: FOR_ME }, AbortSignal.timeout(1200))).forme.noul;
   }
 
-  private async kindOf(text: string, sure: boolean): Promise<{ kind: "agreement" | "question" | "subject" | "stop" | "aside"; confidence: number }> {
+  private async kindOf(text: string, sure: boolean): Promise<{ kind: "agreement" | "question" | "subject" | "stop" | "goodbye" | "aside"; confidence: number }> {
     if (AGREE.test(text)) return { kind: "agreement", confidence: 1 };
     if (STOP.test(text)) return { kind: "stop", confidence: 1 };
+    if (isBye(text)) return { kind: "goodbye", confidence: 1 };
     try {
       const { kind, forme } = await decide(this.o.route(), this.moment(text), {
         forme: FOR_ME,
@@ -541,6 +576,8 @@ export class Tutor {
         void this.reply(all);
       },
     };
+    if (isBye(text)) { taken?.(); return this.farewell(text); }
+    this.over = false;
     if (chatting) {
       taken?.();
       this.chatting = false;
@@ -567,7 +604,7 @@ export class Tutor {
       if (elsewhere && this.o.onSubject) return this.o.onSubject(text);
     }
     taken?.();
-    if (asked) void this.judge(asked, text, n);
+    if (asked && !isOffer(asked)) void this.judge(asked, text, n);
     this.speak("reply", async () => ask.reply(text, asked, drew, await facts, this.plan?.worked, this.o.depth));
   }
 
@@ -584,7 +621,8 @@ export class Tutor {
   private async judge(asked: string, text: string, n: number) {
     const understood = await decide(this.o.route(), `Lesson: ${this.question}\nTeacher asks: ${asked}\nStudent answers: ${text}`, {
       right: { type: "noul", instructions: "Does the answer show that the student understood?", criteria: { true: "The reasoning is right, even if the words are loose", false: "Wrong, a guess without a reason, or does not know" } },
-    }, AbortSignal.timeout(3000)).then((a) => a.right.noul, () => null);
+      test: { type: "noul", instructions: "Does the teacher's question test the subject?", criteria: { true: "It asks for a fact, a reason or a prediction about the subject", false: "It asks what the student wants, needs, knows already or would like next" } },
+    }, AbortSignal.timeout(3000)).then((a) => (a.test && a.test.noul < 0.5 ? null : a.right.noul), () => null);
     if (n !== this.hearing || understood === null || this.phase === "over") return;
     this.o.onUnderstood?.(asked, understood);
     if (understood < 0.4 && this.todo.length && !this.planning) this.replan(`${asked} The student said: ${text}`);
@@ -630,7 +668,7 @@ export class Tutor {
     this.next();
     if (this.turn?.streaming) return;
     if (this.book === "read") this.tellSoon();
-    if (!this.complete && this.turn?.asked && !CHAT.has(this.turn.reason) && !this.book && !this.todo.length && !this.planning) {
+    if (!this.complete && (this.turn?.reason === "goodbye" || (this.turn?.asked && !CHAT.has(this.turn.reason) && !this.book && !this.todo.length && !this.planning))) {
       this.complete = true;
       void this.hooks.run("lesson:end", { title: this.plan?.title ?? this.question });
       this.o.onComplete?.();
@@ -685,6 +723,7 @@ export class Tutor {
   /** Asks for the next part while the last sentences of this one are still heard. */
   private next() {
     if (this.book || this.held || !this.turn || this.turn.streaming || this.turn.asked || this.turn.failed || this.o.conductor.pending > 2) return;
+    if (this.over) return;
     const section = this.plan && this.todo.shift();
     if (section) return this.teach(section);
     if (this.planFailed) {
@@ -761,7 +800,7 @@ export class Tutor {
     const { signal } = turn.abort;
     const skill = this.o.skills?.find((s) => s.name === this.plan?.skill) ?? null;
     const tools = depth < 3 ? (Object.keys(this.o.tools ?? {}) as ToolName[]) : [];
-    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools, this.o.student, this.o.depth, this.o.board) }, ...this.recent(turn.from)];
+    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools, this.o.student, this.o.depth, this.o.board, personaOf(this.o.persona)) }, ...this.recent(turn.from)];
     await this.hooks.run("turn:before", { messages, reason: turn.reason });
     const began = performance.now();
     let firstWord = 0;
@@ -780,13 +819,18 @@ export class Tutor {
       // A slow model must not leave a silence: what is there by now is played.
       if (lines.some((l) => l.type === "say")) spoke = performance.now();
       else if (spoke && performance.now() - spoke > PATIENCE) { lines.push(...spreader.end()); spoke = performance.now(); }
+      await this.charts(lines);
+      if (signal.aborted) return;
       tool = this.take(lines, turn, tools.length > 0);
       if (tool || turn.asked) break;
     }
     if (signal.aborted) return;
     if (!tool && !turn.asked) {
       const rest = cut ? [] : this.reader.end();
-      tool = this.take([...rest.flatMap((l) => spreader.take(l)), ...spreader.end()], turn, tools.length > 0);
+      const lines = [...rest.flatMap((l) => spreader.take(l)), ...spreader.end()];
+      await this.charts(lines);
+      if (signal.aborted) return;
+      tool = this.take(lines, turn, tools.length > 0);
     }
     this.reader.discard();
     turn.answer = { role: "assistant", content: part.trim() || "(nothing)" };
@@ -807,11 +851,25 @@ export class Tutor {
     else this.next();
   }
 
+  /** Diagrams are drawn before anything of them is played. */
+  private async charts(lines: Line[]) {
+    const all = lines.flatMap((l) => (l.type === "mark" && l.mark.kind === "mermaid" && !l.mark.drawn ? [l.mark] : []));
+    if (!all.length || !this.o.onChart) return;
+    await Promise.race([Promise.all(all.map((m) => this.o.onChart!(m).catch(() => {}))), new Promise((done) => setTimeout(done, 5000))]);
+    for (const m of all) if (!m.drawn) { this.lostCharts.add(m.id); this.troubles.push({ line: `@mermaid ${m.id}`, reason: "mermaid cannot draw it", fixed: false }); }
+  }
+  /** Diagrams that nobody can see. */
+  private lostCharts = new Set<string>();
+
   private take(lines: Line[], turn: Turn, mayLook: boolean) {
     for (const line of lines) {
+      if (line.type === "mark" && (line.mark.kind === "mermaid" ? this.lostCharts.has(line.mark.id) : line.mark.kind === "show" && this.lostCharts.has(line.mark.diagram))) continue;
+      if (line.type === "make") { this.o.onMake?.(line.what); continue; }
+      // Whoever says goodbye is not asked anything any more.
+      if (line.type === "ask" && turn.reason === "goodbye") continue;
       if (line.type === "style") {
         const now = this.o.board ?? USUAL;
-        this.o.board = { words: line.words ?? now.words, notes: line.notes ?? now.notes };
+        this.o.board = { words: line.words ?? now.words, notes: line.notes ?? now.notes, look: line.look ?? now.look ?? "balanced" };
         this.o.onBoard?.(this.o.board);
       }
       for (const e of this.beats.take(line)) {

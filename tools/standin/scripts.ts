@@ -3,16 +3,15 @@ export const OPENING = `@panel "Why the sky is blue"
 > Sunlight looks white, but it is really every colour travelling together.
 @note "Sunlight: all colours mixed"
 > On its way to your eye it has to get through the air.
-@diagram way 3x2
-@node sun "Sun" 1,1 icon:sun turmeric
-@node air "Air molecules" 2,1 cloud peacock
-@node eye "Your eye" 3,2 icon:eye ink
-@edge sun air "white light"
+@mermaid way "What happens on the way"
+flowchart TD
+sun([Sun]):::turmeric -->|white light| air(Air molecules):::peacock
+air -->|blue, from everywhere| eye[Your eye]:::leaf
+@end
 > Air is made of tiny molecules, and they push light sideways. We call that scattering.
 @heading "Scattering" peacock
-@underline air
+@box air
 > Blue light is pushed around far more than red, so it reaches you from every part of the sky.
-@edge air eye "blue, from everywhere" peacock
 @bullet "Blue: short wave, scattered a lot" peacock
 @bullet "Red: long wave, goes nearly straight" sindoor
 @ask "Is it the why that interests you, or how strong the effect is?"

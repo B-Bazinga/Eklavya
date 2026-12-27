@@ -47,7 +47,7 @@ export function startStandin(o: StandinOptions = {}): Promise<Standin> {
       return json({
         model: "sarvam-prism", usage: { input_tokens: 40, output_tokens: 0 },
         answers: Object.fromEntries(Object.entries(body.questions as Record<string, { type: string }>).map(([id, q]) =>
-          [id, q.type === "noul" ? { type: "noul", noul: id === "forme" ? (/charger|dinner|मम्मी/.test(said) ? 0.06 : 0.9) : o.judge ?? 0.9 } : { type: "choice", choice: kind, confidence: 0.9, probabilities: { [kind]: 0.9 } }])),
+          [id, q.type === "noul" ? { type: "noul", noul: id === "test" ? 0.9 : id === "forme" ? (/charger|dinner|मम्मी/.test(said) ? 0.06 : 0.9) : o.judge ?? 0.9 } : { type: "choice", choice: kind, confidence: 0.9, probabilities: { [kind]: 0.9 } }])),
       });
     }
     if (path === "/v2/embeddings")

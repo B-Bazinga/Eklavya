@@ -84,7 +84,7 @@ test("a question stops the voice, is answered, and the lesson comes back", async
   await r.tutor.hear("But does the light lose its colour then?");
   await r.until(() => r.marks.some((m) => m.kind === "circle"), "the answer on the board");
   const answer = r.prompts().find((p) => p.messages.at(-1)!.content.startsWith("The student interrupts"))!;
-  expect(answer.messages.at(-1)!.content).toContain("air (node");
+  expect(answer.messages.at(-1)!.content).toContain("way.air");
   await r.until(() => r.phases.at(-1) === "listening", "the end of the lesson");
   expect(r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("Go back to the section"))).toBe(true);
   expect(new Set(r.marks.filter((m) => m.kind === "panel").map((m) => m.text)).size).toBe(3);

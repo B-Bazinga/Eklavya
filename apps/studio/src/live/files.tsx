@@ -1,4 +1,4 @@
-import { cardsToAnki, notesToMarkdown, shuffled, toExcalidraw, wavHead, type Notes } from "@eklavya/engine";
+import { cardsToAnki, notesToMarkdown, shuffled, toExcalidraw, type Language, type Notes } from "@eklavya/engine";
 import { asMathML, renderMath } from "../board/measure";
 import { drawAll } from "../board/mermaid";
 import { doodle, doodlesReady } from "../board/doodles";
@@ -6,10 +6,13 @@ import { fontRules } from "../board/picture";
 import { findLabel, given, panelPicture, panelsOf } from "../board/panels";
 import { cover } from "../ui/Cover";
 import { Markdown } from "../ui/Markdown";
-import { store, type Lesson } from "./store";
+import { aboutFile, frontMatter, metaTags, pngWith, tagsOf, type About } from "./about";
+import { folder } from "./folder";
+import { soundFile } from "./sound";
+import { podcastKey, store, type Lesson } from "./store";
 
 /** Everything of a lesson that can be taken along. The files need neither Eklavya nor the internet. */
-export type FileKind = "notes" | "notes-md" | "cards" | "cards-anki" | "quiz" | "podcast" | "picture" | "board";
+export type FileKind = "notes" | "notes-md" | "cards" | "cards-anki" | "quiz" | "podcast" | "picture" | "board" | "recording";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Text with formulas between $ signs. */
@@ -24,15 +27,15 @@ body{margin:0;background:var(--ground);color:var(--ink);font:18px/1.6 var(--ui)}
 button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid var(--peacock);outline-offset:3px}.go{height:48px;border:0;border-radius:24px;padding:0 24px;background:var(--ink);color:var(--ground);font-weight:600}.quiet{color:var(--ink-2)}.doodle{display:block}
 .bar{display:flex;align-items:center;gap:14px;color:var(--ink-2);font-size:15px;font-variant-numeric:tabular-nums}.bar i{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;background:var(--ink);transition:width .3s}footer{margin-top:56px;color:var(--ink-2);font-size:14px}`;
 
-async function page(title: string, lang: string, style: string, body: string, run = ""): Promise<Blob> {
+async function page(title: string, lang: string, style: string, body: string, about: About, run = ""): Promise<Blob> {
   const css = getComputedStyle(document.documentElement);
   const families = [...`${css.getPropertyValue("--ui")},${css.getPropertyValue("--indic")},${css.getPropertyValue("--display")}`.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
   // Only what this text needs: every script has a font of its own.
   const fonts = await fontRules((f) => families.includes(f)).catch(() => "");
-  return new Blob([`<!doctype html><html lang="${lang.slice(0, 2)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${fonts}:root{--ui:${css.getPropertyValue("--ui").replace(/var\(--indic\)/, css.getPropertyValue("--indic"))};--display:${css.getPropertyValue("--display")}}${STYLE}${style}</style></head><body>${body}${run && `<script>${run}</script>`}</body></html>`], { type: "text/html" });
+  return new Blob([`<!doctype html><html lang="${lang.slice(0, 2)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${metaTags(about, esc)}<style>${fonts}:root{--ui:${css.getPropertyValue("--ui").replace(/var\(--indic\)/, css.getPropertyValue("--indic"))};--display:${css.getPropertyValue("--display")}}${STYLE}${style}</style></head><body>${body}${run && `<script>${run}</script>`}</body></html>`], { type: "text/html" });
 }
 
-async function notesPage(l: Lesson, notes: Notes): Promise<Blob> {
+async function notesPage(l: Lesson, notes: Notes, about: About): Promise<Blob> {
   const { renderToStaticMarkup } = await import("react-dom/server");
   const drawn = new Set(panelsOf(l).filter((p) => p.drawn).map((p) => p.panel));
   const parts: string[] = [];
@@ -43,12 +46,12 @@ async function notesPage(l: Lesson, notes: Notes): Promise<Blob> {
   }
   const sources = l.sources.length ? `<section><h2>Sources</h2><ul>${l.sources.map((s) => `<li>${/^https?:/.test(s.url) ? `<a href="${esc(s.url)}">${esc(s.title)}</a>` : esc(s.title)}${s.page ? `, page ${s.page}` : ""}</li>`).join("")}</ul></section>` : "";
   return page(l.title, l.kit.language, `h1{font-size:clamp(38px,7vw,60px)}h2{font-size:28px;margin:48px 0 10px}.lead{font-size:21px;line-height:1.5;font-weight:500}img{display:block;max-width:100%;max-height:460px;margin:22px auto;border-radius:16px;background:#fcfdfd}.points{padding-left:1.2em}.points li{margin:.3em 0}.points li::marker{color:var(--peacock)}summary{cursor:pointer;color:var(--peacock);font-weight:600}details{border-top:1.5px solid var(--line);padding-top:10px;margin-top:20px}h4{margin:24px 0 4px;font-size:1.1em}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1.5px solid var(--line);padding:8px 16px 8px 0;vertical-align:top}th{border-color:var(--peacock)}pre{overflow:auto;border:1.5px solid var(--line);border-radius:14px;padding:18px;font-size:15px}a{color:inherit}.confused{background:#b5432c;color:#fff;border-radius:24px;padding:26px 30px;margin-top:48px}.confused h2{margin-top:0}@media print{body{font-size:12pt}main{width:auto;padding:0}section{break-inside:avoid-page}.confused{background:none;color:inherit;border:1.5px solid}}`,
-    `<main><h1>${rich(l.title)}</h1><p class="lead">${rich(notes.summary)}</p>${parts.join("")}${notes.confused ? `<section class="confused"><h2>Often confused</h2><p>${rich(notes.confused)}</p></section>` : ""}${sources}<footer>Notes from a lesson with Eklavya</footer></main>`);
+    `<main><h1>${rich(l.title)}</h1><p class="lead">${rich(notes.summary)}</p>${parts.join("")}${notes.confused ? `<section class="confused"><h2>Often confused</h2><p>${rich(notes.confused)}</p></section>` : ""}${sources}<footer>Notes from a lesson with Eklavya, ${about.date}</footer></main>`, about);
 }
 
 const TONES = ["#0a5a78", "#b5432c", "#25663f", "#8a5a00", "#553285"];
 
-async function cardsPage(l: Lesson): Promise<Blob> {
+async function cardsPage(l: Lesson, about: About): Promise<Blob> {
   const cards = [];
   for (const [i, c] of (l.kit.cards ?? []).entries()) {
     let [front, back] = ["", ""];
@@ -73,10 +76,10 @@ function show(){const n=C.length;if(!q.length){m.innerHTML='<div class="end"><b>
 function ask(){const a=m.querySelector(".ask");a.innerHTML=open?'<button data-a="0">Again</button><button class="go" data-a="1">I knew it</button>':'<button class="go one">Turn the card</button>';a.querySelectorAll("button").forEach(b=>b.onclick=()=>b.dataset.a?reply(+b.dataset.a):turn())}
 function turn(){open=!open;m.querySelector(".card").classList.toggle("open",open);ask()}function reply(k){const c=q.shift();if(!k){miss.add(c);q.push(c)}show()}
 addEventListener("keydown",e=>{if(!q.length)return;if(e.key===" "){e.preventDefault();turn()}else if(open&&e.key==="1")reply(0);else if(open&&(e.key==="2"||e.key==="Enter")){e.preventDefault();reply(1)}});show()`;
-  return page(`Cards: ${l.title}`, l.kit.language, style, `<main><h1>${rich(l.title)}</h1><div id="deck"></div><footer>Space turns the card, 1 is again, 2 is known. Printed, the cards can be cut out. Made with Eklavya</footer></main><div class="paper">${cards.map((c) => `<div><p>${c.f}</p><p>${c.b}</p></div>`).join("")}</div>`, run);
+  return page(`Cards: ${l.title}`, l.kit.language, style, `<main><h1>${rich(l.title)}</h1><div id="deck"></div><footer>Space turns the card, 1 is again, 2 is known. Printed, the cards can be cut out. Made with Eklavya</footer></main><div class="paper">${cards.map((c) => `<div><p>${c.f}</p><p>${c.b}</p></div>`).join("")}</div>`, about, run);
 }
 
-async function quizPage(l: Lesson): Promise<Blob> {
+async function quizPage(l: Lesson, about: About): Promise<Blob> {
   const items = (l.kit.quiz ?? []).map((q, n) => {
     const kind = q.kind ?? "choice";
     const places = kind === "truth" ? [0, 1] : shuffled(q.options.length, n + 5);
@@ -86,31 +89,38 @@ async function quizPage(l: Lesson): Promise<Blob> {
   const run = `const Q=${script(items)};let n=0,good=0,order=[];const m=document.getElementById("quiz"),L="ABCDE";
 function show(){if(n>=Q.length){m.innerHTML='<div class="end"><b>'+good+" / "+Q.length+'</b><p class="quiet">'+(good===Q.length?"All of them. That is yours now.":"The ones that were wrong are worth another look.")+'</p><button class="go">Once more</button></div>';m.querySelector("button").onclick=()=>{n=good=0;show()};return}const q=Q[n];order=[];m.innerHTML='<div class="bar"><i><b style="width:'+n/Q.length*100+'%"></b></i>'+(n+1)+" of "+Q.length+'</div><div class="ask"><h2>'+q.q+"</h2>"+q.ink+"</div>"+(q.kind==="order"?'<p class="quiet">Press the steps in their order.</p>':"")+q.o.map((o,k)=>'<button class="o"><i>'+(q.kind==="order"?"":L[k])+"</i><span>"+o.t+"</span></button>").join("")+'<div id="after"></div>';const b=[...m.querySelectorAll(".o")];b.forEach((x,k)=>x.onclick=()=>{if(q.kind!=="order")return done(q.o[k].i===q.right,k);const at=order.indexOf(k);at<0?order.push(k):order.splice(at,1);b.forEach((y,j)=>y.firstChild.textContent=order.includes(j)?order.indexOf(j)+1:"");if(order.length===b.length)done(order.every((v,j)=>q.o[v].i===j),-1)})}
 function done(ok,k){const q=Q[n];if(ok)good++;const b=[...m.querySelectorAll(".o")];b.forEach((x,j)=>{x.disabled=true;const o=q.o[j];if(q.kind==="order"){x.classList.add(q.o[order[o.i]].i===o.i?"right":"wrong");x.firstChild.textContent=o.i+1}else if(o.i===q.right)x.classList.add("right");else if(j===k){x.classList.add("wrong");if(o.w)x.lastChild.innerHTML+="<small>"+o.w+"</small>"}});const a=document.getElementById("after");a.innerHTML='<p class="why">'+q.why+'</p><button class="go">'+(n+1<Q.length?"Next question":"See the result")+"</button>";const g=a.querySelector("button");g.onclick=()=>{n++;show()};g.focus()}show()`;
-  return page(`Quiz: ${l.title}`, l.kit.language, style, `<main><h1>${rich(l.title)}</h1><div id="quiz"></div><footer>Made with Eklavya</footer></main>`, run);
+  return page(`Quiz: ${l.title}`, l.kit.language, style, `<main><h1>${rich(l.title)}</h1><div id="quiz"></div><footer>Made with Eklavya</footer></main>`, about, run);
 }
 
-const ENDS: Record<FileKind, string> = { notes: " notes.html", "notes-md": ".md", cards: " cards.html", "cards-anki": " cards for Anki.txt", quiz: " quiz.html", podcast: " podcast.wav", picture: " board.png", board: ".excalidraw" };
+/** Makes the file, with words in it that say what it is, and puts it into the folder of its session. */
+export async function download(lesson: Lesson, what: FileKind, language?: Language, shown?: () => Parameters<typeof toExcalidraw>[0], picture?: (n: string) => string | null, chart?: Parameters<typeof toExcalidraw>[2]): Promise<void> {
+  const file = await makeFile(lesson, what, language, shown, picture, chart);
+  if (file) await folder.save(file.name, file.blob, file.about.folder);
+}
 
-/** Makes the file, and hands it to the browser. */
-export async function download(lesson: Lesson, what: FileKind, shown?: () => Parameters<typeof toExcalidraw>[0], picture?: (n: string) => string | null, chart?: Parameters<typeof toExcalidraw>[2]): Promise<void> {
+export async function makeFile(lesson: Lesson, what: FileKind, language?: Language, shown?: () => Parameters<typeof toExcalidraw>[0], picture?: (n: string) => string | null, chart?: Parameters<typeof toExcalidraw>[2]): Promise<{ name: string; blob: Blob; about: About } | null> {
   const { kit, title } = lesson;
-  await Promise.all([doodlesReady(), drawAll(lesson.beats.flatMap((b) => b.marks))]);
+  const about = await aboutFile(lesson, what, language);
+  let { name } = about;
   let blob: Blob | null = null;
-  if (what === "notes" && kit.notes) blob = await notesPage(lesson, kit.notes);
-  if (what === "notes-md" && kit.notes) blob = new Blob([notesToMarkdown(title, kit.notes, lesson.sources)], { type: "text/markdown" });
-  if (what === "cards" && kit.cards) blob = await cardsPage(lesson);
-  if (what === "cards-anki" && kit.cards) blob = new Blob([cardsToAnki(kit.cards)], { type: "text/plain" });
-  if (what === "quiz" && kit.quiz) blob = await quizPage(lesson);
-  if (what === "podcast") { const sound = await store.pcm(`${lesson.id}/podcast`); if (sound) blob = new Blob([wavHead(sound.length, store.rate), sound], { type: "audio/wav" }); }
-  if (what === "picture") blob = await panelPicture(lesson, null);
-  if (what === "board" && shown && picture) blob = new Blob([toExcalidraw(shown(), picture, chart)], { type: "application/json" });
-  if (blob) save(`${title}${ENDS[what]}`, blob);
-}
-
-export function save(name: string, blob: Blob) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  if (what === "recording") blob = (await store.video(lesson.id)) ?? null;
+  else if (what === "podcast") {
+    const spoken = language ?? kit.podcast?.language ?? kit.language;
+    const sound = await store.pcm(podcastKey(lesson, spoken));
+    if (sound) { const f = await soundFile(sound, store.rate, tagsOf(about)); blob = f.blob; name = name.replace(/m4a$/, f.end); }
+  } else {
+    await Promise.all([doodlesReady(), drawAll(lesson.beats.flatMap((b) => b.marks))]);
+    if (what === "notes" && kit.notes) blob = await notesPage(lesson, kit.notes, about);
+    if (what === "notes-md" && kit.notes) blob = new Blob([frontMatter(about), notesToMarkdown(title, kit.notes, lesson.sources)], { type: "text/markdown" });
+    if (what === "cards" && kit.cards) blob = await cardsPage(lesson, about);
+    // Anki reads the lines with # at the beginning as settings, and the deck gets the name of the session.
+    if (what === "cards-anki" && kit.cards) blob = new Blob([cardsToAnki(kit.cards).replace(/^((?:#.*\n)+)/, (head) => `${head}#deck:Eklavya::${about.session.replace(/:+|\s+/g, " ")}\n#tags:eklavya ${about.date}\n`)], { type: "text/plain" });
+    if (what === "quiz" && kit.quiz) blob = await quizPage(lesson, about);
+    if (what === "picture") blob = await pngWith(await panelPicture(lesson, null), about);
+    if (what === "board" && shown && picture) {
+      const { name: _, folder: __, ...eklavya } = about;
+      blob = new Blob([JSON.stringify({ ...(JSON.parse(toExcalidraw(shown(), picture, chart)) as object), eklavya }, null, 1)], { type: "application/json" });
+    }
+  }
+  return blob && { name, blob, about };
 }

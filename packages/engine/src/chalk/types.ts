@@ -21,6 +21,12 @@ export type Mark =
   | { kind: "heading"; id: string; text: string; pen: Pen }
   | { kind: "note"; id: string; text: string; pen: Pen }
   | { kind: "bullet"; id: string; text: string; pen: Pen }
+  /** A name and what it means. */
+  | { kind: "term"; id: string; text: string; means: string; pen: Pen }
+  /** A number that matters, large, and what it counts. */
+  | { kind: "fact"; id: string; text: string; means: string; pen: Pen }
+  /** Numbers that are compared, that change, or that are parts of a whole. */
+  | { kind: "chart"; id: string; text: string; form: "bar" | "line" | "share"; unit: string; data: { label: string; value: number }[] }
   | { kind: "math"; id: string; tex: string; pen: Pen }
   | { kind: "code"; id: string; text: string }
   /** A passage in full sentences. A line that begins with "- " is a point. */

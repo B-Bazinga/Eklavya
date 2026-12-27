@@ -137,3 +137,15 @@ describe("beats", () => {
     expect(lines).toMatchObject([{ mark: { kind: "node", cell: { col: 2, row: 1 } } }, { mark: { kind: "edge", from: "a", to: "b" } }]);
   });
 });
+
+it("reads names, numbers and charts", () => {
+  const r = new ChalkReader();
+  const marks = r.feed('@term "Economic dispatch" "the cheapest plants run first"\n@fact "22" "districts" sindoor\n@fact "This is a whole sentence and no number" "x"\n@chart bar cap "Capacity" "GW"\nCoal | 1,218\nSolar: 92.5 GW\nnonsense\n@end\n@chart leaf "Way"\na --> b\n@end\n').map((l) => (l.type === "mark" ? l.mark : null));
+  expect(marks).toMatchObject([{ kind: "term", text: "Economic dispatch", pen: "peacock" }, { kind: "fact", text: "22", means: "districts", pen: "sindoor" }, { kind: "bullet" }, { kind: "chart", form: "bar", unit: "GW", data: [{ label: "Coal", value: 1218 }, { label: "Solar", value: 92.5 }] }, { kind: "mermaid" }]);
+});
+
+it("says the names of things, never their ids", () => {
+  const r = new ChalkReader();
+  const lines = r.feed('@mermaid grid_2 "The grid"\ngen[Power plants] --> plan[Schedule]\n@end\n> First grid_2.gen send power, then `grid_2.plan` follows in grid_2.\n> It costs 2.5 rupees, e.g. in U.P. or on vercel.com.\n');
+  expect(lines.flatMap((l) => (l.type === "say" ? [l.text] : []))).toEqual(["First Power plants send power, then Schedule follows in The grid.", "It costs 2.5 rupees, e.g. in U.P. or on vercel.com."]);
+});

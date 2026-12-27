@@ -50,7 +50,7 @@ class Reader {
       this.i = Math.min(this.s.length, end + close.length);
       [n.open, n.close] = [open, close];
     }
-    const cls = /^:::\s*([\w-]+)/.exec(this.s.slice(this.i));
+    const cls = /^\s*:{2,}\s*([\w-]+)/.exec(this.s.slice(this.i));
     if (cls) { this.i += cls[0].length; const k = cls[1]!.toLowerCase(); n.pen = PEN[k] ?? k; }
     return n;
   }
@@ -142,7 +142,7 @@ export function mend(source: string): Chart | null {
   }
   while (depth--) out.push("end");
   if (!nodes.size) return null;
-  const pen = (p: string) => ((PENS as readonly string[]).includes(p) ? `:::${p}` : "");
+  const pen = (p: string) => ((PENS as readonly string[]).includes(p) || p === "main" ? `:::${p}` : "");
   const label = (n: Node) => n.text || n.id.replace(/_+/g, " ").trim();
   // Every thing is described once, before anything leads to it. Inside a group it is named again where it belongs.
   return {

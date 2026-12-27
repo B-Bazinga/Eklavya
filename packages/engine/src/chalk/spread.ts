@@ -54,6 +54,14 @@ export class Spreader {
     }
     if (!this.held && (!this.spoken || (line.type === "mark" && line.mark.kind === "panel") || line.type !== "say" && line.type !== "mark")) return this.pass(line);
     this.held ??= [];
+    if (line.type === "ask") {
+      // Models like to say a question and then to ask it. Heard once is enough, and the longer one sounds better.
+      const i = this.held.findLastIndex((l) => l.type === "say"), before = this.held[i];
+      if (before?.type === "say" && /[?？]\s*$/.test(before.text)) {
+        const [a, b] = [flat(before.text).trim(), flat(line.text).trim()];
+        if (a.endsWith(b) || b.endsWith(a)) { this.held.splice(i, 1); line = { ...line, text: a.length > b.length ? before.text : line.text }; }
+      }
+    }
     if (line.type === "tool" || line.type === "ask" || (line.type === "mark" && line.mark.kind === "panel")) return [...this.end(), ...this.pass(line)];
     // Somebody is waiting for the first words.
     if (line.type === "say" && !this.spoken) return this.pass(line);

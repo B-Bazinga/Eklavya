@@ -97,6 +97,12 @@ function distance(a: string, b: string): number {
   return prev[b.length]!;
 }
 
+/** 60000000 is hard to read from far away, 60 million is not. A year stays as it is. */
+const short = (s: string) => s.replace(/\d{5,}|\d{1,3}(?:,\d{2,3}){2,}/g, (d) => {
+  const n = Number(d.replace(/,/g, ""));
+  return n >= 1e6 && n < 1e12 ? (n >= 1e9 ? `${+(n / 1e9).toFixed(2)} billion` : `${+(n / 1e6).toFixed(2)} million`) : n.toLocaleString("en-IN");
+});
+
 /** `icon:sun` */
 const icon = (words: string[]) => {
   const found = words.map((w) => /^icon[:=](\w+)$/i.exec(w)?.[1]).find(Boolean);
@@ -120,7 +126,7 @@ export class ChalkReader {
   private order = new Map<string, number>();
   /** The last circle or timeline is still being written, so more may come than was announced. */
   private growing = false;
-  private code: { id: string; lines: string[]; title?: string; chart?: true } | null = null;
+  private code: { id: string; lines: string[]; title?: string; chart?: true; data?: { form: "bar" | "line" | "share"; unit: string } } | null = null;
 
   feed(text: string): Line[] {
     this.buffer += text;
@@ -166,6 +172,10 @@ export class ChalkReader {
     }
   }
 
+  private ready: Mark[] = [];
+  /** Drawings that were made beforehand. The line "@ready" puts them on the board. */
+  prepare(marks: Mark[]) { this.ready = marks; }
+
   /** The line before asked for a picture. */
   private described = false;
 
@@ -192,17 +202,37 @@ export class ChalkReader {
     return /[\p{L}\p{N}]/u.test(text) ? this.say(text) : [];
   }
 
+  /** "grid_2.plan" is for the board. Whoever says it aloud means the thing that is called so. */
+  private byName(text: string): string {
+    if (!/\w[_.]\w/.test(text)) return text;
+    const marks = this.marks();
+    const label = (m: Mark | undefined) => (m && "text" in m && m.text) || "";
+    return text.replace(/[`*]*\b([A-Za-z]\w*)\.([A-Za-z]\w*)\b[`*]*/g, (all, id: string, part: string) => {
+      const m = marks.find((x) => x.id === id);
+      if (m?.kind === "mermaid") return m.parts.find((p) => p.id === part)?.text ?? part.replace(/_/g, " ");
+      return m || /_/.test(id) ? label(marks.find((x) => x.id === part)) || label(m) || part.replace(/_/g, " ") : all;
+    }).replace(/\b[A-Za-z]\w*_\w+\b/g, (id) => label(marks.find((x) => x.id === id)) || id);
+  }
+
   private say(text: string): Line[] {
-    const clean = text.replace(/[*_`#]+/g, " ").replace(/\s+/g, " ").trim();
+    const clean = this.byName(text).replace(/[*_`#]+/g, " ").replace(/\s+/g, " ").trim();
     // "source: page 11" is not something a person says.
     if (/^\(?(sources?|references?|स्रोत|संदर्भ)\s*[:：]/iu.test(clean)) return [];
     return clean ? [{ type: "say", text: clean }] : [];
   }
 
   private closeCode(): Line[] {
-    const { id, lines, title, chart } = this.code!;
+    const { id, lines, title, chart, data } = this.code!;
     this.code = null;
     while (lines.length && !lines.at(-1)) lines.pop();
+    if (data) {
+      const rows = lines.flatMap((l) => {
+        const m = /^\s*[-*]?\s*["“]?(.+?)["”]?\s*[|:=,]\s*[₹$€]?\s*(-?\d[\d,]*(?:\.\d+)?)\s*\S*\s*$/.exec(l);
+        return m ? [{ label: m[1]!.trim(), value: Number(m[2]!.replace(/,/g, "")) }] : [];
+      }).slice(0, data.form === "line" ? 14 : 8);
+      const bad = rows.length < 2 || (data.form === "share" && rows.some((r) => r.value < 0));
+      return bad ? this.drop(`@chart ${id}`, "chart without numbers") : this.put({ kind: "chart", id, text: title ?? "", form: data.form, unit: data.unit, data: rows });
+    }
     if (chart) {
       const made = mend(lines.join("\n"));
       return made ? this.put({ kind: "mermaid", id, text: title ?? "", source: made.source, type: made.kind, parts: made.parts, links: made.links }) : this.drop(`@mermaid ${id}`, "empty diagram");
@@ -342,6 +372,24 @@ export class ChalkReader {
         const id = this.newId(texts.length ? words.find((w) => this.pen([w], "ink") === "ink" && w !== "ink") : undefined, value);
         return this.put({ kind: name, id, text: value, pen: this.pen(words) });
       }
+      case "term":
+      case "fact": {
+        const [what, means] = texts.length > 1 ? [texts[0]!, texts[1]!] : loose.split(/\s*[|=:]\s*/).map((s) => s.trim()) as [string, string?];
+        if (!what || !means) return what ? this.command(`@bullet "${what}"`) : this.drop(line, `${name} without text`);
+        // Somebody wrote a sentence where a number belongs.
+        if (name === "fact" && what.length > 18) return this.command(`@bullet "${what}: ${means}"`);
+        if (name === "fact" && !/\p{N}/u.test(what)) return this.command(`@term "${what}" "${means}"`);
+        return this.put({ kind: name, id: this.newId(texts.length > 1 ? words.find((w) => this.pen([w], "ink") === "ink" && w !== "ink") : undefined, what), text: name === "fact" ? short(what) : what, means, pen: this.pen(texts.length > 1 ? words : [], "peacock") });
+      }
+      case "ready": {
+        const marks = this.ready;
+        this.ready = [];
+        return marks.flatMap((m) => {
+          if (this.known.has(m.id)) return [];
+          if (m.kind === "table") this.last.table = m.id;
+          return this.put(m);
+        });
+      }
       case "math": {
         const tex = toTex(loose.replace(/^\$+|\$+$/g, "").trim());
         return tex ? this.put({ kind: "math", id: this.newId(undefined, `eq${this.count + 1}`), tex, pen: "ink" }) : this.drop(line, "empty formula");
@@ -350,10 +398,17 @@ export class ChalkReader {
         this.code = { id: this.newId(words[0], "code"), lines: [] };
         return [];
       case "mermaid":
-      case "chart":
       case "flow":
         this.code = { id: this.newId(texts.length ? words[0] : undefined, loose || "chart").replace(/\./g, "_"), lines: [], title: text || (words.length > 1 ? loose : ""), chart: true };
         return [];
+      case "chart": {
+        const form = /\b(bars?|columns?)\b/i.test(words.join(" ")) ? "bar" : /\b(lines?|curve)\b/i.test(words.join(" ")) ? "line" : /\b(share|pie|donut|doughnut)\b/i.test(words.join(" ")) ? "share" : null;
+        // Many call a diagram a chart.
+        if (!form) return this.command(line.replace(/^@\s*chart/i, "@mermaid"));
+        const own = words.find((w) => !/^(bars?|columns?|lines?|curve|share|pie|donut|doughnut)$/i.test(w));
+        this.code = { id: this.newId(own, text || "chart").replace(/\./g, "_"), lines: [], title: text, data: { form, unit: texts[1] ?? "" } };
+        return [];
+      }
       case "make": {
         const what = /note|summary/i.test(rest) ? "notes" : /card/i.test(rest) ? "cards" : /quiz|test|question/i.test(rest) ? "quiz" : /podcast|audio/i.test(rest) ? "podcast" : null;
         return what ? [{ type: "make", what }] : this.drop(line, "nothing to make");

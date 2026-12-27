@@ -110,3 +110,8 @@ it("notes without a diagram are spread too, and sentences without drawings are n
   expect(b.slice(1).map((x) => x.length)).toEqual([0, 1, 1, 0]);
   expect(spread(read("> One.\n> Two.\n> Three.\n"))).toHaveLength(3);
 });
+
+it("asks a question once, also when it was written twice", () => {
+  const lines = spread(read("> The grid must stay in balance.\n> So every second counts.\n> Now tell me, why can it not wait?\n@ask \"Why can it not wait?\"\n"));
+  expect(lines).toEqual([{ type: "say", text: "The grid must stay in balance." }, { type: "say", text: "So every second counts." }, { type: "ask", text: "Now tell me, why can it not wait?" }]);
+});

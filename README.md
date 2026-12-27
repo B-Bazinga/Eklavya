@@ -6,8 +6,8 @@
 
 <p align="center">
   <a href="https://github.com/B-Bazinga/Eklavya/releases/latest/download/Eklavya-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-0B6E8A?style=for-the-badge" alt="Download for Windows"></a>
-  <a href="https://eklavya-blond.vercel.app/#demo"><img src="https://img.shields.io/badge/See_it_work-14201D?style=for-the-badge" alt="See it work"></a>
-  <a href="https://eklavya-blond.vercel.app/"><img src="https://img.shields.io/badge/Website-14201D?style=for-the-badge" alt="Website"></a>
+  <a href="https://ask-eklavya.vercel.app/#demo"><img src="https://img.shields.io/badge/See_it_work-14201D?style=for-the-badge" alt="See it work"></a>
+  <a href="https://ask-eklavya.vercel.app/"><img src="https://img.shields.io/badge/Website-14201D?style=for-the-badge" alt="Website"></a>
 </p>
 
 <p align="center">

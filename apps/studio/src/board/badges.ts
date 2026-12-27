@@ -13,7 +13,7 @@ type Icon = typeof Sun01Icon;
 /** What a name with several words means. These come first: a power plant is no plant. */
 const PHRASES: [RegExp, Icon][] = [
   [/\bsolar (park|plant|panel|farm|power|energy)/, SolarPanel01Icon], [/\bwind (park|plant|farm|power|energy|turbine)|\bturbine/, WindTurbineIcon], [/\bnuclear (power|plant|reactor)/, NuclearPowerIcon],
-  [/\bhydro|\bdams?\b|water power/, WaterEnergyIcon], [/power (plant|station)|generation|generator|thermal|\bplants? \(|\bcoal/, Factory01Icon], [/\bgrid|transmission|substation|power line/, ElectricTower01Icon],
+  [/\bhydro|\bdams?\b|water power/, WaterEnergyIcon], [/power (plant|station)|generation|generator|thermal|\bplants? \(|\bcoal/, Factory01Icon], [/\b(power|state|national|electric\w*) grid|^grid\b(?! of)|transmission|substation|power line/, ElectricTower01Icon],
   [/\b(petrol|crude|oil|diesel)\b/, OilBarrelIcon], [/forecast|demand|\bgrowth|\btrend|statistic|frequency/, AnalyticsUpIcon], [/schedul|\bplan\b|calendar|\bdate\b/, Calendar03Icon], [/transfer|exchange|payment|settle/, TransactionIcon],
   [/\bbanks?\b|\brbi\b/, BankIcon], [/certificate|licen[cs]e/, Certificate01Icon], [/\bacts?\b|\blaws?\b|court|justice/, JusticeScale01Icon], [/hospital|clinic/, HospitalIcon], [/school|university|college/, SchoolIcon],
   [/\bliver\b/, LiverIcon], [/kidney/, KidneysIcon], [/\bmilk\b/, MilkBottleIcon], [/protect|\bsafe\b|immun|defen[cs]e/, Shield01Icon], [/\brain|precipitation/, RainDropIcon], [/\b(ai|neural network|language model)\b/, AiBrain01Icon],
@@ -32,7 +32,7 @@ const ICONS: Record<string, Icon> = {
 function iconOf(part: { id: string; text: string }): Icon | null {
   // The short names are English in every language, so they help where the words on the board are not.
   const words = `${part.text} ${part.id.replace(/_/g, " ")}`.toLowerCase();
-  return PHRASES.find(([r]) => r.test(words))?.[1] ?? ICONS[doodleOf(part) ?? ""] ?? null;
+  return PHRASES.find(([r]) => r.test(words))?.[1] ?? ICONS[doodleOf(/\byou\b/i.test(part.text) ? { ...part, text: part.text.replace(/\byou\b/gi, "") } : part) ?? ""] ?? null;
 }
 
 const NS = "http://www.w3.org/2000/svg";

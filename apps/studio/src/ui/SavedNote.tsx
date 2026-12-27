@@ -11,7 +11,7 @@ export function SavedNote() {
   return (
     <AnimatePresence>
       {saved && (
-        <motion.div key={saved.at} role="status" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 14 }} transition={{ duration: 0.2 }} className="fixed bottom-5 left-5 z-40 flex max-w-[min(34rem,calc(100vw-2.5rem))] items-center gap-3 rounded-2xl border-[1.5px] border-line bg-raised py-2.5 pr-2 pl-4 shadow-[0_12px_40px_rgb(0_0_0/0.14)]">
+        <motion.div key={saved.at} role="status" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 14 }} transition={{ duration: 0.2 }} className="fixed right-5 bottom-5 z-40 flex max-w-[min(34rem,calc(100vw-2.5rem))] items-center gap-3 rounded-2xl border-[1.5px] border-line bg-raised py-2.5 pr-2 pl-4 shadow-[0_12px_40px_rgb(0_0_0/0.14)]">
           <span className="text-leaf"><Icon icon={Tick02Icon} size={22} /></span>
           <div className="min-w-0"><p className="truncate text-[16px] leading-[1.4] font-medium">{saved.name}</p><p className="truncate text-[14px] leading-[1.4] text-ink-2">{saved.where || "In the downloads of your browser"}</p></div>
           {saved.show && <button type="button" onClick={saved.show} className="flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-[15px] font-medium hover:bg-line/60"><Icon icon={FolderOpenIcon} size={18} />Show</button>}

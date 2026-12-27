@@ -76,7 +76,7 @@ test("a question stops the voice, is answered, and the lesson comes back", async
   const r = await room();
   await r.begin();
   await r.until(() => r.marks.some((m) => m.kind === "panel" && m.text === "How strong is the effect?") && r.said.length > 5, "the second section");
-  r.tutor.speechStarted();
+  r.tutor.speechStarted(true);
   expect(r.phases.at(-1)).toBe("held");
   const before = r.said.length;
   await new Promise((f) => setTimeout(f, 60));
@@ -95,7 +95,7 @@ test("a question stops the voice, is answered, and the lesson comes back", async
 test("the language stands at the end of every request, but not in English lessons", async () => {
   const r = await room({}, 25, { language: "hi-IN" });
   await r.begin();
-  for (const p of r.prompts()) expect(p.messages.at(-1)!.content).toMatch(/Speak and write in Hindi.*\)$/);
+  for (const p of r.prompts()) expect(p.messages.at(-1)!.content).toMatch(/ask is Hindi, in its own script.*\)$/);
 });
 
 test("a figure is built in the background while the lesson goes on", async () => {
@@ -151,7 +151,7 @@ test("a section that was only prepared is still taught after an interruption", a
   // The last section is asked for while the one before is still heard.
   await r.until(() => r.prompts().some((p) => p.messages.at(-1)!.content.startsWith('Teach the next section: "Then why')), "the preparation");
   expect(r.marks.filter((m) => m.kind === "panel")).toHaveLength(2);
-  r.tutor.speechStarted();
+  r.tutor.speechStarted(true);
   await r.tutor.hear("But does the light lose its colour then?");
   await r.until(() => r.phases.at(-1) === "listening", "the end of the lesson");
   expect(new Set(r.marks.filter((m) => m.kind === "panel").map((m) => m.text)).size).toBe(3);
@@ -162,10 +162,10 @@ test("agreement and noise do not stop the lesson", async () => {
   r.tutor.start("Why is the sky blue?");
   await r.until(() => r.said.length > 0, "the first sentence");
   const asked = r.prompts().length;
-  r.tutor.speechStarted();
+  r.tutor.speechStarted(true);
   await r.tutor.hear("हाँ जी");
   expect(r.phases.at(-1)).toBe("teaching");
-  r.tutor.speechStarted();
+  r.tutor.speechStarted(true);
   await r.tutor.hear("...");
   expect(r.phases.at(-1)).toBe("teaching");
   expect(r.prompts().length - asked).toBeLessThanOrEqual(1);
@@ -290,6 +290,11 @@ test("a name gets its pictogram, but only a sure one", () => {
   expect(of("n1", "Leaf cell")).toBe("cell");
   expect(of("n1", "Carbon dioxide leaves")).toBeNull();
   expect(of("x", "Anything", "battery")).toBe("battery");
+  // Pictures that only decorate stay away.
+  expect(of("ps1", "PSI", "moon")).toBeNull();
+  expect(of("cycle", "Calvin cycle", "brain")).toBeNull();
+  expect(of("o2", "O2", "flower")).toBeNull();
+  expect(of("brain", "मस्तिष्क", "brain")).toBe("brain");
   expect(of("sun", "Sun", "none")).toBeNull();
 });
 
@@ -319,7 +324,7 @@ test("a sentence said in two halves is one question", async () => {
   const before = r.prompts().length;
   void r.tutor.hear("Because our eyes do not");
   await r.until(() => r.prompts().length > before, "the first try");
-  r.tutor.speechStarted();
+  r.tutor.speechStarted(true);
   expect(r.phases.at(-1)).toBe("held");
   await r.tutor.hear("see violet so well");
   await r.until(() => r.marks.some((m) => m.kind === "panel" && m.text === "Why not violet?"), "the reaction");
@@ -385,4 +390,54 @@ test("a teacher that only searches comes to an end", async () => {
   await r.until(() => r.phases.at(-1) === "listening", "the end of the turn");
   // Three for each of the three parts, and one before the plan.
   expect(searches).toBeLessThanOrEqual(10);
+});
+
+test("talk in the room does not interrupt: the teacher only speaks lower", async () => {
+  const asides: string[] = [];
+  const soft: boolean[] = [];
+  const r = await room({}, 25, { onAside: (t) => asides.push(t) });
+  r.conductor.soften = (on) => { soft.push(on); };
+  await r.begin();
+  await r.until(() => r.said.length > 5, "the first section");
+  r.tutor.speechStarted();
+  expect(r.phases.at(-1)).toBe("teaching");
+  await r.tutor.overhear("can you pass me the charger");
+  expect(r.phases.at(-1)).toBe("teaching");
+  await r.tutor.hear("can you pass me the charger");
+  expect(asides).toEqual(["can you pass me the charger"]);
+  expect(soft).toEqual([true, false]);
+  await r.until(() => r.phases.at(-1) === "listening", "the question at the end");
+  expect(r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("The student interrupts"))).toBe(false);
+  // The teacher waits for an answer, and somebody else talks.
+  await r.tutor.hear("what is for dinner today");
+  expect(asides).toHaveLength(2);
+  expect(r.phases.at(-1)).toBe("listening");
+});
+
+test("a question stops the teacher while it is still being said, and typed words always count", async () => {
+  const r = await room();
+  await r.begin();
+  await r.until(() => r.said.length > 5, "the first section");
+  r.tutor.speechStarted();
+  await r.tutor.overhear("but does the light lose");
+  expect(r.phases.at(-1)).toBe("held");
+  await r.tutor.hear("but does the light lose its colour then?");
+  await r.until(() => r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("The student interrupts")), "the answer");
+  await r.until(() => r.conductor.busy, "sound");
+  const before = r.prompts().filter((p) => p.messages.at(-1)!.content.startsWith("The student")).length;
+  await r.tutor.hear("what about the charger", true);
+  await r.until(() => r.prompts().filter((p) => p.messages.at(-1)!.content.startsWith("The student")).length > before, "an answer to what was typed");
+});
+
+test("after an interruption the teacher knows what is on the panel, and the board can be written in English", async () => {
+  const r = await room({}, 25, { language: "hi-IN", board: { words: "english", notes: "exam" } });
+  await r.begin();
+  await r.until(() => r.marks.some((m) => m.kind === "panel" && m.text === "How strong is the effect?") && r.said.length > 5, "the second section");
+  await r.tutor.hear("But does the light lose its colour then?", true);
+  await r.until(() => r.prompts().some((p) => p.messages.at(-1)!.content.startsWith("Go back to the section")), "the way back");
+  const back = r.prompts().find((p) => p.messages.at(-1)!.content.startsWith("Go back to the section"))!.messages;
+  expect(back.at(-1)!.content).toContain("On the open panel already:");
+  expect(back.at(-1)!.content).toContain("Everything on the board is English");
+  expect(back[0]!.content).toContain("You speak Hindi, but EVERYTHING on the board");
+  expect(back[0]!.content).toContain("notes for an exam");
 });

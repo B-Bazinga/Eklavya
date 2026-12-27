@@ -9,6 +9,8 @@ export type Output = {
   play(samples: Float32Array, at: number): void;
   pause(): void;
   resume(): void;
+  /** Lower, while somebody may be saying something. */
+  soften?(on: boolean): void;
   /** Forgets everything that has not been heard yet. */
   cut(): void;
 };
@@ -131,6 +133,11 @@ export class Conductor {
   hold() {
     this.held = true;
     this.out.pause();
+  }
+
+  /** Goes on, but quietly. */
+  soften(on: boolean) {
+    this.out.soften?.(on);
   }
 
   release() {

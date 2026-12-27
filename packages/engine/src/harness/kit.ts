@@ -1,4 +1,5 @@
 import { askJson, streamChat, writerFor, type Message, type Usage } from "../sarvam/chat";
+import type { NoteStyle } from "../chalk/types";
 import { LANGUAGES, type Language } from "../sarvam/languages";
 import { DOODLE_NAMES } from "../board/doodles";
 import { decide, type Question } from "../sarvam/decide";
@@ -20,7 +21,7 @@ export type QuizKind = "choice" | "truth" | "order";
 export type QuizItem = { question: string; options: string[]; answer: number; why: string; beat: number; kind?: QuizKind; wrong?: string[]; doodle?: string };
 export type PodcastLine = { who: "A" | "B"; text: string };
 
-type Job = { route: Route; title: string; language: Language; told: Told[]; signal: AbortSignal; onUsage: (u: Usage) => void };
+type Job = { /** What the student wants to keep from a lesson. */ style?: NoteStyle; route: Route; title: string; language: Language; told: Told[]; signal: AbortSignal; onUsage: (u: Usage) => void };
 
 const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const text = { type: "string" };
@@ -54,7 +55,7 @@ export async function makeNotes(j: Job): Promise<Notes> {
     summary: text,
     sections: list(object({ title: text, beat: whole, paragraphs: list(object({ text, beat: whole }), 1, 8), points: list(text, 0, 10) }), 1, 12),
     confused: text,
-  }), "Write the notes of this lesson. summary: 3 to 5 sentences. Write about the subject, never about the lesson itself: no teacher, no student, nothing about what somebody asked, said or showed. One section for each part of the subject, in the order of the lesson, named after what it is about; greetings and questions about what the student needs get no section. paragraphs that explain everything that was said with its reasons, points for what must be known by heart. What the student asked about is explained in its place. confused: what is most easily mixed up here, and how to keep it apart.", 10_000);
+  }), "Write the notes of this lesson. summary: 3 to 5 sentences. Write about the subject, never about the lesson itself: no teacher, no student, nothing about what somebody asked, said or showed. One section for each part of the subject, in the order of the lesson, named after what it is about; greetings and questions about what the student needs get no section. paragraphs that explain everything that was said with its reasons, points for what must be known by heart. What the student asked about is explained in its place. confused: what is most easily mixed up here, and how to keep it apart." + (j.style === "exam" ? " The student prepares for an exam: points hold every definition, law, formula, number and typical question, and the paragraphs are short." : j.style === "full" ? " The student wants whole sentences: the paragraphs are complete enough to be copied, and points are few." : " The student likes short points: every idea has one, of at most 14 words, and the paragraphs are short."), 10_000);
   const real = beats(j.told);
   return { ...n, sections: n.sections.map((s) => ({ ...s, beat: real(s.beat), paragraphs: s.paragraphs.map((p) => ({ ...p, beat: real(p.beat) })) })) };
 }

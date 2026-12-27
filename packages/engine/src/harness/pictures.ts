@@ -66,7 +66,7 @@ export async function choosePicture(route: Route, pictures: string[], wanted: st
     messages: [{
       role: "user",
       content: [
-        { type: "text", text: `A teacher wants to show "${wanted}" in a lesson about "${lesson}". Here are ${pictures.length} pictures, numbered from 1 in their order. Which one shows it clearly and correctly, and can be shown to children in school? Answer with its number only, or 0 if none does.` },
+        { type: "text", text: `A teacher wants to show "${wanted}" in a lesson about "${lesson}". Here are ${pictures.length} pictures, numbered from 1 in their order. Which one shows it clearly and correctly, and can be shown to children in school? Words in it must be English or an Indian language, or there must be none. Answer with its number only, or 0 if none does.` },
         ...pictures.map((url) => ({ type: "image_url", image_url: { url } })),
       ],
     }],

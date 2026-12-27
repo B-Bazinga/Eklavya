@@ -22,9 +22,12 @@ test("a long passage is kept whole and finds room on the board", () => {
   for (const t of text) expect(all).toContain(t);
   expect(all).toContain("- a point with x");
   const layout = new Layout(measure);
+  let end = 0;
   for (const m of marks) {
     const d = layout.place(m)!;
-    expect(d.box.y + d.box.h).toBeLessThanOrEqual(PANEL.h + 1);
+    expect(d.box.y).toBeGreaterThanOrEqual(end);
+    end = d.box.y + d.box.h;
+    expect(d.box.h).toBeLessThanOrEqual(PANEL.h);
   }
 });
 

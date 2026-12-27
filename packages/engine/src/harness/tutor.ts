@@ -1,6 +1,7 @@
 import { BeatMaker } from "../chalk/beats";
 import { ChalkReader } from "../chalk/reader";
-import type { Beat, Line, Mark, Trouble } from "../chalk/types";
+import { Spreader } from "../chalk/spread";
+import type { Beat, BoardStyle, Line, Mark, Trouble } from "../chalk/types";
 import type { Conductor } from "../live/conductor";
 import { streamChat, type Message } from "../sarvam/chat";
 import { decide } from "../sarvam/decide";
@@ -13,7 +14,7 @@ import { plan, solve, type Brief, type Plan, type Section } from "./planner";
 import type { Skill } from "./skills";
 import { illustrate, type Made } from "./illustrator";
 import { quote, type Source } from "./web";
-import { ask, describe, instructions, type Depth, type ToolName } from "./teacher";
+import { USUAL, ask, describe, instructions, unfinished, type Depth, type ToolName } from "./teacher";
 
 export type Phase = "idle" | "thinking" | "teaching" | "held" | "listening" | "over";
 export type Tool = (query: string, signal: AbortSignal) => Promise<Source[]>;
@@ -30,6 +31,12 @@ export type TutorOptions = {
   onPlanFailed?(error: unknown): void;
   /** How far the teacher goes into things. */
   depth?: Depth;
+  /** How the student wants the board to be written. */
+  board?: BoardStyle;
+  /** The student asked the teacher for other notes. */
+  onBoard?(board: BoardStyle): void;
+  /** Something was heard that was not meant for the teacher. The lesson goes on. */
+  onAside?(text: string): void;
   /** The student uploaded something, so the lesson is taught from it. */
   fromMaterial?: boolean;
   /** Something that is still being read. The talk begins meanwhile. `ready` answers whether it could be read. */
@@ -69,16 +76,28 @@ const LONG = 45_000;
 const AGREE = /^(h+m+|m+h*m*|uh ?huh|ok(ay)?|yes|yeah|right|got it|i see|go on|continue|carry on|haan?( ji)?|ji( haan)?|achh?a|theek hai|sahi|samajh gay[ai]|हम्म*|हाँ( जी)?|हां( जी)?|जी( हाँ| हां)?|अच्छा|ठीक( है)?|सही( है)?|ओके|समझ गय[ाी]|होय|हो|बरं|சரி|ஆமா|ஆம்|ఓకే|సరే|అవును|হ্যাঁ|আচ্ছা|ঠিক আছে|ಸರಿ|ಹೌದು|ശരി|അതെ|હા|બરાબર|ਹਾਂ|ਠੀਕ ਹੈ|ହଁ|ଠିକ ଅଛି)[\s.!,।]*$/iu;
 const STOP = /^(stop|please stop|stop it|enough|bas|ruko|ruk jao|बस|रुको|रुक जाओ|थांब|நிறுத்து|ఆపు|থামো|ನಿಲ್ಲಿಸು|നിർത്തൂ|બસ|ਰੁਕੋ|ରୁହ)[\s.!,।]*$/iu;
 
+const FOR_ME = {
+  type: "noul", instructions: "Is this said to the teacher, so that the teacher has to react now?",
+  criteria: {
+    true: "A question, doubt, objection or answer about the lesson, or a wish how to go on: slower, an example, other notes, another language, another subject, wait, stop",
+    false: "Talk with somebody else in the room or on the phone, television, a name being called, something that has nothing to do with the lesson, thinking aloud, or a piece of a sentence that asks for nothing",
+  },
+} as const;
+
 /**
  * Runs a lesson: asks the teacher for one part after another, keeps ahead of
  * the voice, and deals with whatever the student says in between.
  */
+/** How long sentences may wait for the end of a turn, in ms. A first sentence takes longer than this to say. */
+const PATIENCE = 2200;
+
 export class Tutor {
   phase: Phase = "idle";
   plan: Plan | null = null;
   readonly hooks: Hooks;
   private reader = new ChalkReader();
   private beats = new BeatMaker();
+  private spreader = new Spreader();
   private messages: Message[] = [];
   private turn: Turn | null = null;
   /** The part before, while its last sentences are still being said. */
@@ -97,7 +116,11 @@ export class Tutor {
   private planning: AbortController | null = null;
   private planFailed = false;
   private held = false;
+  /** The teacher goes on in a low voice, because somebody makes a sound. */
+  private soft = false;
   private heard = false;
+  /** The last sentence that was heard to its end. */
+  private lastSaid = "";
   private patience: ReturnType<typeof setTimeout> | undefined;
   private question = "";
   private drawn: Mark[] = [];
@@ -188,6 +211,11 @@ export class Tutor {
   /** The language of the next answer. */
   useLanguage(language: Language) {
     this.o.language = language;
+  }
+
+  /** How the board is written from the next answer on. */
+  useBoard(board: BoardStyle) {
+    this.o.board = board;
   }
 
   /** The next sentence is in the new language. */
@@ -288,7 +316,7 @@ export class Tutor {
     const last = !this.todo.length;
     this.speak("section", async () => {
       const found = this.o.tools?.material ? quote(await this.collect("material", section.look || `${section.title}. ${section.goal}`, 4000)) : "";
-      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth);
+      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth, section.again ? unfinished(this.drawn) : "");
     }, section);
   }
 
@@ -319,32 +347,62 @@ export class Tutor {
     this.before = [];
     this.fresh = this.retry = null;
     this.held = false;
+    this.quiet(false);
     this.o.conductor.cut();
     this.enter("over");
   }
 
   // ---- the student --------------------------------------------------------
 
-  /** Somebody makes a sound: be quiet first, find out later what it was. */
-  speechStarted() {
+  /**
+   * Somebody makes a sound. It may be a question, but also a cough, the family
+   * or the television. So the teacher only lowers the voice and goes on until
+   * it is clear that the words are meant for the lesson. `sure`: they are.
+   */
+  speechStarted(sure = false) {
     clearTimeout(this.patience);
     clearTimeout(this.telling);
     this.heard = false;
     // Also while the teacher is still thinking: nobody begins to talk while somebody else does.
-    if ((this.o.conductor.busy || this.turn?.streaming || this.phase === "thinking") && !this.held) {
-      this.held = true;
-      this.o.conductor.hold();
-      this.enter("held");
-    }
+    if (this.held || !(this.o.conductor.busy || this.turn?.streaming || this.phase === "thinking")) return;
+    // Who has just said something is probably going on with it.
+    if (sure || this.fresh) this.stopToListen();
+    else this.quiet(true);
   }
+
+  private stopToListen() {
+    this.quiet(false);
+    this.held = true;
+    this.o.conductor.hold();
+    this.enter("held");
+  }
+
+  private quiet(on: boolean) {
+    if (this.soft === on) return;
+    this.soft = on;
+    this.o.conductor.soften(on);
+  }
+
+  /** The first words of a sentence that is still being said. If they are for the teacher, the teacher stops at once. */
+  async overhear(text: string) {
+    if (!this.soft || this.held || this.listening) return;
+    if (STOP.test(text)) return this.stopToListen();
+    if (text.trim().split(/\s+/).length < 3 || AGREE.test(text)) return;
+    this.listening = true;
+    const mine = await this.isForMe(text).catch(() => 0);
+    this.listening = false;
+    if (mine > 0.6 && this.soft && !this.held) this.stopToListen();
+  }
+  private listening = false;
 
   /** If no words follow it was only noise, and the lesson goes on. */
   speechEnded() {
     clearTimeout(this.patience);
-    if (this.held) this.patience = setTimeout(() => { if (!this.heard) this.release(); }, 1500);
+    if (this.held || this.soft) this.patience = setTimeout(() => { if (!this.heard) this.release(); }, 1500);
   }
 
-  async hear(text: string) {
+  /** `sure`: it was typed, or said while the talk key was held, so it is for the teacher. */
+  async hear(text: string, sure = false): Promise<void> {
     this.heard = true;
     clearTimeout(this.patience);
     if (!/[\p{L}\p{N}]/u.test(text)) return this.release();
@@ -353,20 +411,33 @@ export class Tutor {
     if (fresh) {
       if (AGREE.test(text)) return this.release();
       if (STOP.test(text)) return this.rest();
+      if (!sure && (await this.isForMe(text, fresh.text).catch(() => 1)) < 0.3) return this.aside(text);
+      if (this.fresh !== fresh) return this.hear(text, sure);
       this.o.onTurn?.(text);
       return fresh.again(`${fresh.text} ${text}`);
     }
     const during = this.held || this.o.conductor.busy || !!this.turn?.streaming;
-    if (!during) return this.reply(text, () => this.o.onTurn?.(text));
+    if (!during) {
+      const n = this.hearing;
+      // Whoever was asked may answer in any way. Otherwise the room is as full of talk as before.
+      if (!sure && !AGREE.test(text) && (await this.isForMe(text).catch(() => 1)) < (this.isWaiting ? 0.2 : 0.4)) return this.aside(text);
+      if (n !== this.hearing) return this.hear(text, sure);
+      return this.reply(text, () => this.o.onTurn?.(text));
+    }
     this.unanswered.push(text);
-    text = this.unanswered.join(" ");
     const n = ++this.hearing;
-    const facts = this.passages(text);
-    const { kind, confidence } = await this.kindOf(text);
+    const all = this.unanswered.join(" ");
+    const facts = this.passages(all);
+    const { kind, confidence } = await this.kindOf(text, sure);
     await this.hooks.run("interrupt", { text, kind, confidence });
     // The student said more meanwhile, and that is answered together. Or the lesson was closed.
-    if (n !== this.hearing) return;
+    if (n !== this.hearing) {
+      if (kind === "aside") this.unanswered = this.unanswered.filter((t) => t !== text);
+      return;
+    }
+    if (kind === "aside" && this.unanswered.length < 2) { this.unanswered = []; return this.aside(text); }
     this.unanswered = [];
+    text = all;
     if (kind === "agreement") return this.release();
     if (kind === "subject" && this.o.onSubject) return this.o.onSubject(text);
     this.o.onTurn?.(text);
@@ -382,6 +453,12 @@ export class Tutor {
     }
     this.todo.unshift(...cutOff);
     this.answer(text, facts);
+  }
+
+  /** It was not for the teacher. */
+  private aside(text: string) {
+    this.release();
+    this.o.onAside?.(text);
   }
 
   /** Answers a question that came in the middle of something. */
@@ -405,6 +482,7 @@ export class Tutor {
   private unanswered: string[] = [];
 
   private release() {
+    this.quiet(false);
     if (!this.held) return;
     this.held = false;
     this.o.conductor.release();
@@ -412,13 +490,25 @@ export class Tutor {
     this.next();
   }
 
-  private async kindOf(text: string): Promise<{ kind: "agreement" | "question" | "subject" | "stop"; confidence: number }> {
+  /** What the judge has to know about the moment in which something was heard. */
+  private moment(text: string, before = "") {
+    const { lastQuestion, lastSaid } = this;
+    return `A voice teacher explains "${this.question}" to a student at home. The microphone picks up everything in the room, also talk that is not meant for the teacher.\n${lastQuestion || this.isWaiting ? `The teacher has asked the student and waits for the answer: "${lastQuestion || lastSaid}"` : `The teacher just said: "${lastSaid}"`}\n${before ? `The student said just before: "${before}"\n` : ""}The microphone heard: "${text}"`;
+  }
+
+  /** How sure it is, from 0 to 1, that words are said to the teacher. */
+  async isForMe(text: string, before = ""): Promise<number> {
+    return (await decide(this.o.route(), this.moment(text, before), { forme: FOR_ME }, AbortSignal.timeout(1200))).forme.noul;
+  }
+
+  private async kindOf(text: string, sure: boolean): Promise<{ kind: "agreement" | "question" | "subject" | "stop" | "aside"; confidence: number }> {
     if (AGREE.test(text)) return { kind: "agreement", confidence: 1 };
     if (STOP.test(text)) return { kind: "stop", confidence: 1 };
     try {
-      const { kind } = await decide(this.o.route(), `A teacher is explaining "${this.question}" aloud. The student says in the middle of it: "${text}"`, {
+      const { kind, forme } = await decide(this.o.route(), this.moment(text), {
+        forme: FOR_ME,
         kind: {
-          type: "choice", instructions: "What does the student want?",
+          type: "choice", instructions: "If it was said to the teacher, what does the student want?",
           criteria: {
             agreement: "Only shows that they are listening or agree; the teacher should go on",
             question: "Asks or remarks something about this lesson, or did not understand something",
@@ -427,6 +517,9 @@ export class Tutor {
           },
         },
       }, AbortSignal.timeout(1500));
+      if (!sure && forme.noul < 0.5) return { kind: "aside", confidence: 1 - forme.noul };
+      // Nobody is silenced or sent to another lesson by a guess.
+      if (kind.choice !== "question" && kind.confidence < 0.5) return { kind: sure || forme.noul > 0.7 ? "question" : "aside", confidence: kind.confidence };
       return { kind: kind.choice, confidence: kind.confidence };
     } catch {
       // Answering is the safe choice: nothing of the lesson is lost.
@@ -520,6 +613,7 @@ export class Tutor {
   }
 
   beatEnded(beat: Beat) {
+    if (beat.say) this.lastSaid = beat.say;
     for (const t of [this.previous, this.turn]) if (beat.say && t?.beats.delete(beat.id)) t.spoken++;
     if (!this.previous?.beats.size) this.previous = null;
     if (beat.ask) {
@@ -560,7 +654,7 @@ export class Tutor {
     this.research(question, abort.signal)
       .then((facts) => {
         const outline = this.outline(LONG);
-        const brief: Brief = { question, facts: outline ? "" : facts, outline, student: this.o.student ?? "", wish, taught: taught.map((s) => s.title), stuck, ...(this.o.depth && { depth: this.o.depth }) };
+        const brief: Brief = { question, facts: outline ? "" : facts, outline, student: this.o.student ?? "", wish, taught: taught.map((s) => s.title), stuck, words: (this.o.board ?? USUAL).words, ...(this.o.depth && { depth: this.o.depth }) };
         return plan(this.o.route(), brief, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: TEACHER, usage }));
       })
       .then((p) => {
@@ -604,6 +698,7 @@ export class Tutor {
     const { turn, previous } = this;
     this.turn = this.previous = null;
     this.held = false;
+    this.quiet(false);
     this.o.conductor.cut();
     // Marks that were written but never drawn are not on the board.
     this.troubles.push(...this.reader.troubles);
@@ -648,6 +743,7 @@ export class Tutor {
       turn.failed = true;
       this.fresh = null;
       this.reader.discard();
+      this.take(this.spreader.end(), turn, false);
       // What was written completely is still said, and the teacher has to know it.
       const whole = turn.script.slice(0, turn.script.lastIndexOf("\n") + 1).trim();
       if (whole) this.messages.push((turn.answer = { role: "assistant", content: whole }));
@@ -665,25 +761,34 @@ export class Tutor {
     const { signal } = turn.abort;
     const skill = this.o.skills?.find((s) => s.name === this.plan?.skill) ?? null;
     const tools = depth < 3 ? (Object.keys(this.o.tools ?? {}) as ToolName[]) : [];
-    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools, this.o.student, this.o.depth) }, ...this.recent(turn.from)];
+    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools, this.o.student, this.o.depth, this.o.board) }, ...this.recent(turn.from)];
     await this.hooks.run("turn:before", { messages, reason: turn.reason });
     const began = performance.now();
     let firstWord = 0;
     let part = "";
     let tool: Extract<Line, { type: "tool" }> | null = null;
     let cut = false;
+    let spoke = 0;
+    const spreader = (this.spreader = new Spreader());
     const stream = streamChat(this.o.route(), { model: TEACHER, messages: this.inLanguage(messages), signal, maxTokens: 5000, temperature: 0.4, onCut: () => { cut = true; }, onUsage: (usage) => void this.hooks.run("usage", { model: TEACHER, usage }) });
     for await (const text of stream) {
       if (signal.aborted) return;
       firstWord ||= performance.now() - began;
       part += text;
       turn.script += text;
-      tool = this.take(this.reader.feed(text), turn, tools.length > 0);
+      const lines = this.reader.feed(text).flatMap((l) => spreader.take(l));
+      // A slow model must not leave a silence: what is there by now is played.
+      if (lines.some((l) => l.type === "say")) spoke = performance.now();
+      else if (spoke && performance.now() - spoke > PATIENCE) { lines.push(...spreader.end()); spoke = performance.now(); }
+      tool = this.take(lines, turn, tools.length > 0);
       if (tool || turn.asked) break;
     }
     if (signal.aborted) return;
-    if (!tool && !turn.asked && !cut) tool = this.take(this.reader.end(), turn, tools.length > 0);
-    else this.reader.discard();
+    if (!tool && !turn.asked) {
+      const rest = cut ? [] : this.reader.end();
+      tool = this.take([...rest.flatMap((l) => spreader.take(l)), ...spreader.end()], turn, tools.length > 0);
+    }
+    this.reader.discard();
     turn.answer = { role: "assistant", content: part.trim() || "(nothing)" };
     this.messages.push(turn.answer);
     await this.hooks.run("turn:after", { reason: turn.reason, script: part, firstWord, total: performance.now() - began });
@@ -704,6 +809,11 @@ export class Tutor {
 
   private take(lines: Line[], turn: Turn, mayLook: boolean) {
     for (const line of lines) {
+      if (line.type === "style") {
+        const now = this.o.board ?? USUAL;
+        this.o.board = { words: line.words ?? now.words, notes: line.notes ?? now.notes };
+        this.o.onBoard?.(this.o.board);
+      }
       for (const e of this.beats.take(line)) {
         // After some searches it has to do with what it has found.
         if (e.type === "tool") { if (mayLook) return line as Extract<Line, { type: "tool" }>; continue; }
@@ -749,7 +859,11 @@ export class Tutor {
     const last = messages.at(-1);
     if (this.o.language === "en-IN" || last?.role !== "user") return messages;
     const { english } = LANGUAGES[this.o.language];
-    return [...messages.slice(0, -1), { ...last, content: `${last.content}\n(Speak and write in ${english}, in its own script, never in Latin letters. Only technical terms may stay English.)` }];
+    const words = (this.o.board ?? USUAL).words;
+    const board = words === "english" ? `Everything on the board is English, in Latin letters: every @ line except @ask, the panel title, and every line of a @write passage.`
+      : words === "voice" ? `Write on the board in ${english} too. Only technical names stay English, in Latin letters.`
+      : `On the board, panel titles, technical names and names in diagrams are English, in Latin letters, and the explaining words are ${english}.`;
+    return [...messages.slice(0, -1), { ...last, content: `${last.content}\n(Every ">" line and @ask is ${english}, in its own script, never in Latin letters. Only technical terms may stay English. ${board})` }];
   }
 
   /** The start of the lesson and its latest part: the model has room for 32,000 tokens. */

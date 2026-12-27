@@ -42,12 +42,12 @@ export function startStandin(o: StandinOptions = {}): Promise<Standin> {
 
     if (path === "/v2/systemone") {
       await sleep(80 * delay);
-      const said = /student says(?: in the middle of it)?: "(.*)"$/s.exec(body.state)?.[1] ?? "";
+      const said = /(?:student says|microphone heard): "(.*)"$/s.exec(body.state)?.[1] ?? "";
       const kind = /(teach me|instead|other topic)/i.test(said) ? "subject" : "question";
       return json({
         model: "sarvam-prism", usage: { input_tokens: 40, output_tokens: 0 },
         answers: Object.fromEntries(Object.entries(body.questions as Record<string, { type: string }>).map(([id, q]) =>
-          [id, q.type === "noul" ? { type: "noul", noul: o.judge ?? 0.9 } : { type: "choice", choice: kind, confidence: 0.9, probabilities: { [kind]: 0.9 } }])),
+          [id, q.type === "noul" ? { type: "noul", noul: id === "forme" ? (/charger|dinner|मम्मी/.test(said) ? 0.06 : 0.9) : o.judge ?? 0.9 } : { type: "choice", choice: kind, confidence: 0.9, probabilities: { [kind]: 0.9 } }])),
       });
     }
     if (path === "/v2/embeddings")

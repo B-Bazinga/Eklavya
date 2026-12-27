@@ -1,8 +1,9 @@
-import { ArrowRight01Icon, Cancel01Icon, GithubIcon, Menu01Icon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Cancel01Icon, Menu01Icon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { useRef, type ReactNode } from "react";
 import { Icon, Mark, Windows } from "../ui/Icon";
 import { Ink } from "../ui/Ink";
 import { turn, useNight } from "../ui/ground";
+import { Stars } from "./Stars";
 
 export const CODE = "https://github.com/B-Bazinga/Eklavya";
 /** The installer itself, always the newest. */
@@ -28,7 +29,7 @@ export function Nav({ here, children }: { here?: string; children?: ReactNode })
         </nav>
         <div className="flex items-center gap-2 max-lg:ml-auto max-sm:gap-0">
           {children}
-          <a href={CODE} aria-label="Source code on GitHub" className="grid size-11 place-items-center rounded-full hover:bg-line/70 max-sm:hidden"><Icon icon={GithubIcon} /></a>
+          <Stars href={CODE} />
           <button type="button" aria-label={night ? "Day" : "Night"} title={night ? "Day" : "Night"} onClick={(e) => turn(e.currentTarget)} className="grid size-11 place-items-center rounded-full hover:bg-line/70"><Icon icon={night ? Sun03Icon : Moon02Icon} /></button>
           <Download className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-[16px] font-medium whitespace-nowrap text-ground transition-opacity duration-150 hover:opacity-85 max-sm:px-4 max-[380px]:px-3.5 max-[380px]:[&_[data-for]]:hidden" />
           <button type="button" aria-label="Menu" onClick={() => menu.current?.showModal()} className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-line/70 lg:hidden"><Icon icon={Menu01Icon} /></button>
@@ -70,9 +71,9 @@ export function Footer() {
               <ul className="mt-3">{links.map(([name, to]) => <li key={name}><a href={to} className="block py-1.5 text-[16px] leading-[1.4] text-ink-2 transition-colors duration-150 hover:text-ink">{name}</a></li>)}</ul></nav>
           ))}
         </div>
-        <div className="mt-14 flex flex-wrap justify-between gap-x-10 gap-y-1 text-[15px] text-ink-2"><p>Free and open source, under the MIT license.</p><p>Built for the Sarvam Year-End Hackathon.</p></div>
       </div>
       <Ink name="land" label="A boy draws under a huge banyan tree in front of a small clay statue. A peacock walks through the grass." className="relative mt-6 -mb-px w-full max-md:ml-[-3%] max-md:w-[190%]" />
+      <div className="relative border-t-[1.5px] border-line bg-ground"><div className={`${wide} flex flex-wrap justify-between gap-x-10 gap-y-1 py-6 text-[15px] text-ink-2`}><p>Free and open source, under the MIT license.</p><p>Built for the Sarvam Year-End Hackathon.</p></div></div>
     </footer>
   );
 }

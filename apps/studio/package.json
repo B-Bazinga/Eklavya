@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@animate-ui/react": "^2.5.2",
     "@eklavya/engine": "workspace:*",
     "@fontsource-variable/anek-bangla": "^6.0.0",
     "@fontsource-variable/anek-devanagari": "^6.0.0",

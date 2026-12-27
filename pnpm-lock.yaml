@@ -36,6 +36,9 @@ importers:
 
   apps/studio:
     dependencies:
+      '@animate-ui/react':
+        specifier: ^2.5.2
+        version: 2.5.2(motion@15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@eklavya/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -153,6 +156,41 @@ importers:
         version: 6.0.1
 
 packages:
+
+  '@animate-ui/react@2.5.2':
+    resolution: {integrity: sha512-th9bl9fTMhWEgzIjN0JcjYuUS+b3Vew/aN1ls1Uoovi/Y5fpwyJHmhLRIUdPlwrSFyfDWv7cjcZPnMHrToZh3A==}
+    peerDependencies:
+      '@base-ui/react': ^1.8.0
+      '@floating-ui/react': ^0.27.20
+      '@shadcn/react': ^0.3.1
+      embla-carousel: ^8.6.0
+      embla-carousel-react: ^8.6.0
+      input-otp: ^1.5.0
+      motion: ^14.0.0 || ^15.0.0
+      radix-ui: ^1.6.0
+      react: ^19.0.0
+      react-aria-components: ^1.21.0
+      react-dom: ^19.0.0
+      shiki: ^4.5.0
+    peerDependenciesMeta:
+      '@base-ui/react':
+        optional: true
+      '@floating-ui/react':
+        optional: true
+      '@shadcn/react':
+        optional: true
+      embla-carousel:
+        optional: true
+      embla-carousel-react:
+        optional: true
+      input-otp:
+        optional: true
+      radix-ui:
+        optional: true
+      react-aria-components:
+        optional: true
+      shiki:
+        optional: true
 
   '@fontsource-variable/anek-bangla@6.0.0':
     resolution: {integrity: sha512-HkP/PkYq5Mtu0USd40+OdwwKVEF6WpaD9vFzQgi0UyIAQunXBs/zOxwTBL/YJoaS6eoTe+D4IBRw6rWE7iJZyg==}
@@ -1073,6 +1111,12 @@ packages:
         optional: true
 
 snapshots:
+
+  '@animate-ui/react@2.5.2(motion@15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      motion: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@fontsource-variable/anek-bangla@6.0.0': {}
 

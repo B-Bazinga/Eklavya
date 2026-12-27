@@ -10,32 +10,37 @@ const asData = async (url: string) => {
   });
 };
 
-/** A picture stands alone, so styles, colours and fonts have to go into it. */
-export async function boardPicture(root: SVGGElement, box: Box): Promise<Blob> {
-  const loaded = new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family.replace(/["']/g, "")}|${f.weight}|${f.unicodeRange}`));
-  const fonts: string[] = [];
-  const rules: string[] = [];
-  for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (rule instanceof CSSFontFaceRule) {
-        const s = rule.style;
-        const family = s.getPropertyValue("font-family").replace(/["']/g, "");
-        const range = s.getPropertyValue("unicode-range") || "U+0-10FFFF";
-        const weight = s.getPropertyValue("font-weight") || "normal";
-        const match = [...loaded].some((l) => l.startsWith(`${family}|`) && l.split("|")[1] === weight && l.split("|")[2]!.replace(/\s/g, "").toUpperCase() === range.replace(/\s/g, "").toUpperCase());
-        const url = /url\(["']?([^"')]+\.woff2[^"')]*)["']?\)/.exec(s.getPropertyValue("src"))?.[1];
-        if (match && url) fonts.push(`@font-face{font-family:"${family}";font-weight:${weight};font-style:${s.getPropertyValue("font-style") || "normal"};unicode-range:${range};src:url(${await asData(new URL(url, sheet.href ?? location.href).href)})}`);
-      } else if (/katex|\.board/.test(rule.cssText)) rules.push(rule.cssText);
-    }
+const inSheets = () => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => ({ rule, base: sheet.href ?? location.href })));
+
+/** The fonts that are in use on this page, as rules that need no other file. */
+export async function fontRules(wanted: (family: string) => boolean = () => true): Promise<string> {
+  const plain = (range: string) => range.replace(/\s/g, "").toUpperCase();
+  const loaded = new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family.replace(/["']/g, "")}|${f.weight}|${plain(f.unicodeRange)}`));
+  const out: string[] = [];
+  for (const { rule, base } of inSheets()) {
+    if (!(rule instanceof CSSFontFaceRule)) continue;
+    const s = rule.style;
+    const family = s.getPropertyValue("font-family").replace(/["']/g, "");
+    const range = s.getPropertyValue("unicode-range") || "U+0-10FFFF";
+    const weight = s.getPropertyValue("font-weight") || "normal";
+    const url = /url\(["']?([^"')]+\.woff2[^"')]*)["']?\)/.exec(s.getPropertyValue("src"))?.[1];
+    if (url && wanted(family) && loaded.has(`${family}|${weight}|${plain(range)}`)) out.push(`@font-face{font-family:"${family}";font-weight:${weight};font-style:${s.getPropertyValue("font-style") || "normal"};unicode-range:${range};src:url(${await asData(new URL(url, base).href)})}`);
   }
+  return out.join("");
+}
+
+/** A picture stands alone, so styles, colours and fonts have to go into it. */
+export async function boardPicture(root: SVGGElement, box: Box, air = 60): Promise<Blob> {
+  const fonts = await fontRules();
+  const rules = inSheets().filter(({ rule }) => !(rule instanceof CSSFontFaceRule) && /katex|\.board|\.mermaid/.test(rule.cssText)).map(({ rule }) => rule.cssText);
   const css = getComputedStyle(document.documentElement);
-  const vars = ["ground", "ink", "ink-2", "line", "peacock", "leaf", "turmeric", "sindoor", "jamun", "hand", "ui", "indic"].map((v) => `--${v}:${css.getPropertyValue(`--${v}`)}`).join(";");
-  const [w, h] = [box.w + 120, box.h + 120];
+  const vars = ["ground", "raised", "ink", "ink-2", "line", "peacock", "leaf", "turmeric", "sindoor", "jamun", "hand", "ui", "indic"].map((v) => `--${v}:${css.getPropertyValue(`--${v}`)}`).join(";");
+  const [w, h] = [box.w + air * 2, box.h + air * 2];
   const copy = root.cloneNode(true) as SVGGElement;
   copy.removeAttribute("transform");
   const text = new XMLSerializer().serializeToString(copy);
-  const style = `:root{${vars}}${fonts.join("")}${rules.join("")}`.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="board" width="${w}" height="${h}" viewBox="${box.x - 60} ${box.y - 60} ${w} ${h}"><style>${style}</style><rect x="${box.x - 60}" y="${box.y - 60}" width="${w}" height="${h}" style="fill:var(--ground)"/>${text}</svg>`;
+  const style = `:root{${vars}}${fonts}${rules.join("")}`.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="board" width="${w}" height="${h}" viewBox="${box.x - air} ${box.y - air} ${w} ${h}"><style>${style}</style><rect x="${box.x - air}" y="${box.y - air}" width="${w}" height="${h}" style="fill:var(--ground)"/>${text}</svg>`;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await image.decode();

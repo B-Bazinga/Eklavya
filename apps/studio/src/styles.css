@@ -97,7 +97,7 @@ form input:focus-visible { outline: none; }
   --mermaid-actorBkg: color-mix(in srgb, var(--peacock) 9%, var(--raised)); --mermaid-actorBorder: var(--peacock); --mermaid-actorTextColor: var(--ink); --mermaid-actorLineColor: var(--line); --mermaid-signalColor: var(--ink-2); --mermaid-signalTextColor: var(--ink);
   --mermaid-noteBkgColor: color-mix(in srgb, var(--turmeric) 16%, var(--ground)); --mermaid-noteBorderColor: var(--turmeric); --mermaid-noteTextColor: var(--ink);
 }
-.board .mermaid text { font-family: var(--ui); }
+svg.board .mermaid text, svg.picture .mermaid text, svg .mermaid text { font-family: var(--ui); }
 .mermaid .node.leaf { --_mb: color-mix(in srgb, var(--leaf) 14%, var(--raised)); --_nb: var(--leaf); }
 .mermaid .node.turmeric { --_mb: color-mix(in srgb, var(--turmeric) 15%, var(--raised)); --_nb: var(--turmeric); }
 .mermaid .node.sindoor { --_mb: color-mix(in srgb, var(--sindoor) 13%, var(--raised)); --_nb: var(--sindoor); }

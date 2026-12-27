@@ -1,10 +1,13 @@
 import {
-  BulbulVoice, LANGUAGES, answer, cardsToAnki, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, toExcalidraw, wavHead, translateCards, translateNotes, textOf,
+  BulbulVoice, LANGUAGES, answer, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, wavHead, translateCards, translateNotes, textOf,
   type Answer, type Language, type Notes, type Piece, type Told, type Usage,
 } from "@eklavya/engine";
 import { doodleFile } from "../board/doodles";
+import { chartPicture } from "../board/mermaid";
 import type { Classroom } from "./classroom";
 import { envelope, type Envelope } from "./envelope";
+import { download, type FileKind } from "./files";
+import { journal } from "./journal";
 import { settings } from "./settings";
 import { store, type Kit, type Lesson, type QuizResult } from "./store";
 
@@ -13,7 +16,7 @@ export type Work = "making" | "failed" | undefined;
 
 /** Everything that is made from a lesson afterwards. */
 export class StudyKit {
-  private works = new Map<string, Partial<Record<Part | "translate" | "details", Work>>>();
+  private works = new Map<string, Partial<Record<Part | "translate" | "details" | "file", Work>>>();
   private spoken = new Map<string, number>();
   private abort = new AbortController();
   private running = new Map<string, Promise<void>>();
@@ -92,8 +95,11 @@ export class StudyKit {
         const quiz = await makeQuiz(job);
         change = (k) => { k.quiz = quiz; };
       } else {
-        const podcast = await this.record(id, kit.language, await makePodcast(job), signal);
-        change = (k) => { k.podcast = podcast; };
+        const parts = await makePodcast(job);
+        const podcast = await this.record(id, kit.language, parts.flatMap((p) => p.lines), signal);
+        let from = 0;
+        const starts = parts.map((p) => { const at = from; from += p.lines.length; return { title: p.title, from: at }; });
+        change = (k) => { k.podcast = { ...podcast, parts: starts }; };
       }
       if (signal.aborted) return;
       await this.put(id, (k) => { change(k); k.upTo = { ...k.upTo, [part]: upTo }; });
@@ -218,31 +224,18 @@ export class StudyKit {
     return sound ? { file: new Blob([wavHead(sound.length, store.rate), sound], { type: "audio/wav" }), envelope: envelope(sound, store.rate) } : null;
   }
 
-  async export(what: "notes" | "cards" | "podcast" | "board" | "picture") {
-    const lesson = this.room.lesson;
+  /** One part of the open lesson as a file. */
+  async export(what: FileKind) {
+    const { lesson, view } = this.room;
     if (!lesson) return;
-    const { kit, title } = lesson;
-    if (what === "notes" && kit.notes) save(`${title}.md`, new Blob([notesToMarkdown(title, kit.notes, lesson.sources)], { type: "text/markdown" }));
-    if (what === "cards" && kit.cards) save(`${title}.txt`, new Blob([cardsToAnki(kit.cards)], { type: "text/plain" }));
-    if (what === "podcast") {
-      const p = await this.podcast();
-      if (p) save(`${title}.wav`, p.file);
-    }
-    if (what === "board" && this.room.view) save(`${title}.excalidraw`, new Blob([toExcalidraw(this.room.view.shown(), doodleFile)], { type: "application/json" }));
-    if (what === "picture" && this.room.view) save(`${title}.png`, await this.room.view.picture());
+    this.show(lesson.id, "file", "making");
+    try { await download(lesson, what, view ? () => view.shown() : undefined, doodleFile, chartPicture); this.show(lesson.id, "file", undefined); }
+    catch (e) { journal("file", { what, error: String(e) }); this.show(lesson.id, "file", "failed"); }
   }
 
-  private show(id: string, part: Part | "translate" | "details", work: Work) {
+  private show(id: string, part: Part | "translate" | "details" | "file", work: Work) {
     this.works.set(id, { ...this.works.get(id), [part]: work });
     this.changed();
   }
   private changed() { this.room.set({ version: this.room.state.version + 1 }); }
-}
-
-function save(name: string, blob: Blob) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name.replace(/[\\/:*?"<>|]+/g, " ").trim();
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

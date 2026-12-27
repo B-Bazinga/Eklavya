@@ -3,7 +3,10 @@ import { doodlesReady } from "./doodles";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
-export const renderMath = (tex: string) => katex.renderToString(tex, { throwOnError: false, displayMode: false, output: "html", strict: false, trust: false });
+let output: "html" | "mathml" = "html";
+/** Formulas that need no style sheet and no fonts, for files that leave the app. */
+export function asMathML<T>(f: () => T): T { output = "mathml"; try { return f(); } finally { output = "html"; } }
+export const renderMath = (tex: string) => katex.renderToString(tex, { throwOnError: false, displayMode: false, output, strict: false, trust: false });
 
 /** Measures with the real fonts. Call after they are loaded. */
 export function createMeasure(): Measure {

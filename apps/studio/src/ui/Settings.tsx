@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, Cancel01Icon, ChartHistogramIcon, ComputerIcon, Database01Icon, Key01Icon, KeyboardIcon, Moon02Icon, Note01Icon, PauseIcon, Search01Icon, Sun03Icon, TeacherIcon, Tick02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, Cancel01Icon, ChartHistogramIcon, ComputerIcon, Database01Icon, FolderDownloadIcon, Key01Icon, KeyboardIcon, Moon02Icon, Note01Icon, PauseIcon, Search01Icon, Sun03Icon, TeacherIcon, Tick02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { LANGUAGES, PERSONAS, type PersonaId, type Depth, type Language, type Spending } from "@eklavya/engine";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Classroom } from "../live/classroom";
@@ -6,11 +6,13 @@ import { PACES, desktop, settings, type Ground } from "../live/settings";
 import { endSample, playSample } from "../live/sample";
 import { forgetJournal } from "../live/journal";
 import { store, type Learner } from "../live/store";
+import { folder } from "../live/folder";
+import { films } from "../film/films";
 import { LOW, usage } from "../live/usage";
 import { BoardChoice } from "./BoardStyle";
 import { Icon, IconButton, pill } from "./Icon";
 
-const PARTS = [["Teacher", TeacherIcon], ["Board and notes", Note01Icon], ["Usage", ChartHistogramIcon], ["Sarvam key", Key01Icon], ["Look", Sun03Icon], ["Search", Search01Icon], ["Keyboard", KeyboardIcon], ["Your data", Database01Icon]] as const;
+const PARTS = [["Teacher", TeacherIcon], ["Board and notes", Note01Icon], ["Usage", ChartHistogramIcon], ["Sarvam key", Key01Icon], ["Look", Sun03Icon], ["Files", FolderDownloadIcon], ["Search", Search01Icon], ["Keyboard", KeyboardIcon], ["Your data", Database01Icon]] as const;
 export type SettingsPart = (typeof PARTS)[number][0];
 
 const field = "h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-line bg-transparent px-5 text-[17px] outline-none placeholder:text-ink-2 focus:border-ink-2";
@@ -43,7 +45,7 @@ export function Settings({ room, start, onClose, onChanged }: { room: Classroom;
         <div className="absolute top-3 right-3 z-10"><IconButton icon={Cancel01Icon} label="Close" onClick={close} /></div>
         <div role="tabpanel" aria-label={part} className="min-h-0 overflow-y-auto px-9 pt-7 pb-9 text-[17px] leading-[1.6] max-sm:px-6">
           <h3 className="pr-12 text-[24px] leading-[1.2] font-semibold">{part}</h3>
-          {part === "Sarvam key" ? <Key room={room} /> : part === "Usage" ? <Usage /> : part === "Teacher" ? <Teacher room={room} /> : part === "Board and notes" ? <Board room={room} /> : part === "Look" ? <Look /> : part === "Search" ? <Search /> : part === "Keyboard" ? <Keyboard /> : <Data room={room} onChanged={onChanged} />}
+          {part === "Sarvam key" ? <Key room={room} /> : part === "Usage" ? <Usage /> : part === "Teacher" ? <Teacher room={room} /> : part === "Board and notes" ? <Board room={room} /> : part === "Look" ? <Look /> : part === "Files" ? <Files /> : part === "Search" ? <Search /> : part === "Keyboard" ? <Keyboard /> : <Data room={room} onChanged={onChanged} />}
         </div>
       </div>
     </dialog>
@@ -240,6 +242,34 @@ function Look() {
   );
 }
 
+/** Where everything goes that is saved, and what is kept of a class. */
+function Files() {
+  const [where, setWhere] = useState<string | null>(null);
+  const [own, setOwn] = useState(settings.films);
+  const [failed, setFailed] = useState(false);
+  const look = () => void folder.where().then(setWhere, () => setWhere(""));
+  useEffect(look, []);
+  return (
+    <>
+      <p className="mt-2 max-w-[36em] text-[16px] text-ink-2">Podcasts, recordings, notes, cards, quizzes and boards are all saved in one place. Every session has a folder of its own there.</p>
+      <section className="mt-6 rounded-2xl border-[1.5px] border-line p-5">
+        <p className="text-[15px] text-ink-2">Folder for downloads</p>
+        <p className="mt-0.5 font-medium [overflow-wrap:anywhere]">{where || (where === null ? "…" : "The downloads of your browser")}</p>
+        {failed && <p role="alert" className="mt-2 text-sindoor">This folder cannot be used. Choose another one.</p>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {folder.canChoose ? <button type="button" className={`${pill} !h-10 !text-[15px]`} onClick={() => { setFailed(false); void folder.choose().then(look, () => setFailed(true)); }}>Choose a folder</button> : <p className="text-[16px] text-ink-2">This browser lets no page choose a folder. The Windows app, Chrome and Edge can.</p>}
+          {folder.open && <button type="button" className={`${pill} !h-10 !text-[15px]`} onClick={folder.open}>Open it</button>}
+          {folder.canChoose && where && <button type="button" className={`${quiet} ml-3`} onClick={() => void folder.reset().then(look)}>Back to the usual one</button>}
+        </div>
+      </section>
+      <h4 className="mt-8 font-medium">What the files are called</h4>
+      <p className="mt-1 max-w-[36em] text-[16px] text-ink-2">Each name says which session it belongs to, what it is, and when the session was. The same stands inside the file, with the subject and what it is about.</p>
+      <p className="mt-3 rounded-xl bg-line/45 px-4 py-2.5 text-[15px] [overflow-wrap:anywhere]">Why the sky is blue - Podcast (Hindi) - 2026-12-27.m4a</p>
+      <div className="mt-6 border-t-[1.5px] border-line"><Row name="Record every class" note="After a class, a video of it is made on this computer: the board, the voice and subtitles. It costs nothing, and about 7 MB for a minute."><Choice label="Record every class" value={own ? "yes" : "no"} options={[["Yes", "yes"], ["No", "no"]]} onChange={(v) => { settings.setFilms(v === "yes"); setOwn(v === "yes"); }} /></Row></div>
+    </>
+  );
+}
+
 function Search() {
   const [saved, setSaved] = useState(!!settings.exaKey);
   return (
@@ -265,11 +295,7 @@ function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
   const take = async () => {
     setMoved("Packing everything");
     try {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(await store.backup());
-      a.download = `Eklavya ${new Date().toISOString().slice(0, 10)}.eklavya`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      await folder.save(`Eklavya - all sessions - ${new Date().toISOString().slice(0, 10)}.eklavya`, await store.backup());
       setMoved("");
     } catch { setMoved("That did not work. The lessons may be too many for one file."); }
   };
@@ -306,7 +332,7 @@ function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
       {asking ? (
         <div className="mt-1 flex flex-wrap items-center gap-x-6"><p className="w-full">All sessions, subjects, documents, cards and voices are deleted from this device. This cannot be undone.</p>
           <button type="button" autoFocus className="h-11 font-medium" onClick={() => setAsking(false)}>Keep them</button>
-          <button type="button" className="h-11 font-medium text-sindoor" onClick={() => { room.leave(); room.kit.stop(); forgetJournal(); void store.removeAll().then(() => { setAsking(false); setLearner({ hard: [] }); count(); onChanged(); }); }}>Delete everything</button></div>
+          <button type="button" className="h-11 font-medium text-sindoor" onClick={() => { room.leave(); room.kit.stop(); films.end(); forgetJournal(); void store.removeAll().then(() => { setAsking(false); setLearner({ hard: [] }); count(); onChanged(); }); }}>Delete everything</button></div>
       ) : <button type="button" className={`${quiet} mt-1`} onClick={() => setAsking(true)}>Delete everything on this device</button>}
     </>
   );

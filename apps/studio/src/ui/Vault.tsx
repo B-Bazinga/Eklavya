@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowDown01Icon, Delete02Icon, Edit02Icon, Folder01Icon, FolderLibraryIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowDown01Icon, Delete02Icon, Edit02Icon, Folder01Icon, FolderLibraryIcon, PlayIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { LANGUAGES, due, isOffer, type Material } from "@eklavya/engine";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { Cover } from "./Cover";
 import { CardFace } from "./Deck";
 import { Icon, IconButton, pill, strong } from "./Icon";
 import { Ink } from "./Ink";
+import { FilmShelf, useFilms } from "./Films";
 import { Sleeve, TAB_ICONS, stateOf, type Tab } from "./KitDrawer";
 import { minutes } from "./Player";
 import { Rich } from "./Rich";
@@ -17,7 +18,7 @@ import { DropZone, kindOf } from "./Upload";
 
 export type Things = { lessons: Lesson[]; books: Material[]; learner: Learner; subjects: Subject[] };
 /** What the library shows: everything, the documents, or one subject by its id. */
-export type Shelf = "all" | "documents" | (string & {});
+export type Shelf = "all" | "documents" | "recordings" | (string & {});
 
 /** Everything that is stored. It is read again when `version` changes. */
 export function useThings(version: unknown): [Things | null, () => void] {
@@ -49,6 +50,7 @@ export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAs
   things: Things; reload: () => void; shelf: Shelf; onShelf: (s: Shelf) => void; onOpen: Open; onPractice: () => void; onAsk: (text: string) => void; onBook: (m: Material) => void;
   /** Puts documents that are here already into a subject. */ onAdd: (subject: string, books: Material[]) => void; onFile: () => void; onFiles: (files: FileList) => void;
 }) {
+  const films = useFilms();
   const [query, setQuery] = useState("");
   const [making, setMaking] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -75,15 +77,16 @@ export function Vault({ things, reload, shelf, onShelf, onOpen, onPractice, onAs
     <section aria-label="Library" className="relative mx-auto grid w-[min(1240px,100%-3rem)] gap-x-12 gap-y-6 pb-28 max-lg:grid-cols-[minmax(0,1fr)] max-sm:w-[calc(100%-2.5rem)] lg:grid-cols-[232px_1fr]">
       <nav aria-label="Subjects" className="min-w-0 lg:sticky lg:top-6 lg:self-start">
         <div className="flex gap-1 max-lg:overflow-x-auto lg:flex-col [scrollbar-width:none]">
-          <button type="button" aria-current={!subject && shelf !== "documents" ? "page" : undefined} onClick={() => onShelf("all")} className={`${row(!subject && shelf !== "documents")} max-lg:w-auto`}><Icon icon={FolderLibraryIcon} size={20} /><span className="flex-1 whitespace-nowrap">All sessions</span>{count(lessons.length)}</button>
+          <button type="button" aria-current={!subject && shelf !== "documents" && shelf !== "recordings" ? "page" : undefined} onClick={() => onShelf("all")} className={`${row(!subject && shelf !== "documents" && shelf !== "recordings")} max-lg:w-auto`}><Icon icon={FolderLibraryIcon} size={20} /><span className="flex-1 whitespace-nowrap">All sessions</span>{count(lessons.length)}</button>
           <button type="button" aria-current={shelf === "documents" ? "page" : undefined} onClick={() => onShelf("documents")} className={`${row(shelf === "documents")} max-lg:w-auto`}><Icon icon={kindOf("a.pdf")} size={20} /><span className="flex-1">Documents</span>{count(books.length)}</button>
+          <button type="button" aria-current={shelf === "recordings" ? "page" : undefined} onClick={() => onShelf("recordings")} className={`${row(shelf === "recordings")} max-lg:w-auto`}><Icon icon={TAB_ICONS.Recording} size={20} /><span className="flex-1">Recordings</span>{count(films.all.length)}</button>
           <div className="mt-4 mb-1 flex items-center justify-between pl-3 text-[14px] text-ink-2 max-lg:hidden">Subjects</div>
           {subjects.map((s) => <button key={s.id} type="button" aria-current={subject === s ? "page" : undefined} onClick={() => onShelf(s.id)} className={`${row(subject === s)} max-lg:w-auto`}><span className="grid w-5 place-items-center"><Dot tone={s.tone} /></span><span className="min-w-0 flex-1 truncate leading-[1.5] max-lg:flex-none">{s.name}</span>{count(lessons.filter((l) => l.subject === s.id).length)}</button>)}
           {making ? <Name label="Name of the subject" start="" onDone={(n) => void create(n)} /> : <button type="button" onClick={() => setMaking(true)} className={`${row(false)} max-lg:w-auto`}><Icon icon={Add01Icon} size={20} /><span className="whitespace-nowrap">New subject</span></button>}
         </div>
       </nav>
       <div className="min-w-0">
-        {shelf === "documents" ? <Books books={books.filter((b) => !wanted || b.name.toLowerCase().includes(wanted))} onBook={onBook} reload={reload} onFile={onFile} onFiles={onFiles} /> : (
+        {shelf === "documents" ? <Books books={books.filter((b) => !wanted || b.name.toLowerCase().includes(wanted))} onBook={onBook} reload={reload} onFile={onFile} onFiles={onFiles} /> : shelf === "recordings" ? <FilmShelf lessons={lessons} wanted={wanted} onOpen={(id) => onOpen(id, "Recording")} /> : (
           <>
             {subject ? <SubjectHead key={subject.id} subject={subject} books={books} reload={reload} onGone={() => onShelf("all")} onAdd={onAdd} onFile={onFile} /> : <h2 className="text-[26px] leading-[1.25] font-semibold">Your sessions</h2>}
             {!wanted && (waiting > 0 || (hard && !subject)) && (
@@ -150,6 +153,7 @@ const tile = "relative flex h-44 flex-col justify-start [&>*]:w-full w-full over
 /** One session. Closed it is a line, open it shows its board and everything that was made from it. */
 export function Session({ lesson: l, subjects, subject, open, onToggle, onOpen, reload }: { lesson: Lesson; subjects: Subject[]; subject?: Subject | undefined; open: boolean; onToggle: () => void; onOpen: Open; /** Without it nothing can be changed. */ reload?: () => void }) {
   const [asking, setAsking] = useState(false);
+  const films = useFilms();
   return (
     <li className="border-b-[1.5px] border-line last:border-0">
       <button type="button" aria-expanded={open} onClick={onToggle} className="group flex w-full items-center gap-4 py-3 text-left">
@@ -163,7 +167,7 @@ export function Session({ lesson: l, subjects, subject, open, onToggle, onOpen, 
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: [0.3, 0.8, 0.4, 1] }} className="overflow-hidden">
             <Inside lesson={l} onOpen={onOpen} />
             {reload && <div className="flex flex-wrap items-center gap-2 pb-6">
-              {asking ? <><p className="w-full text-[16px]">Delete this session and everything made from it?</p><button type="button" autoFocus className={`${pill} !h-10 !text-[15px]`} onClick={() => setAsking(false)}>Keep it</button><button type="button" className={`${pill} !h-10 !text-[15px] text-sindoor`} onClick={() => void store.remove(l.id).then(reload)}>Delete</button></> : <>
+              {asking ? <><p className="w-full text-[16px]">Delete this session and everything made from it?</p><button type="button" autoFocus className={`${pill} !h-10 !text-[15px]`} onClick={() => setAsking(false)}>Keep it</button><button type="button" className={`${pill} !h-10 !text-[15px] text-sindoor`} onClick={() => void store.remove(l.id).then(() => { reload(); void films.read(); })}>Delete</button></> : <>
                 <button type="button" className={`${strong} !h-10 !text-[15px]`} onClick={() => onOpen(l.id)}>{l.left.length ? "Go on with the lesson" : "Open the board"}</button>
                 {subjects.length > 0 && <label className={`${pill} relative gap-2 !h-10 !px-3.5 !text-[15px] focus-within:outline-2 focus-within:outline-peacock`}><Icon icon={Folder01Icon} size={18} />{subjects.find((s) => s.id === l.subject)?.name ?? "Put into a subject"}
                   <select aria-label="Subject" value={l.subject ?? ""} onChange={(e) => { const id = e.target.value; void store.change(l.id, (x) => { if (id) x.subject = id; else delete x.subject; }).then(reload); }} className="absolute inset-0 cursor-pointer opacity-0"><option value="">No subject</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
@@ -179,6 +183,7 @@ export function Session({ lesson: l, subjects, subject, open, onToggle, onOpen, 
 
 /** Everything that belongs to a session, each thing as a small picture of itself. */
 export function Inside({ lesson: l, onOpen }: { lesson: Lesson; onOpen: Open }) {
+  const films = useFilms();
   const { kit } = l;
   const drawings = panelsOf(l).filter((p) => p.drawn);
   const cap = (name: Tab, state: string) => <span className="mt-2 flex items-center gap-2 text-[15px]"><span className="font-medium">{name}</span><span className="text-ink-2">{state || "Not made yet"}</span></span>;
@@ -189,7 +194,8 @@ export function Inside({ lesson: l, onOpen }: { lesson: Lesson; onOpen: Open }) 
         <li><button type="button" onClick={() => onOpen(l.id, "Notes")} className={tile}>{kit.notes ? <span lang={kit.language} className="block px-4 pt-3.5"><span className="line-clamp-2 text-[15px] leading-[1.35] font-semibold">{l.title}</span><span className="mt-1.5 block text-[13px] leading-[1.5] text-ink-2"><Rich>{kit.notes.summary}</Rich></span><span aria-hidden className="absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-raised to-transparent" /></span> : missing("Notes", "Write the notes")}</button>{cap("Notes", kit.notes ? "Ready" : "")}</li>
         <li><button type="button" onClick={() => onOpen(l.id, "Cards")} className={`${tile} !bg-line/40`}>{kit.cards?.length ? <span lang={kit.language} className="absolute top-4 left-1/2 block !w-32 -translate-x-1/2"><span aria-hidden className="absolute inset-0 origin-bottom-left rotate-6 [container-type:inline-size]">{kit.cards[1] && <CardFace lesson={l} card={kit.cards[1]} />}</span><span className="relative block aspect-[4/5] [container-type:inline-size]"><CardFace lesson={l} card={due(kit.cards)[0] ?? kit.cards[0]!} /></span></span> : missing("Cards", "Write the cards")}</button>{cap("Cards", stateOf(l, "Cards"))}</li>
         <li><button type="button" onClick={() => onOpen(l.id, "Quiz")} className={tile}>{kit.quiz?.length ? <span lang={kit.language} className="flex h-full flex-col justify-between px-4 py-3.5"><span className="line-clamp-4 text-[16px] leading-[1.35] font-semibold">{kit.quiz[0]!.question}</span><span className="grid gap-1.5" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className="flex items-center gap-2"><span className="size-3.5 shrink-0 rounded-[4px] bg-line" /><span className="h-2 rounded-full bg-line" style={{ width: `${[72, 54, 64][i]}%` }} /></span>)}</span></span> : missing("Quiz", "Write a quiz")}</button>{cap("Quiz", stateOf(l, "Quiz"))}</li>
-        <li><button type="button" onClick={() => onOpen(l.id, "Podcast")} className={tile}>{kit.podcast ? <Sleeve lesson={l} /> : missing("Podcast", "Make a podcast")}</button>{cap("Podcast", kit.podcast ? minutes(kit.podcast.seconds) : "")}</li>
+        <li><button type="button" onClick={() => onOpen(l.id, "Podcast")} className={tile}>{kit.podcast ? <Sleeve lesson={l} /> : missing("Podcast", "Make a podcast")}</button>{cap("Podcast", stateOf(l, "Podcast"))}</li>
+        <li><button type="button" onClick={() => onOpen(l.id, "Recording")} className={`${tile} dots`}>{films.of(l.id) ? <><span className="block h-full p-4"><Cover lesson={l} part /></span><span aria-hidden className="absolute inset-0 grid place-items-center"><span className="grid size-12 place-items-center rounded-full bg-ink text-ground"><Icon icon={PlayIcon} size={22} /></span></span></> : missing("Recording", films.now?.id === l.id ? "Being recorded" : "Record the class")}</button>{cap("Recording", stateOf(l, "Recording"))}</li>
       </ul>
       {drawings.length > 0 && (
         <div className="mt-5">

@@ -26,6 +26,8 @@ import { Settings, type SettingsPart } from "./ui/Settings";
 import { Surface } from "./ui/Surface";
 import { TypeBar } from "./ui/TypeBar";
 import { DropZone, FILES } from "./ui/Upload";
+import { SavedNote } from "./ui/SavedNote";
+import { films } from "./film/films";
 import { Vault, useThings, type Shelf } from "./ui/Vault";
 
 const travel = { type: "spring", stiffness: 260, damping: 30 } as const;
@@ -38,10 +40,10 @@ type Place = { shelf: Shelf; practice: boolean; lesson: string | null; part: Tab
 const readPlace = (hash: string): Place => {
   const [a = "", b = "", c = ""] = hash.replace(/^#/, "").split("/");
   const named = <T extends string>(all: readonly T[], s: string) => all.find((t) => t.toLowerCase() === s) ?? null;
-  return { shelf: a === "documents" ? a : a === "subject" && b ? decodeURIComponent(b) : "all", practice: a === "practise", lesson: a === "lesson" && b ? decodeURIComponent(b) : null, part: a === "lesson" ? named(TABS, c) : null };
+  return { shelf: a === "documents" || a === "recordings" ? a : a === "subject" && b ? decodeURIComponent(b) : "all", practice: a === "practise", lesson: a === "lesson" && b ? decodeURIComponent(b) : null, part: a === "lesson" ? named(TABS, c) : null };
 };
 const go = (to: string) => { location.hash = to; };
-const shelfAt = (s: Shelf) => (s === "all" ? "library" : s === "documents" ? s : `subject/${encodeURIComponent(s)}`);
+const shelfAt = (s: Shelf) => (s === "all" ? "library" : s === "documents" || s === "recordings" ? s : `subject/${encodeURIComponent(s)}`);
 const lessonAt = (id: string, part?: Tab | null) => `lesson/${encodeURIComponent(id)}${part ? `/${part.toLowerCase()}` : ""}`;
 const onHash = (f: () => void) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); };
 
@@ -49,6 +51,9 @@ function App() {
   const room = useMemo(() => new Classroom(), []);
   if (import.meta.env.DEV) Object.assign(window, { room });
   const state = useSyncExternalStore(room.subscribe, room.snapshot);
+  useEffect(() => void films.begin(room), [room]);
+  // A class that is over is recorded.
+  useEffect(() => { if (state.phase !== "start") return; const t = setTimeout(() => void films.catchUp(), 2500); return () => clearTimeout(t); }, [state.phase]);
   const dictation = useMemo(() => new Dictation(() => room.set({ notice: "microphone" })), [room]);
   const svg = useRef<SVGSVGElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -82,7 +87,7 @@ function App() {
   const started = state.phase !== "start";
   const close = useCallback(() => setDrawer(false), []);
   // What is asked on the page of a subject belongs to that subject.
-  const subject = place.shelf === "all" || place.shelf === "documents" ? null : place.shelf;
+  const subject = place.shelf === "all" || place.shelf === "documents" || place.shelf === "recordings" ? null : place.shelf;
   useEffect(() => { if (!place.lesson && !started) void room.setSubject(subject); }, [room, subject, place.lesson, started]);
   // Who asks for cards while learning sees them being made.
   useEffect(() => { if (!state.made) return; setTab(({ notes: "Notes", cards: "Cards", quiz: "Quiz", podcast: "Podcast" } as const)[state.made]); setDrawer(true); room.set({ made: null }); }, [room, state.made]);
@@ -331,6 +336,7 @@ function App() {
           {place.part && place.lesson === state.id && <Reader key="reader" room={room} tab={place.part} lessons={things?.lessons ?? []} onOther={(id) => { history.replaceState(null, "", `#${lessonAt(id, "Podcast")}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onTab={(t) => { history.replaceState(null, "", `#${lessonAt(place.lesson!, t)}`); dispatchEvent(new HashChangeEvent("hashchange")); }} onBoard={() => go(lessonAt(place.lesson!))} onBack={() => go(shelfAt(room.lesson?.subject ?? "all"))} />}
           {place.practice && things && <Practice key="practice" lessons={things.lessons} onBack={() => go("library")} onLesson={(id) => open(id)} />}
         </AnimatePresence>
+        <SavedNote />
         {popup && <Settings room={room} start={popup} onClose={() => setPopup(null)} onChanged={reload} />}
 
         {dropping && (

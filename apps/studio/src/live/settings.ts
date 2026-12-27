@@ -27,6 +27,10 @@ export const settings = {
   /** A longer document is read up to here: every page costs half a rupee, and the free demo has 30 a day. */
   get mostPages() { return this.hasOwnKey ? 100 : 20; },
 
+  /** Whether a video is kept of every class. */
+  get films() { return localStorage.getItem("films") !== "no"; },
+  setFilms(on: boolean) { on ? localStorage.removeItem("films") : localStorage.setItem("films", "no"); },
+
   /** What the student wrote about themselves: class, exam, interests. */
   get about() { return localStorage.getItem("about") ?? ""; },
   setAbout(text: string) { const t = text.trim().slice(0, 240); t ? localStorage.setItem("about", t) : localStorage.removeItem("about"); },

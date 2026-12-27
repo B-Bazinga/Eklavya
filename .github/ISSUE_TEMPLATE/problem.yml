@@ -1,0 +1,21 @@
+name: Something is wrong
+description: A thing that doesn't work, looks off, or was taught wrongly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: "What did you ask, what did you expect, and what happened instead? Pictures help." }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes: { label: What is it about?, options: ["The voice", "The board and its drawings", "Hearing me, or interrupting", "A wrong fact", "My file or book", "Notes, cards, quiz or podcast", "Something else"] }
+    validations: { required: true }
+  - type: input
+    id: language
+    attributes: { label: In which language?, placeholder: "Hindi, with an English board" }
+  - type: input
+    id: version
+    attributes: { label: Eklavya and system, placeholder: "Windows app 0.8.0 on Windows 11, or the website in Chrome" }
+    validations: { required: true }
+  - type: markdown
+    attributes: { value: "Everyone can read this. Please leave out names, mails and your Sarvam key." }

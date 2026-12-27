@@ -34,6 +34,8 @@ export type RoomState = {
   /** A file that is being read. */
   reading: { name: string; done: number; all: number } | null;
   material: { name: string; pages: number } | null;
+  /** The folder in which lessons are begun, and how many documents it holds. */
+  subject: { id: string; name: string; books: number } | null;
   /** Something that was heard and not taken for a question. */
   aside: string | null;
   /** How the board is written, or null as long as nobody has chosen. */
@@ -50,7 +52,7 @@ export type Caption = { text: string; start: number; end: number; by: "teacher" 
 
 const EMPTY: RoomState = {
   phase: "start", id: null, orb: "idle", title: "", sections: [], current: 0, following: true, microphone: false, language: toLanguage(localStorage.getItem("language") ?? undefined),
-  notice: null, reading: null, material: null, aside: null, board: settings.chosenBoard, replaying: false, made: null, complete: false, version: 0,
+  notice: null, reading: null, material: null, subject: null, aside: null, board: settings.chosenBoard, replaying: false, made: null, complete: false, version: 0,
 };
 const ORB: Record<Phase, OrbState> = { idle: "idle", thinking: "thinking", teaching: "speaking", held: "held", listening: "listening", over: "idle" };
 const SKILLS = Object.values(import.meta.glob("../../../../skills/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>).map(readSkill);
@@ -99,6 +101,8 @@ export class Classroom {
   private layout: Layout | null = null;
   private svg: SVGSVGElement | null = null;
   private material: Material | null = null;
+  /** The documents of the subject. */
+  private books: Material[] = [];
   private tools: NonNullable<TutorOptions["tools"]> = {};
   private targets = new Map<string, { id: string; text: string; panel: number }>();
   private undescribed: PenStroke[] = [];
@@ -314,6 +318,7 @@ export class Classroom {
     this.lesson = {
       id: crypto.randomUUID(), title: question, question, language, created: now, updated: now, seconds: 0, beats: [], sketches: {}, strokes: [], sources: [], pictures: {},
       material: this.material?.id ?? null, memory: [], plan: null, left: [], kit: { language: this.written(language) }, pages: true,
+      ...(this.state.subject && { subject: this.state.subject.id }),
     };
     journal("lesson", { id: this.lesson.id, question, language, depth: settings.depth, material: this.material?.name ?? this.opening?.name });
     this.lessonStart = this.speaker.now();
@@ -326,7 +331,7 @@ export class Classroom {
     this.set({ phase: "lesson", id: this.lesson.id, title: question, complete: false, orb: "thinking" });
     // Only what has to do with this question: trouble with fractions says nothing about the Mughals.
     const hard = find(learner.hard.map((h, i) => ({ id: String(i), source: h.what, text: `${h.what} ${h.lesson}` })), question, 3).map((h) => h.source).join("; ");
-    this.talksAbout = this.material ? null : this.opening;
+    this.talksAbout = this.known.length ? null : this.opening;
     this.tutor = this.newTutor(language, [settings.about, hard && `Found these questions hard before: ${hard}`].filter(Boolean).join("\n"));
     this.tutor.start(question);
   }
@@ -351,15 +356,15 @@ export class Classroom {
       search: (query, signal) => searchWeb(query, this.tutor?.language ?? language, signal, settings.exaKey),
       recall: (query) => this.recall(query),
     };
-    if (this.material) this.useMaterial(this.material);
+    this.useBooks();
     return new Tutor({
       route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, depth: settings.depth, board: settings.board,
       persona: settings.persona,
       onChart: async (mark) => { const drawn = await drawMermaid(mark); if (drawn) mark.drawn = drawn; else journal("diagram", { failed: mark.source }); },
       onMake: (what) => { journal("make", { what }); this.set({ made: what }); void this.kit.make(what); },
       onBoard: (board) => this.setBoard(board),
-      onAside: (text) => { journal("not for the teacher", { text }); this.words = null; this.caption = null; this.set({ aside: text }); }, fromMaterial: !!this.material, opening: this.talksAbout,
-      outline: (most) => (this.material ? outline(this.material.pieces, most) : ""),
+      onAside: (text) => { journal("not for the teacher", { text }); this.words = null; this.caption = null; this.set({ aside: text }); }, fromMaterial: this.known.length > 0, opening: this.talksAbout,
+      outline: (most) => this.known.map((m) => `${m.name}\n${outline(m.pieces, Math.floor(most / this.known.length))}`).join("\n\n"),
       onSubject: (question) => void this.elsewhere(question),
       onPhase: (phase) => { if (!this.state.replaying) this.set({ orb: ORB[phase] }); },
       onPlanFailed: (error) => journal("no plan", { error: String(error) }),
@@ -547,6 +552,8 @@ export class Classroom {
       if (abort.signal.aborted) return false;
       const material: Material = { id: crypto.randomUUID(), name, pages: read.length || 1, pieces, added: Date.now() };
       await store.saveMaterial(material).catch(() => this.set({ notice: "storage" }));
+      // A document that comes in a subject belongs to all its lessons.
+      if (this.state.subject) await this.fileUnder(this.state.subject.id, [material]);
       this.useMaterial(material);
       if (all > settings.mostPages) this.set({ notice: "long" });
       if (this.lesson) this.lesson.material = material.id;
@@ -704,19 +711,46 @@ export class Classroom {
     this.waiting = [];
     this.reading?.abort();
     this.material = null;
-    delete this.tools.material;
     this.set({ material: null, reading: null });
+    this.useBooks();
   }
 
   private useMaterial(m: Material) {
     this.material = m;
     this.set({ material: { name: m.name, pages: m.pages } });
+    this.useBooks();
+  }
+
+  /** Everything the teacher can look into: the document of this lesson first, then those of its subject. */
+  private get known() { return [...(this.material ? [this.material] : []), ...this.books.filter((b) => b.id !== this.material?.id)]; }
+
+  private useBooks() {
+    const { known } = this;
+    if (!known.length) return void delete this.tools.material;
+    const all = known.flatMap((m) => m.pieces);
     this.tools.material = async (query, signal) => {
-      const vector = m.pieces.some((p) => p.vector) ? (await embed(settings.route(), [asQuery(query)], signal).catch(() => []))[0] : undefined;
-      const found = find(m.pieces, query, 4, vector);
+      const vector = all.some((p) => p.vector) ? (await embed(settings.route(), [asQuery(query)], signal).catch(() => []))[0] : undefined;
+      const found = find(all, query, 4, vector);
       // "Explain this paper" matches nothing; then its beginning is the best start.
-      return (found.length ? found : m.pieces.slice(0, 3)).map((p) => ({ title: m.name, url: "", text: p.text, ...(p.page && { page: p.page }) }));
+      return (found.length ? found : known[0]!.pieces.slice(0, 3)).map((p) => ({ title: known.find((m) => m.pieces.includes(p))?.name ?? p.source, url: "", text: p.text, ...(p.page && { page: p.page }) }));
     };
+  }
+
+  /** The next lessons are begun in this subject, or in none. */
+  async setSubject(id: string | null) {
+    const s = id ? (await store.subjects().catch(() => [])).find((x) => x.id === id) : undefined;
+    const books = s ? (await Promise.all(s.books.map((b) => store.material(b).catch(() => undefined)))).filter((b) => !!b) : [];
+    this.books = books;
+    this.set({ subject: s ? { id: s.id, name: s.name, books: books.length } : null });
+    this.useBooks();
+  }
+
+  /** Puts documents into a subject. */
+  async fileUnder(id: string, books: Material[]) {
+    const s = (await store.subjects()).find((x) => x.id === id);
+    if (!s) return;
+    await store.saveSubject({ ...s, books: [...new Set([...s.books, ...books.map((b) => b.id)])] });
+    if (this.state.subject?.id === id) await this.setSubject(id);
   }
 
   private async recall(query: string): Promise<Source[]> {
@@ -754,6 +788,7 @@ export class Classroom {
     for (const [k, src] of images) if (src) this.images.set(k, src);
     this.material = null;
     const material = lesson.material ? await store.material(lesson.material).catch(() => undefined) : undefined;
+    await this.setSubject(lesson.subject ?? null);
     if (this.lesson !== lesson) return true;
     if (material) this.material = material;
     this.bulbul.language = lesson.language;
@@ -908,7 +943,7 @@ export class Classroom {
   private nextId = () => (this.lesson?.beats.at(-1)?.id ?? -1) + 1;
 
   /** The parts of the open document, for the study kit. */
-  get pieces() { return this.material?.pieces ?? []; }
+  get pieces() { return this.known.flatMap((m) => m.pieces); }
 
   trouble(error: unknown) {
     journal("trouble", { error: String(error), ...(error instanceof SarvamError && { kind: error.kind, status: error.status }) });

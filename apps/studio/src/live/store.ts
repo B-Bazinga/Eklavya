@@ -9,7 +9,7 @@ export type Kit = {
   notes?: Notes; cards?: Card[]; quiz?: QuizItem[]; result?: QuizResult;
   /** The last sentence that each part knows of. The lesson may have gone on since. */
   upTo?: Partial<Record<"notes" | "cards" | "quiz" | "podcast", number>>;
-  podcast?: { lines: (PodcastLine & { at: number })[]; seconds: number; language: Language };
+  podcast?: { lines: (PodcastLine & { at: number })[]; seconds: number; language: Language; /** Where each part begins, by its line. Podcasts from before version 0.9 have none. */ parts?: { title: string; from: number }[] };
 };
 /** A picture on the board. Its image is stored on its own, because lists of lessons do not need it. */
 export type LessonPicture = { w: number; h: number; title: string; credit: string; url: string };
@@ -22,10 +22,14 @@ export type Lesson = {
   pictures?: Record<string, LessonPicture>;
   /** Where the student put pictures and drawings. */
   moves?: Record<string, Move>;
+  /** The subject it was filed under. */
+  subject?: string;
   /** Written in advance, to look around in. */
   example?: true;
   memory: Message[]; plan: Plan | null; left: Section[]; kit: Kit;
 };
+/** A folder for lessons that belong together, with documents that all of them may use. */
+export type Subject = { id: string; name: string; tone: number; books: string[]; created: number };
 export type Learner = { hard: { what: string; lesson: string; at: number }[] };
 
 const RATE = 24000;
@@ -33,8 +37,8 @@ let opened: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   return (opened ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open("eklavya", 2);
-    r.onupgradeneeded = () => { for (const name of ["lessons", "sound", "material", "learner", "pictures"]) if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name); };
+    const r = indexedDB.open("eklavya", 3);
+    r.onupgradeneeded = () => { for (const name of ["lessons", "sound", "material", "learner", "pictures", "subjects"]) if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name); };
     r.onsuccess = () => {
       // Another window may bring a newer version; then this one steps aside.
       r.result.onversionchange = () => { r.result.close(); opened = null; };
@@ -75,7 +79,7 @@ const toPcm = (pieces: Float32Array[]) => {
 const toFloat = (pcm: Int16Array) => Float32Array.from(pcm, (s) => s / 32768);
 
 /** Everything that is kept, in the order in which it is put back. */
-const ALL = ["lessons", "material", "learner", "pictures", "sound"] as const;
+const ALL = ["lessons", "material", "learner", "pictures", "sound", "subjects"] as const;
 const ARRAYS = { u8: Uint8Array, u16: Uint16Array, i16: Int16Array };
 const FIRST = "eklavya-lessons-1";
 
@@ -128,8 +132,18 @@ export const store = {
   /** The image of a picture, as a data address, so that it also works in exports. */
   picture: (key: string) => run<string | undefined>("pictures", "readonly", (s) => s.get(key)),
   savePicture: (key: string, src: string) => run("pictures", "readwrite", (s) => s.put(src, key)),
-  async removeAll() { for (const name of ["lessons", "sound", "pictures", "material", "learner"]) await run(name, "readwrite", (s) => s.clear()); },
-  removeMaterial: (id: string) => run("material", "readwrite", (s) => s.delete(id)),
+  async removeAll() { for (const name of ALL) await run(name, "readwrite", (s) => s.clear()); },
+  async removeMaterial(id: string) {
+    await run("material", "readwrite", (s) => s.delete(id));
+    for (const s of await store.subjects()) if (s.books.includes(id)) await store.saveSubject({ ...s, books: s.books.filter((b) => b !== id) });
+  },
+  subjects: async () => (await run<Subject[]>("subjects", "readonly", (s) => s.getAll())).sort((a, b) => a.created - b.created),
+  saveSubject: (x: Subject) => run("subjects", "readwrite", (s) => s.put(x, x.id)),
+  /** Its lessons and documents stay. */
+  async removeSubject(id: string) {
+    await run("subjects", "readwrite", (s) => s.delete(id));
+    for (const l of await store.lessons()) if (l.subject === id) await store.change(l.id, (x) => { delete x.subject; });
+  },
   material: (id: string) => run<Material | undefined>("material", "readonly", (s) => s.get(id)),
   materials: () => run<Material[]>("material", "readonly", (s) => s.getAll()),
   saveMaterial: (m: Material) => run("material", "readwrite", (s) => s.put(m, m.id)),

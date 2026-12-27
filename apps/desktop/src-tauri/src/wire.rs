@@ -21,7 +21,7 @@ const KEY: &str = "api-subscription-key";
 /// Everything the app uses, and nothing else.
 fn known(path: &str) -> bool {
     let bare = path.split('?').next().unwrap_or("");
-    let calls = ["/v2/chat/completions", "/v2/embeddings", "/v2/systemone", "/translate"];
+    let calls = ["/v2/chat/completions", "/v2/embeddings", "/v2/systemone", "/translate", "/text-lid"];
     calls.contains(&bare) || (bare.starts_with("/doc-ai/v1/job/") && !bare.contains(".."))
 }
 fn known_socket(path: &str) -> bool {

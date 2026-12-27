@@ -80,6 +80,26 @@ const talk = (path: string, first: object, origin = `http://${at}`) => new Promi
   ws.on("error", () => {});
 });
 
+test("finding out the language is allowed, for short texts", async () => {
+  await start();
+  const ask = (input: string) => fetch(`http://${at}/api/sarvam/text-lid`, { method: "POST", headers: { origin: `http://${at}` }, body: JSON.stringify({ input }) });
+  expect((await ask("Mujhe samajh nahi aata")).status).toBe(200);
+  expect((await ask("a".repeat(1001))).status).toBe(400);
+});
+
+test("a file costs what its pages cost, and one that hides them costs the most", async () => {
+  await start();
+  const spent = async (body: string) => {
+    const form = new FormData();
+    form.append("file", new Blob([body]), "a.pdf");
+    const res = await fetch(`http://${at}/api/sarvam/doc-ai/v1/job/parse`, { method: "POST", headers: { origin: `http://${at}` }, body: form });
+    return Number(res.headers.get("set-cookie")!.split("~")[2]);
+  };
+  expect(await spent("%PDF-1.7 /Type /Pages /Type /Page /Type/Page /Type /Page")).toBe(1.5);
+  expect(await spent("%PDF-1.7 /ObjStm")).toBe(10);
+  expect(await spent("a photo")).toBe(0.5);
+});
+
 test("the voice passes through and stops when the allowance is used up", async () => {
   await start({ allowance: 0.5 });
   const say = { type: "text", data: { text: "Hello there. ".repeat(3) } };

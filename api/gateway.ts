@@ -15,7 +15,7 @@ export type GatewayOptions = { key: string; secret: string; target?: string; all
 const MODELS: Record<string, [input: number, output: number]> = { "sarvam-105b": [10, 25], "sarvam-105b-conversations": [10, 25], "glm5.3": [126, 390], "glm5.3-flash": [13.5, 45] };
 const SPEAK = 2 / 1000; // ₹ for a letter
 const HEAR = 0.01; // ₹ for a second
-const PAGE = 2; // ₹ for a file, before its pages are known
+const PAGE = 0.5; // ₹ for a page of a file
 const MOST = { json: 1_200_000, file: 4_400_000, message: 100_000 };
 const JOB = /^\/doc-ai\/v1\/job\/[\w%~-]+\/(status|results)$/;
 
@@ -79,7 +79,7 @@ export function createGateway({ key, secret, target = "https://api.sarvam.ai", a
     const own = String(req.headers["api-subscription-key"] ?? "");
     const files = path === "/doc-ai/v1/job/parse" && req.method === "POST";
     const job = JOB.test(path) && !path.includes("..") && req.method === "GET";
-    const json = req.method === "POST" && ["/v2/chat/completions", "/v2/embeddings", "/v2/systemone", "/translate"].includes(path);
+    const json = req.method === "POST" && ["/v2/chat/completions", "/v2/embeddings", "/v2/systemone", "/translate", "/text-lid"].includes(path);
     if (!files && !job && !json) return say(res, 404, "Not part of the demo");
     if (!ours(req)) return say(res, 403, "Only for the Eklavya page");
     if (own && json) return say(res, 400, "With your own key, talk to Sarvam directly");
@@ -95,7 +95,7 @@ export function createGateway({ key, secret, target = "https://api.sarvam.ai", a
       if (typeof checked === "string") return say(res, 400, checked);
       pay(req, p, checked.rupees);
       send = JSON.stringify(checked.job);
-    } else if (files && !own) pay(req, p, PAGE);
+    } else if (files && !own) pay(req, p, pagesIn(body!) * PAGE);
 
     const stop = new AbortController();
     res.on("close", () => stop.abort());
@@ -121,6 +121,7 @@ export function createGateway({ key, secret, target = "https://api.sarvam.ai", a
     if (path === "/v2/embeddings") return job.model === "embeddinggemma-2" ? { job, rupees: tokens(job.input) * 2e-6 } : "Unknown model";
     if (path === "/v2/systemone") return job.model === "sarvam-prism" ? { job, rupees: tokens(job) * 4e-6 } : "Unknown model";
     if (path === "/translate") return job.model === "sarvam-translate:v1" && String(job.input).length <= 2500 ? { job, rupees: String(job.input).length * 2e-3 } : "Unknown model";
+    if (path === "/text-lid") return String(job.input).length <= 1000 ? { job, rupees: String(job.input).length * 0.35e-3 } : "Too long";
     const price = MODELS[job.model ?? ""];
     if (!price) return "Unknown model";
     job.max_tokens = Math.min(Number(job.max_tokens) || 1500, 8000);
@@ -167,6 +168,13 @@ export function createGateway({ key, secret, target = "https://api.sarvam.ai", a
   });
   server.on("close", () => sockets.clients.forEach((c) => c.terminate()));
   return server;
+}
+
+/** How many pages a file has. Our page writes PDFs in which they can be counted. Any other PDF counts as 20, the most that Sarvam takes. */
+function pagesIn(file: Buffer) {
+  const text = file.toString("latin1");
+  if (!text.includes("%PDF-")) return 1;
+  return Math.min(20, text.match(/\/Type\s*\/Page(?!\w)/g)?.length || 20);
 }
 
 function parse(text: string): unknown {

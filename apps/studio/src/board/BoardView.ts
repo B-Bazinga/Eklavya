@@ -47,7 +47,7 @@ export class BoardView {
   private under: SVGGElement;
   private over: SVGGElement;
   private student: SVGGElement;
-  private tip: SVGCircleElement;
+  readonly tip: SVGCircleElement;
   private defs: SVGDefsElement;
   private active: Active[] = [];
   private boxes: Box[] = [];
@@ -57,6 +57,8 @@ export class BoardView {
   view: View = { x: 0, y: 0, k: 1 };
   following = true;
   onFollow?: (following: boolean) => void;
+  /** Somebody else moves the camera, like a video that has a clock of its own. */
+  onMove?: (to: View, seconds: number) => void;
   /** Space taken by the interface at each side of the board, in pixels. */
   insets = { top: 24, right: 44, bottom: 172, left: 44 };
   /** The same on narrow screens, which have less room. */
@@ -214,6 +216,11 @@ export class BoardView {
         return [line, wet];
       }
       case "area": {
+        if (item.clean) {
+          const el = make("path", { d: `M${item.points.map((p) => p.join(" ")).join("L")}Z`, stroke: "none", opacity: item.full ? 1 : 0.13 }, group);
+          el.style.fill = color(item.pen);
+          return [{ weight: item.grows ? 260 : 60, show: (p) => { el.style.clipPath = p >= 1 ? "" : item.grows ? `inset(0 ${100 - p * 100}% 0 0)` : ""; el.style.visibility = p > 0 ? "" : "hidden"; el.style.opacity = item.grows || p >= 1 ? "" : String(p); } }];
+        }
         const closed = [...item.points, item.points[0]!];
         // Few points are corners, many points are a round outline.
         const line = this.inked(byHand(closed, seed, { curved: item.points.length > 6 }), item.pen, 3, group);
@@ -303,7 +310,7 @@ export class BoardView {
     this.charts.set(id, { el, shown: new Set() });
     const parts = el.querySelectorAll<SVGElement>("[data-part],[data-from]");
     // At first it can only be guessed; what is talked about becomes clear.
-    for (const e of parts) { e.style.opacity = "0.13"; e.style.transition = "opacity .45s"; }
+    for (const e of parts) { e.style.opacity = e.dataset.part ? "0.13" : "0"; e.style.transition = "opacity .45s"; }
     if (parts.length) this.waiting.add(id);
     return { weight: 100, show: (p) => { el.style.opacity = String(p); } };
   }
@@ -587,6 +594,7 @@ export class BoardView {
     if (seconds && this.goal && Math.hypot(this.goal.x - to.x, this.goal.y - to.y) < 1 && Math.abs(this.goal.k - to.k) < 0.001) return;
     gsap.killTweensOf(this.view);
     this.goal = to;
+    if (this.onMove) return this.onMove(to, seconds);
     if (seconds && !matchMedia("(prefers-reduced-motion: reduce)").matches) gsap.to(this.view, { ...to, duration: seconds, ease: "power3.inOut", onUpdate: () => this.apply() });
     else {
       Object.assign(this.view, to);

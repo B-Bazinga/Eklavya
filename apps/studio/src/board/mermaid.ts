@@ -1,4 +1,5 @@
 import type { Drawn, Mark } from "@eklavya/engine";
+import { addBadges } from "./badges";
 
 type Chart = Extract<Mark, { kind: "mermaid" }>;
 
@@ -23,7 +24,10 @@ async function once(source: string, chart: Chart): Promise<Drawn> {
   host.style.cssText = "position:absolute;inset:auto;left:-9999px;top:0;width:auto;height:auto;visibility:hidden";
   // Mermaid has cleaned it. What could still run is taken out once more, because it is stored with the lesson.
   const el = clean(svg);
-  const [, , w, h] = (el.getAttribute("viewBox") ?? "0 0 300 200").split(/[\s,]+/).map(Number) as [number, number, number, number];
+  const [vx, vy, vw, vh] = (el.getAttribute("viewBox") ?? "0 0 300 200").split(/[\s,]+/).map(Number) as [number, number, number, number];
+  // Room for the signs at the corners.
+  const edge = chart.parts.length ? 10 : 0, w = vw + 2 * edge, h = vh + 2 * edge;
+  el.setAttribute("viewBox", `${vx - edge} ${vy - edge} ${w} ${h}`);
   el.setAttribute("width", String(w));
   el.setAttribute("height", String(h));
   el.style.maxWidth = "none";
@@ -40,6 +44,7 @@ async function once(source: string, chart: Chart): Promise<Drawn> {
       const r = (g.firstElementChild ?? g).getBoundingClientRect();
       parts[id] = { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height };
     }
+    addBadges(el, chart.parts);
     // Each arrow gets to know its ends, so that it can appear with them.
     for (const e of el.querySelectorAll<SVGGElement>(".edgePaths [data-id], .edgeLabels [data-id]")) {
       const l = chart.links.find((k) => e.dataset.id!.startsWith(`L_${k.from}_${k.to}_`));
@@ -65,10 +70,11 @@ export async function drawMermaid(chart: Chart): Promise<Drawn | null> {
   try {
     const d = await once(chart.source, chart);
     const now = /^flowchart (TD|LR)/.exec(chart.source)?.[1];
-    if (!now || (now === "TD" ? d.h < 640 : d.w < 1200)) return d;
+    const groups = /^subgraph /m.test(chart.source);
+    if (!now || (now === "TD" || groups ? d.h < 640 : d.w < 1200)) return d;
     const other = await once(chart.source.replace(/^flowchart \w+/, `flowchart ${now === "TD" ? "LR" : "TD"}`), chart).catch(() => null);
     const size = (x: Drawn) => Math.min(1, 1640 / x.w, 800 / x.h);
-    return other && size(other) > size(d) + 0.05 ? other : d;
+    return other && (size(other) > size(d) + 0.05 || (groups && other.h < d.h * 0.7)) ? other : d;
   } catch {
     return null;
   }

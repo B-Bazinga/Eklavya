@@ -13,7 +13,7 @@ export const given = new Map<string, string>();
 
 let measure: ReturnType<typeof createMeasure> | null = null;
 const known = new WeakMap<Lesson, { panels: Panel[]; drawings: Placed[] }>();
-const WORDS: Mark["kind"][] = ["panel", "heading", "bullet", "note"];
+const WORDS: Mark["kind"][] = ["panel", "heading", "bullet", "term", "fact", "note"];
 type Placed = { d: Drawing; words: boolean };
 const shown = ({ d, words }: Placed) => !words && d.art;
 
@@ -30,7 +30,7 @@ function layOut(lesson: Lesson, images?: Map<string, string>) {
     drawings.push({ d, words: WORDS.includes(m.kind) });
     const about = lesson.pictures?.[m.id];
     const src = images?.get(m.id);
-    const more = about ? src && layout.picture(m.id, { src, w: about.w, h: about.h, credit: about.credit }) : lesson.sketches[m.id] && layout.sketch(m.id, lesson.sketches[m.id]!);
+    const more = about ? src && layout.picture(m.id, { src, w: about.w, h: about.h, credit: about.credit }, about.close) : lesson.sketches[m.id] && layout.sketch(m.id, lesson.sketches[m.id]!);
     if (more) drawings.push({ d: more, words: false });
   }
   const all = [...new Set(drawings.map((p) => p.d.panel))];

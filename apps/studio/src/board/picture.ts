@@ -1,6 +1,6 @@
 import type { Box } from "@eklavya/engine";
 
-const asData = async (url: string) => {
+export const asData = async (url: string) => {
   const blob = await (await fetch(url)).blob();
   return new Promise<string>((resolve, reject) => {
     const r = new FileReader();
@@ -10,7 +10,7 @@ const asData = async (url: string) => {
   });
 };
 
-const inSheets = () => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => ({ rule, base: sheet.href ?? location.href })));
+export const inSheets = () => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => ({ rule, base: sheet.href ?? location.href })));
 
 /** The fonts that are in use on this page, as rules that need no other file. */
 export async function fontRules(wanted: (family: string) => boolean = () => true): Promise<string> {
@@ -29,12 +29,14 @@ export async function fontRules(wanted: (family: string) => boolean = () => true
   return out.join("");
 }
 
+/** The colours and fonts that drawings use, as they are at this element. */
+export const boardVars = (at: Element) => { const css = getComputedStyle(at); return ["ground", "raised", "ink", "ink-2", "line", "peacock", "leaf", "turmeric", "sindoor", "jamun", "hand", "ui", "indic"].map((v) => `--${v}:${css.getPropertyValue(`--${v}`)}`).join(";"); };
+
 /** A picture stands alone, so styles, colours and fonts have to go into it. */
 export async function boardPicture(root: SVGGElement, box: Box, air = 60): Promise<Blob> {
   const fonts = await fontRules();
   const rules = inSheets().filter(({ rule }) => !(rule instanceof CSSFontFaceRule) && /katex|\.board|\.mermaid/.test(rule.cssText)).map(({ rule }) => rule.cssText);
-  const css = getComputedStyle(document.documentElement);
-  const vars = ["ground", "raised", "ink", "ink-2", "line", "peacock", "leaf", "turmeric", "sindoor", "jamun", "hand", "ui", "indic"].map((v) => `--${v}:${css.getPropertyValue(`--${v}`)}`).join(";");
+  const vars = boardVars(document.documentElement);
   const [w, h] = [box.w + air * 2, box.h + air * 2];
   const copy = root.cloneNode(true) as SVGGElement;
   copy.removeAttribute("transform");

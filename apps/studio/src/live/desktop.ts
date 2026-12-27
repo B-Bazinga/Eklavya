@@ -86,6 +86,8 @@ function make({ core, event }: Tauri) {
   return {
     route,
     hasKey: () => core.invoke<boolean>("has_key"),
+    journal: (lines: string[]) => core.invoke<void>("journal", { lines }),
+    forgetJournal: () => core.invoke<void>("forget_journal"),
     setKey: (key: string) => core.invoke<boolean>("set_key", { key }),
     /** Calls back when the talk key was pressed anywhere in Windows. */
     onTalk: (f: () => void) => { const off = event.listen("talk", f); return () => void off.then((stop) => stop()); },

@@ -1,6 +1,6 @@
 import {
-  BulbulVoice, Conductor, Ears, Hooks, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, outline, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
-  type Beat, type Box, type Cost, type FoundPicture, type Language, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
+  BulbulVoice, Conductor, Ears, Hooks, LANGUAGES, Layout, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, outline, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
+  type Beat, type Box, type Cost, type FoundPicture, type Language, type Made, type Mark, type Move, type Material, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice,
 } from "@eklavya/engine";
 import { BoardView } from "../board/BoardView";
 import { frames } from "../ui/frames";
@@ -8,13 +8,15 @@ import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 import { Microphone } from "./microphone";
 import { fromFile, fromWeb, smaller } from "./photo";
+import { journal } from "./journal";
+import { usage } from "./usage";
 import { desktop, settings } from "./settings";
 import { Speaker } from "./speaker";
 import { store, type Learner, type Lesson, type LessonPicture, type PenStroke, type StoredBeat } from "./store";
 import { StudyKit } from "./studykit";
 
 export type Section = { title: string; panel: number };
-export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "long" | "limit" | "storage";
+export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "long" | "limit" | "low" | "storage";
 export type RoomState = {
   phase: "start" | "lesson";
   /** Which lesson is on the board. */
@@ -45,7 +47,7 @@ const EMPTY: RoomState = {
 };
 const ORB: Record<Phase, OrbState> = { idle: "idle", thinking: "thinking", teaching: "speaking", held: "held", listening: "listening", over: "idle" };
 const SKILLS = Object.values(import.meta.glob("../../../../skills/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>).map(readSkill);
-const LIMIT = 40;
+export const LIMIT = 60;
 
 /**
  * The room in which a lesson happens: it connects teacher, voice, ears, board,
@@ -114,6 +116,7 @@ export class Classroom {
       wake: () => this.wake(),
     });
     addEventListener("pagehide", () => { if (this.saving) void this.save(); });
+    usage.onLow = () => { if (!this.state.notice) this.set({ notice: "low" }); };
   }
 
   /** Whose voice moves the orb. */
@@ -128,6 +131,9 @@ export class Classroom {
   };
   snapshot = () => this.state;
   set(part: Partial<RoomState>) {
+    if (part.orb && part.orb !== this.state.orb) journal("orb", { now: part.orb });
+    if (part.notice && part.notice !== this.state.notice) journal("notice", { kind: part.notice });
+    if (part.microphone !== undefined && part.microphone !== this.state.microphone) journal("microphone", { on: part.microphone });
     this.state = { ...this.state, ...part };
     this.listeners.forEach((f) => f());
   }
@@ -171,6 +177,7 @@ export class Classroom {
   /** Something was typed or said. */
   async say(text: string, spoken: Language | null = null) {
     if (!text.trim()) return;
+    journal("student", { text, spoken });
     void this.speaker.unlock();
     this.stopReplay();
     this.set({ notice: null });
@@ -248,6 +255,7 @@ export class Classroom {
       id: crypto.randomUUID(), title: question, question, language, created: now, updated: now, seconds: 0, beats: [], sketches: {}, strokes: [], sources: [], pictures: {},
       material: this.material?.id ?? null, memory: [], plan: null, left: [], kit: { language },
     };
+    journal("lesson", { id: this.lesson.id, question, language, depth: settings.depth, material: this.material?.name ?? this.opening?.name });
     this.lessonStart = this.speaker.now();
     this.clearBoard();
     this.bulbul.language = language;
@@ -268,7 +276,14 @@ export class Classroom {
   private newTutor(language: Language, student: string): Tutor {
     const cost = (this.cost = costLimit(LIMIT));
     const hooks = new Hooks()
-      .on("turn:after", ({ firstWord }) => { this.log.firstWord.push(Math.round(firstWord)); })
+      .on("turn:after", ({ firstWord, reason, script, total }) => {
+        this.log.firstWord.push(Math.round(firstWord));
+        journal("turn", { reason, firstWord: Math.round(firstWord), total: Math.round(total), script });
+        const wrong = this.tutor?.takeTroubles();
+        if (wrong?.length) journal("chalk", { wrong });
+      })
+      .on("tool:after", ({ name, query, result }) => journal("looked up", { name, query, found: result.length }))
+      .on("interrupt", ({ text, kind, confidence }) => journal("interrupted", { text, kind, confidence }))
       .on("beat:spoken", () => this.saveSoon());
     cost.install(hooks);
     this.tools = {
@@ -277,16 +292,18 @@ export class Classroom {
     };
     if (this.material) this.useMaterial(this.material);
     return new Tutor({
-      route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, fromMaterial: !!this.material, opening: this.talksAbout,
+      route: () => settings.route(), conductor: this.conductor, language, skills: SKILLS, hooks, tools: this.tools, student, depth: settings.depth, fromMaterial: !!this.material, opening: this.talksAbout,
       outline: (most) => (this.material ? outline(this.material.pieces, most) : ""),
       onSubject: (question) => void this.elsewhere(question),
       onPhase: (phase) => { if (!this.state.replaying) this.set({ orb: ORB[phase] }); },
+      onPlanFailed: (error) => journal("no plan", { error: String(error) }),
       onPlan: (plan) => {
+        journal("plan", { plan });
         if (this.lesson) Object.assign(this.lesson, { plan, title: plan.title || this.lesson.title });
         this.set({ title: plan.title || this.state.title });
       },
       onTurn: (text) => this.record(text),
-      onSketch: (id, sketch) => this.onSketch(id, sketch),
+      onFigure: (id, made) => this.onFigure(id, made),
       onPicture: (id, query) => void this.findPicture(id, query),
       onSources: (sources) => {
         const known = this.lesson?.sources;
@@ -294,7 +311,7 @@ export class Classroom {
         this.set({ version: this.state.version + 1 });
         this.saveSoon();
       },
-      onUnderstood: (question, score) => void this.remember(question, score),
+      onUnderstood: (question, score) => { journal("understood", { question, score }); void this.remember(question, score); },
       onComplete: () => { this.set({ complete: true }); this.saveSoon(); this.kit.prepare(); if (this.state.following) this.view?.overview(); },
       onTrouble: (error) => this.trouble(error),
     });
@@ -525,17 +542,17 @@ export class Classroom {
     return true;
   }
 
-  /** A picture that does not exist yet: a model draws it in ink, in the hand of the board. */
+  /** A picture that does not exist yet: an isometric figure is built for it. */
   async makePicture(what: string): Promise<boolean> {
     const { lesson, tutor } = this;
     if (!lesson || !tutor) return false;
     this.stopReplay();
-    const sketch = await illustrate(settings.route(), what, lesson.title, AbortSignal.timeout(120_000), () => {}).catch((e) => { this.trouble(e); return null; });
-    if (!sketch || this.lesson !== lesson) return false;
+    const made = await illustrate(settings.route(), what, lesson.title, AbortSignal.timeout(40_000), () => {}, LANGUAGES[lesson.language].english).catch((e) => { this.trouble(e); return null; });
+    if (!made || this.lesson !== lesson) return false;
     const id = this.pictureName();
-    lesson.sketches[id] = sketch;
-    this.putMark({ kind: "sketch", id, brief: what });
-    tutor.note(`nothing, but asked for a drawing on the board, with the name ${id}: ${what}`);
+    this.keepPicture(id, made.src, { w: made.w, h: made.h, title: what, credit: "", url: "" });
+    this.putMark({ kind: "sketch", id, brief: what, text: what.slice(0, 60) });
+    tutor.note(`nothing, but asked for a figure on the board, with the name ${id}: ${what}`);
     this.saveSoon();
     return true;
   }
@@ -573,7 +590,7 @@ export class Classroom {
     if (m) this.layout?.shift(id, box, m);
   }
 
-  /** Looks for a real picture while the lesson goes on. When there is none, it is drawn. */
+  /** Looks for a real picture while the lesson goes on. When there is none, a figure is built. */
   private async findPicture(id: string, query: string) {
     const { lesson, tutor } = this;
     if (!lesson || !tutor) return;
@@ -592,7 +609,7 @@ export class Classroom {
       this.set({ version: this.state.version + 1 });
       this.saveSoon();
     } catch {
-      if (this.lesson === lesson) tutor.drawInstead(id, query);
+      if (this.lesson === lesson) tutor.buildInstead(id, query);
     }
   }
 
@@ -785,7 +802,11 @@ export class Classroom {
   }
   private nextId = () => (this.lesson?.beats.at(-1)?.id ?? -1) + 1;
 
+  /** The parts of the open document, for the study kit. */
+  get pieces() { return this.material?.pieces ?? []; }
+
   trouble(error: unknown) {
+    journal("trouble", { error: String(error), ...(error instanceof SarvamError && { kind: error.kind, status: error.status }) });
     const kind = error instanceof SarvamError ? error.kind : "busy";
     this.set({ notice: kind === "credit" && !settings.hasOwnKey ? "demo" : kind });
   }
@@ -798,6 +819,7 @@ export class Classroom {
     if (beat.say) this.recent = [...this.recent, beat.say].slice(-3);
     if (this.asked) {
       this.log.firstSound.push(Math.round(performance.now() - this.asked));
+      journal("first sound", { ms: this.log.firstSound.at(-1) });
       this.asked = 0;
     }
     this.finishBeat();
@@ -843,7 +865,7 @@ export class Classroom {
     this.targets.set(mark.id, { id: mark.id, text: textOf(mark), panel: drawing.panel });
     const sketch = this.lesson?.sketches[mark.id];
     if (sketch) this.drawSketch(mark.id, sketch, duration ? 3 : 0);
-    if (mark.kind === "picture" && this.images.has(mark.id)) this.drawPicture(mark.id, duration ? 1.6 : 0);
+    if (this.images.has(mark.id)) this.drawPicture(mark.id, duration ? 1.6 : 0);
     if (mark.kind === "panel") {
       const sections = [...this.state.sections, { title: mark.text, panel: drawing.panel }];
       this.set({ sections, current: sections.length - 1 });
@@ -853,11 +875,13 @@ export class Classroom {
     }
   }
 
-  private onSketch(id: string, sketch: Sketch) {
+  private onFigure(id: string, made: Made | null) {
     if (!this.lesson) return;
-    this.lesson.sketches[id] = sketch;
+    // The teacher must not point at something that is not there.
+    if (!made) return this.tutor?.note(`nothing. The picture ${id} could not be made and its place on the board is empty. Do not mention it`);
+    this.keepPicture(id, made.src, { w: made.w, h: made.h, title: "", credit: "", url: "" });
     // The pen may not be there yet; then it is drawn when its line is reached.
-    if (this.layout?.boxOf(id)) this.drawSketch(id, sketch, 4);
+    if (this.layout?.boxOf(id)) this.drawPicture(id, 1.6);
     this.saveSoon();
   }
 

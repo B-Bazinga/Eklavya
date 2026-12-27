@@ -1,12 +1,14 @@
-import { ArrowDown01Icon, Cancel01Icon, ComputerIcon, Database01Icon, Key01Icon, KeyboardIcon, Moon02Icon, Search01Icon, Sun03Icon, TeacherIcon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { LANGUAGES, type Language } from "@eklavya/engine";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown01Icon, Cancel01Icon, ChartHistogramIcon, ComputerIcon, Database01Icon, Key01Icon, KeyboardIcon, Moon02Icon, Search01Icon, Sun03Icon, TeacherIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { LANGUAGES, type Depth, type Language, type Spending } from "@eklavya/engine";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Classroom } from "../live/classroom";
 import { PACES, desktop, settings, type Ground } from "../live/settings";
+import { forgetJournal } from "../live/journal";
 import { store, type Learner } from "../live/store";
+import { LOW, usage } from "../live/usage";
 import { Icon, IconButton, pill } from "./Icon";
 
-const PARTS = [["Sarvam key", Key01Icon], ["Teacher", TeacherIcon], ["Look", Sun03Icon], ["Search", Search01Icon], ["Keyboard", KeyboardIcon], ["Your data", Database01Icon]] as const;
+const PARTS = [["Sarvam key", Key01Icon], ["Usage", ChartHistogramIcon], ["Teacher", TeacherIcon], ["Look", Sun03Icon], ["Search", Search01Icon], ["Keyboard", KeyboardIcon], ["Your data", Database01Icon]] as const;
 export type SettingsPart = (typeof PARTS)[number][0];
 
 const field = "h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-line bg-transparent px-5 text-[17px] outline-none placeholder:text-ink-2 focus:border-ink-2";
@@ -39,7 +41,7 @@ export function Settings({ room, start, onClose, onChanged }: { room: Classroom;
         <div className="absolute top-3 right-3 z-10"><IconButton icon={Cancel01Icon} label="Close" onClick={close} /></div>
         <div role="tabpanel" aria-label={part} className="min-h-0 overflow-y-auto px-9 pt-7 pb-9 text-[17px] leading-[1.6] max-sm:px-6">
           <h3 className="pr-12 text-[24px] leading-[1.2] font-semibold">{part}</h3>
-          {part === "Sarvam key" ? <Key room={room} /> : part === "Teacher" ? <Teacher room={room} /> : part === "Look" ? <Look /> : part === "Search" ? <Search /> : part === "Keyboard" ? <Keyboard /> : <Data room={room} onChanged={onChanged} />}
+          {part === "Sarvam key" ? <Key room={room} /> : part === "Usage" ? <Usage /> : part === "Teacher" ? <Teacher room={room} /> : part === "Look" ? <Look /> : part === "Search" ? <Search /> : part === "Keyboard" ? <Keyboard /> : <Data room={room} onChanged={onChanged} />}
         </div>
       </div>
     </dialog>
@@ -104,13 +106,64 @@ function Key({ room }: { room: Classroom }) {
   );
 }
 
+const SPENT: Record<Spending, string> = { think: "Teaching, planning, notes", voice: "The voice", hear: "Listening to you", read: "Reading files", draw: "Drawings and pictures", other: "Translation and languages" };
+const rupees = (n: number) => `₹${n < 10 ? n.toFixed(2) : Math.round(n)}`;
+
+/** What Sarvam costs, counted on this device. */
+function Usage() {
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  const [editing, setEditing] = useState(false);
+  const [wrong, setWrong] = useState(false);
+  useEffect(() => usage.subscribe(again), []);
+  const { left, credit } = usage;
+  const days = usage.days(14);
+  const most = Math.max(...days.map((d) => d.rupees), 0.01);
+  const kinds = usage.kinds(14);
+  const all = kinds.reduce((a, [, v]) => a + v, 0);
+  const save = (form: HTMLFormElement) => {
+    const text = String(new FormData(form).get("credit") ?? "").replace(/[₹,\s]/g, "");
+    const n = Number(text);
+    if (!text || !Number.isFinite(n) || n < 0) return setWrong(true);
+    usage.setCredit(n);
+    setWrong(false);
+    setEditing(false);
+  };
+  return (
+    <>
+      {credit && left !== null && !editing ? (
+        <section className="mt-5">
+          <p className="flex flex-wrap items-baseline gap-x-3"><span className={`font-display text-[52px] leading-none ${left < LOW ? "text-sindoor" : ""}`}>{rupees(left)}</span><span className="text-ink-2">left, of {rupees(credit.rupees)} on {new Date(credit.at).toLocaleDateString(undefined, { day: "numeric", month: "long" })}</span></p>
+          <div role="img" aria-label={`${Math.round((left / (credit.rupees || 1)) * 100)} percent left`} className="mt-4 h-2.5 overflow-hidden rounded-full bg-line"><div className={`h-full rounded-full ${left < LOW ? "bg-sindoor" : "bg-peacock"}`} style={{ width: `${Math.min(100, (left / (credit.rupees || 1)) * 100)}%` }} /></div>
+          <p className="mt-3 text-[16px] text-ink-2">{left < LOW ? "This is enough for a few minutes. Add credit at Sarvam before a long lesson." : `Enough for about ${Math.max(1, Math.round(left / 1.8))} minutes of lessons.`} <button type="button" className={quiet} onClick={() => setEditing(true)}>Set it again</button></p>
+        </section>
+      ) : (
+        <form className="mt-3" onSubmit={(e) => { e.preventDefault(); save(e.currentTarget); }}>
+          <p className="max-w-[36em] text-ink-2">Sarvam does not tell apps how much credit a key has. Look it up on <a href="https://indus.sarvam.ai" target="_blank" rel="noreferrer" className="border-b-[1.5px] border-line font-medium text-ink hover:border-peacock">your Sarvam page</a> and write it here once. From then on Eklavya subtracts what it uses, and tells you when less than ₹{LOW} is left.</p>
+          <div className="mt-4 flex max-w-md gap-2"><input name="credit" inputMode="decimal" autoComplete="off" aria-label="Credit in rupees" placeholder="₹ 100" onChange={() => setWrong(false)} className={field} /><button type="submit" className={`${pill} !h-12`}>Save</button></div>
+          {wrong && <p role="alert" className="mt-3 text-sindoor">Write a number, like 100.</p>}
+        </form>
+      )}
+      <h4 className="mt-9 text-[19px] font-semibold">The last two weeks</h4>
+      <p className="text-ink-2">Today {rupees(usage.today)}, in two weeks {rupees(all)}, since the beginning {rupees(usage.total)}.</p>
+      <ol aria-label="Rupees for each day" className="mt-5 flex h-28 items-end gap-1.5">
+        {days.map((d) => <li key={d.name} title={`${new Date(`${d.name}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}: ${rupees(d.rupees)}`} aria-label={`${d.name}: ${rupees(d.rupees)}`} className={`flex-1 rounded-t-md ${d.rupees ? "bg-peacock" : "bg-line"}`} style={{ height: d.rupees ? `${Math.max(5, (d.rupees / most) * 100)}%` : "3px" }} />)}
+      </ol>
+      <p className="mt-2 flex justify-between text-[15px] text-ink-2"><span>{new Date(`${days[0]!.name}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span><span>Today</span></p>
+      {kinds.length > 0 && <dl className="mt-6">{kinds.map(([k, v]) => <div key={k} className="flex justify-between gap-6 border-b-[1.5px] border-line py-2.5 last:border-0"><dt>{SPENT[k]}</dt><dd className="tabular-nums">{rupees(v)}</dd></div>)}</dl>}
+      <p className="mt-5 max-w-[36em] text-[16px] text-ink-2">Counted from Sarvam's price list, without tax. What other programs use with the same key is not in it, so your Sarvam page has the last word.</p>
+    </>
+  );
+}
+
 function Teacher({ room }: { room: Classroom }) {
   const [pace, setPace] = useState<number>(settings.pace);
   const [pictures, setPictures] = useState(settings.pictures);
+  const [depth, setDepth] = useState<Depth>(settings.depth);
   return (
     <div className="mt-1">
       <label className="block border-b-[1.5px] border-line py-6"><span className="font-medium">About you</span><span className="block text-[16px] leading-[1.5] text-ink-2">Your class, your exam, what you like. The next lesson is made for that.</span>
         <input defaultValue={settings.about} maxLength={240} placeholder="Class 10, CBSE. I like cricket." onChange={(e) => settings.setAbout(e.target.value)} className={`${field} mt-3 w-full`} /></label>
+      <Row name="Detail" note="How far lessons and notes go. From the next lesson on."><Choice label="Detail" value={depth} options={[["Short", "short"], ["Normal", "normal"], ["Thorough", "deep"]]} onChange={(d) => { settings.setDepth(d); setDepth(d); }} /></Row>
       <Row name="Language" note="By itself the teacher answers in the language you ask in.">
         <span className="relative flex w-fit items-center"><select aria-label="Language" value={room.state.language ?? ""} onChange={(e) => room.setLanguage((e.target.value || null) as Language | null)} className={`${pill} appearance-none bg-raised !pr-11`}>
           <option value="">As you ask</option>
@@ -118,7 +171,7 @@ function Teacher({ room }: { room: Classroom }) {
         </select><span className="pointer-events-none absolute right-3"><Icon icon={ArrowDown01Icon} size={18} /></span></span>
       </Row>
       <Row name="Speed of the voice" note="From the next sentence on."><Choice label="Speed" value={pace} options={PACES} onChange={(p) => { room.setPace(p); setPace(p); }} /></Row>
-      <Row name="Real pictures" note="The teacher may show photographs and maps from Wikipedia and Wikimedia Commons. Without them, things are drawn."><Choice label="Real pictures" value={pictures ? "yes" : "no"} options={[["Show", "yes"], ["Only draw", "no"]]} onChange={(v) => { settings.setPictures(v === "yes"); setPictures(v === "yes"); }} /></Row>
+      <Row name="Real pictures" note="The teacher may show photographs and maps from Wikipedia and Wikimedia Commons. Without them, a figure is built."><Choice label="Real pictures" value={pictures ? "yes" : "no"} options={[["Show", "yes"], ["Only figures", "no"]]} onChange={(v) => { settings.setPictures(v === "yes"); setPictures(v === "yes"); }} /></Row>
     </div>
   );
 }
@@ -189,7 +242,7 @@ function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
   const forget = (l: Learner) => { setLearner(l); void store.saveLearner(l).then(onChanged); };
   return (
     <>
-      <p className="mt-3 max-w-[36em] text-ink-2">Lessons, files and notes stay on this device{used && ` and take ${used}`}. What you say, type and upload goes to Sarvam to be answered. Search words go to the search service, and words for pictures to Wikipedia. Nobody counts or watches what you learn.</p>
+      <p className="mt-3 max-w-[36em] text-ink-2">Lessons, files and notes stay on this device{used && ` and take ${used}`}. What you say, type and upload goes to Sarvam to be answered. Search words go to the search service, and words for pictures to Wikipedia. Nobody counts or watches what you learn.{desktop && " A log of what the app did is kept on this computer too, for finding faults. It is never sent."}</p>
       <h4 className="mt-8 text-[19px] font-semibold">What the teacher remembers</h4>
       {learner.hard.length ? (
         <>
@@ -206,7 +259,7 @@ function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
       {asking ? (
         <div className="mt-1 flex flex-wrap items-center gap-x-6"><p className="w-full">All lessons, books, cards and voices are deleted from this device. This cannot be undone.</p>
           <button type="button" autoFocus className="h-11 font-medium" onClick={() => setAsking(false)}>Keep them</button>
-          <button type="button" className="h-11 font-medium text-sindoor" onClick={() => { room.leave(); room.kit.stop(); void store.removeAll().then(() => { setAsking(false); setLearner({ hard: [] }); count(); onChanged(); }); }}>Delete everything</button></div>
+          <button type="button" className="h-11 font-medium text-sindoor" onClick={() => { room.leave(); room.kit.stop(); forgetJournal(); void store.removeAll().then(() => { setAsking(false); setLearner({ hard: [] }); count(); onChanged(); }); }}>Delete everything</button></div>
       ) : <button type="button" className={`${quiet} mt-1`} onClick={() => setAsking(true)}>Delete everything on this device</button>}
     </>
   );

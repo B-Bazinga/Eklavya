@@ -57,19 +57,19 @@ export const PAGES: Page[] = [
     slug: "board", title: "The board and its pictures", group: "Learn", intro: "Everything the teacher explains is written, drawn or shown on one long board.",
     parts: [
       { title: "What goes on the board", blocks: [
-        p("Handwritten notes, diagrams, cycles, timelines, graphs, tables, formulas, code, free drawings and real pictures. The teacher chooses what explains the thing best."),
+        p("Handwritten notes, diagrams, cycles, timelines, graphs, tables, formulas, code, figures and real pictures, and longer passages that are worth copying. The teacher chooses what explains the thing best."),
         image("board", "A lesson with a picture, seen as a whole."),
       ] },
       { title: "Moving around", blocks: [
         table(["Drag", "Moves the board."], ["Scroll, or two fingers", "Makes it larger or smaller."], ["Follow the teacher", "Takes you back to where the pen is."], ["The short lines on the left", "Jump to a part of the lesson."]),
       ] },
       { title: "Real pictures", blocks: [
-        p("Some things have to be seen as they are. Then the teacher looks for a free picture on Wikipedia and Wikimedia Commons. A model looks at what was found and takes the one that fits, or none. If none fits, the thing is drawn instead."),
-        p("Who made a picture stands below it, and with a link under **Sources** in the study kit. If you prefer drawings only, choose **Only draw** in **Settings**, under **Teacher**."),
+        p("Some things have to be seen as they are. Then the teacher looks for a free picture on Wikipedia and Wikimedia Commons. A model looks at what was found and takes the one that fits, or none. If none fits, a figure is built instead. Machines, apparatus and landscapes are often built as a figure from the start, for exactly your question."),
+        p("Who made a picture stands below it, and with a link under **Sources** in the study kit. If you prefer figures only, choose **Only figures** in **Settings**, under **Teacher**."),
       ] },
       { title: "Add a picture yourself", blocks: [
         p("Press the picture button beside the feather. There are three ways:"),
-        table(["From the web", "Write what you want to see and choose one of the free pictures that were found."], ["Draw it for me", "The thing you describe is drawn on the board in ink."], ["From your device", "A photo or a screenshot. You can also drop it on the board or paste it."]),
+        table(["From the web", "Write what you want to see and choose one of the free pictures that were found."], ["Build a figure", "What you describe is built from solid parts, with names, in a few seconds."], ["From your device", "A photo or a screenshot. You can also drop it on the board or paste it."]),
         p("The teacher knows what you added, and you can ask about it."),
       ] },
       { title: "Move, resize, remove", blocks: [
@@ -108,7 +108,7 @@ export const PAGES: Page[] = [
     slug: "study-kit", title: "The study kit", group: "Keep", intro: "What stays when the lesson ends.",
     parts: [
       { title: "Notes", blocks: [
-        p("They are written when the lesson ends, with the drawings in place. Click a paragraph to hear that part of the lesson again. The menu above them translates the notes into any of the eleven languages."),
+        p("They are written when the lesson ends, with the drawings in place. Click a paragraph to hear that part of the lesson again. **In detail** opens each part written out in full, with every step, worked examples and practice questions. The menu above them translates the notes into any of the eleven languages."),
         image("notes", "Notes on a page of their own."),
       ] },
       { title: "Cards", blocks: [
@@ -150,7 +150,7 @@ export const PAGES: Page[] = [
   {
     slug: "your-data", title: "Your data", group: "Use it", intro: "What stays with you, and what has to leave.",
     parts: [
-      { title: "What stays on your device", blocks: [p("Lessons, voices, notes, cards, books, pictures and your key. There are no accounts, no tracking and no advertising.")] },
+      { title: "What stays on your device", blocks: [p("Lessons, voices, notes, cards, books, pictures and your key. There are no accounts, no tracking and no advertising."), p("Eklavya also keeps a log of what it did, with times and prices, to find mistakes. The Windows app writes it to a file on your computer. It is sent to nobody, never holds your key, and goes with **Delete everything**.")] },
       { title: "What is sent", blocks: [table(["To Sarvam", "What you say, type, draw and upload, so that it can be answered."], ["To Exa and Wikipedia", "Search words, when the teacher looks something up."], ["To Wikipedia and Wikimedia", "Words for a picture, when you or the teacher want one."]), p("With the free lessons, these calls go through the server of this website. It counts what you used today and does not keep what you say.")] },
       { title: "What the teacher remembers", blocks: [p("Questions that were hard for you, so that they are explained with more care. You can read and remove them in **Settings**, under **Your data**. There you can also save everything to a file, bring such a file to another computer, or delete everything on this device.")] },
       { title: "If you clear your browser", blocks: [p("Then your lessons are gone too, because they exist only there. Export what you want to keep.")] },
@@ -163,6 +163,7 @@ export const PAGES: Page[] = [
       { title: "It hears itself", blocks: [p("Use headphones, or hold space while you talk.")] },
       { title: "There is no sound", blocks: [p("Look whether the tab is muted. If the voice service does not answer, the lesson goes on in writing.")] },
       { title: "The free lessons are used up", blocks: [p("They come back tomorrow. With [your own key](/docs) you can go on at once.")] },
+      { title: "My credit runs out", blocks: [p("**Settings**, **Usage** shows what every day cost and for what. Sarvam does not tell apps how much credit is left, so write it there once. Eklavya subtracts what it uses and warns you below ₹10.")] },
       { title: "The key is not accepted", blocks: [p("Copy it again, without spaces. If it still fails, look at Sarvam whether the key is active and has credit.")] },
       { title: "Something in the lesson is wrong", blocks: [p("Say so: \"Are you sure?\" The teacher checks and corrects itself. Models make mistakes, so compare important things with your book.")] },
       { title: "Something else", blocks: [p(`[Tell us what happened](${ISSUES}). Say what you did, what you expected, and which browser you use.`)] },
@@ -176,13 +177,14 @@ export const PAGES: Page[] = [
         code('> Air is made of tiny molecules, and they push light sideways.\n@heading "Scattering" peacock\n@underline air\n@picture sunset "red evening sky" "Evening light"'),
         p("Voice and pen share one clock. When you interrupt, that clock stops, and with it everything else."),
       ] },
-      { title: "Who does what", blocks: [table(["Saaras V4", "Hears you, and hears when you interrupt"], ["Sarvam 105B Conversations", "Teaches: speaks and draws"], ["Sarvam 105B", "Plans the lesson, writes notes, cards, quiz and podcast"], ["Sarvam Prism", "Decides whether you asked something or only said \"hmm\""], ["Bulbul V4 Flash", "Speaks"], ["GLM 5.3 and GLM 5.3 Flash", "Draw detailed figures, look at your drawings and choose pictures"], ["EmbeddingGemma 2", "Finds the right place in your book"], ["Document AI", "Reads PDFs, scans and photos"], ["Sarvam Translate", "Translates your notes"])] },
+      { title: "Who does what", blocks: [table(["Saaras V4", "Hears you, and hears when you interrupt"], ["Sarvam 105B Conversations", "Teaches: speaks and draws. Plans the lesson, writes notes, cards, quiz and podcast"], ["Sarvam Prism", "Decides whether you asked something or only said \"hmm\""], ["Bulbul V4 Flash", "Speaks"], ["GLM 5.3 Flash", "Builds figures, checks solutions, looks at your drawings and chooses pictures"], ["EmbeddingGemma 2", "Finds the right place in your book"], ["Document AI", "Reads PDFs, scans and photos"], ["Sarvam Translate", "Translates your notes"])] },
       { title: "Read the code", blocks: [p("Everything is [open source](https://github.com/B-Bazinga/Eklavya), under the MIT license.")] },
     ],
   },
   {
     slug: "whats-new", title: "What is new", group: "Behind it", intro: "Every version and what it brought.",
     parts: [
+      { title: "0.7.0", blocks: [p("27 December 2026"), list("**A thorough teacher**: explains with every step, writes longer passages on the board, and answers as long as the question needs. Choose short, normal or thorough in the settings.", "**Notes in detail**: every part written out, with derivations, worked examples and practice questions.", "**Figures** of machines, apparatus and landscapes, built from solid parts in a few seconds. Free drawings are gone.", "**Better pictures**: labelled diagrams are found too.", "**Usage** in the settings: what each day cost, what is left, and a warning before it runs out.", "Plans, notes and quizzes no longer fail halfway.")] },
       { title: "0.6.0", blocks: [p("27 December 2026"), list("**Long books** are read in parts, up to 100 pages. Every part of a lesson looks up its own place in them.", "**Hindi in Latin letters** is understood as Hindi: write *samajh nahi aata* and get your lesson in Hindi.", "**About you**: say in the settings which class you are in and what you like.", "**Another subject** gets a lesson of its own.", "When something fails, **Try again** goes on from there. Nothing of the lesson is skipped.", "Quiz answers are checked a second time before you see them.", "Notes and cards learn what was said after they were made. What you have practised stays.", "A podcast is finished also when you leave the lesson.", "**Take everything with you** in one file, to another computer or into the Windows app.", "A key is tried when you save it.")] },
       { title: "0.5.0", blocks: [p("26 December 2026"), list("**A much smaller Windows app**, rewritten in Rust. The installer went from 120 MB to 8 MB, and the app takes about a quarter less memory.", "**The podcast birds talk to each other**: beaks move with the voice, and whoever listens nods.", "Lessons take about a tenth of the space they took before.", "A dropped connection no longer leaves the teacher waiting. Busy moments are tried again.", "Two quick remarks get one answer.", "Less work for your computer while the board is being drawn.")] },
       { title: "0.4.0", blocks: [p("26 December 2026"), list("**Cards** with pictures, gaps, and drawings from your board with one word covered. Drag them left or right.", "**Quizzes** against the clock, with three kinds of questions, mixed options and a reason for every wrong answer.", "**Podcasts** you can read along, word by word, with two birds on a wire that moves with the voice.", "Notes are set larger, with the main points by hand.", "A new logo.", "The landing page prints its valley in much finer dots and shows the whole app at work.")] },

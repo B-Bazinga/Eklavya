@@ -258,7 +258,7 @@ function App() {
           {started && <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-[74%] bg-linear-to-t from-ground from-45% to-transparent transition-opacity duration-300 ${heard ? "" : "opacity-0"}`} />}
           {started && (
             <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 max-sm:bottom-2 [&>*]:pointer-events-auto">
-              <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} onAnyway={() => room.goOnAnyway()} />
+              <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} onUsage={() => setPopup("Usage")} onAnyway={() => room.goOnAnyway()} />
               <Caption room={room} />
               {pen && (
                 <div role="toolbar" aria-label="Pen" className="flex items-center gap-1 rounded-full border-[1.5px] border-line bg-raised px-1.5">

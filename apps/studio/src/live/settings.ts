@@ -1,5 +1,6 @@
-import { DIRECT, SarvamError, post, type Route, type SarvamTrouble as Trouble } from "@eklavya/engine";
+import { DIRECT, SarvamError, post, type Depth, type Route, type SarvamTrouble as Trouble } from "@eklavya/engine";
 import { desktop } from "./desktop";
+import { usage } from "./usage";
 
 export { desktop };
 const KEY = "sarvam-key";
@@ -30,6 +31,10 @@ export const settings = {
   get about() { return localStorage.getItem("about") ?? ""; },
   setAbout(text: string) { const t = text.trim().slice(0, 240); t ? localStorage.setItem("about", t) : localStorage.removeItem("about"); },
 
+  /** How far the teacher goes into things, and whether the notes are written out. */
+  get depth(): Depth { return (localStorage.getItem("depth") as Depth | null) ?? "deep"; },
+  setDepth(d: Depth) { localStorage.setItem("depth", d); },
+
   get exaKey() { return localStorage.getItem(EXA) || undefined; },
   setExaKey(key: string) { key.trim() ? localStorage.setItem(EXA, key.trim()) : localStorage.removeItem(EXA); },
 
@@ -47,10 +52,11 @@ export const settings = {
 
   /** The Windows app asks through its shell, an own key goes straight to Sarvam, the free demo through our gateway. */
   route(): Route {
-    if (desktop) return desktop.route;
+    const { meter } = usage;
+    if (desktop) return { ...desktop.route, meter };
     const { protocol, host, origin } = location;
     const gateway = { http: `${origin}/api/sarvam`, ws: `${protocol === "https:" ? "wss" : "ws"}://${host}/api/sarvam` };
     const key = localStorage.getItem(KEY);
-    return key ? { ...DIRECT, key, files: gateway.http } : gateway;
+    return key ? { ...DIRECT, key, files: gateway.http, meter } : { ...gateway, meter };
   },
 };

@@ -38,6 +38,37 @@ fn set_key(key: String, wire: State<'_, Wire>) -> bool {
     !key.is_empty()
 }
 
+// ---- the log ---------------------------------------------------------------
+// What the app did, line by line, on this computer only. The older half goes when it gets long.
+
+const LOG_MOST: u64 = 4_000_000;
+
+fn log_file(app: &AppHandle) -> Option<std::path::PathBuf> {
+    let dir = app.path().app_log_dir().ok()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("eklavya.log"))
+}
+
+#[tauri::command]
+async fn journal(lines: Vec<String>, app: AppHandle) -> Result<(), String> {
+    use std::io::Write;
+    let path = log_file(&app).ok_or("No place for the log")?;
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_MOST) {
+        let _ = std::fs::rename(&path, path.with_extension("old.log"));
+    }
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|e| e.to_string())?;
+    let text: String = lines.iter().map(|l| l.replace(['\r', '\n'], " ") + "\n").collect();
+    file.write_all(text.as_bytes()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn forget_journal(app: AppHandle) {
+    if let Some(path) = log_file(&app) {
+        let _ = std::fs::remove_file(path.with_extension("old.log"));
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 // ---- the window ------------------------------------------------------------
 
 fn front(app: &AppHandle) {
@@ -71,7 +102,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(Wire::new(key))
-        .invoke_handler(tauri::generate_handler![has_key, set_key, wire::call, wire::upload, wire::stop, wire::socket, wire::say, wire::hang_up])
+        .invoke_handler(tauri::generate_handler![has_key, set_key, journal, forget_journal, wire::call, wire::upload, wire::stop, wire::socket, wire::say, wire::hang_up])
         .on_page_load(|view, load| {
             if load.event() == tauri::webview::PageLoadEvent::Started {
                 wire::forget(&view.state::<Wire>());

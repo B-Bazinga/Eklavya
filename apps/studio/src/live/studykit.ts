@@ -1,6 +1,6 @@
 import {
-  BulbulVoice, LANGUAGES, answer, cardsToAnki, makeCards, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, toExcalidraw, wavHead, translateCards, translateNotes, textOf,
-  type Answer, type Language, type Told, type Usage,
+  BulbulVoice, LANGUAGES, answer, cardsToAnki, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, notesToMarkdown, toExcalidraw, wavHead, translateCards, translateNotes, textOf,
+  type Answer, type Language, type Notes, type Piece, type Told, type Usage,
 } from "@eklavya/engine";
 import { doodleFile } from "../board/doodles";
 import type { Classroom } from "./classroom";
@@ -13,7 +13,7 @@ export type Work = "making" | "failed" | undefined;
 
 /** Everything that is made from a lesson afterwards. */
 export class StudyKit {
-  private works = new Map<string, Partial<Record<Part | "translate", Work>>>();
+  private works = new Map<string, Partial<Record<Part | "translate" | "details", Work>>>();
   private spoken = new Map<string, number>();
   private abort = new AbortController();
   private running = new Map<string, Promise<void>>();
@@ -69,7 +69,6 @@ export class StudyKit {
 
   private async run(part: Part, lesson: Lesson) {
     const { signal } = this.abort;
-    const { cost } = this.room;
     const { id, kit } = lesson;
     this.show(id, part, "making");
     try {
@@ -77,15 +76,15 @@ export class StudyKit {
       const upTo = said.at(-1)?.id ?? 0;
       // Cards that were practised stay as they are. Only what is new gets new ones.
       const known = part === "cards" && kit.cards ? kit.upTo?.cards ?? -1 : -1;
-      const told: Told[] = said.filter((b) => b.id > known).map((b) => {
-        const board = b.marks.map(textOf).filter(Boolean).join("; ");
-        return { beat: b.id, by: b.by, text: b.say, ...(board && { board }) };
-      });
-      const job = { route: settings.route(), title: lesson.title, language: kit.language, told, signal, onUsage: (u: Usage) => cost?.usage("sarvam-105b", u) };
+      const job = this.job(lesson, known);
       let change: (k: Kit) => void;
       if (part === "notes") {
+        const pieces = this.room.pieces;
         const notes = await makeNotes(job);
-        change = (k) => { k.notes = notes; };
+        // The notes can be read while they are being written out.
+        await this.put(id, (k) => { k.notes = notes; k.upTo = { ...k.upTo, notes: upTo }; });
+        change = () => {};
+        if (settings.depth !== "short") void this.write(id, job, notes, pieces);
       } else if (part === "cards") {
         const cards = (await makeCards(job)).map((c) => newCard(c, crypto.randomUUID()));
         change = (k) => { const old = known < 0 ? [] : k.cards ?? []; k.cards = [...old, ...cards.filter((c) => !old.some((o) => o.front === c.front))]; };
@@ -104,6 +103,36 @@ export class StudyKit {
       this.show(id, part, "failed");
       if (this.room.lesson?.id === id) this.room.trouble(e);
     }
+  }
+
+  /** Writes the notes out in detail, section by section. What is there already stays. */
+  private async write(id: string, job: Parameters<typeof makeDetails>[0], notes: Notes, pieces: Piece[]) {
+    if (this.works.get(id)?.details === "making") return;
+    this.show(id, "details", "making");
+    try {
+      await makeDetails(job, notes, (q) => find(pieces, q, 5).map((p) => `${p.page ? `(page ${p.page}) ` : ""}${p.text}`).join("\n\n"), async (i, detail) => {
+        await this.put(id, (k) => { const s = k.notes?.sections[i]; if (s && s.title === notes.sections[i]!.title) s.detail = detail; });
+        this.show(id, "details", "making");
+      });
+    } catch (e) {
+      if (!job.signal.aborted && this.room.lesson?.id === id) this.room.trouble(e);
+    }
+    this.show(id, "details", undefined);
+  }
+
+  /** For notes that were written before, or whose details could not be written. */
+  async detail() {
+    const lesson = this.room.lesson;
+    if (lesson?.kit.notes) await this.write(lesson.id, this.job(lesson), lesson.kit.notes, this.room.pieces);
+  }
+
+  private job(lesson: Lesson, after = -1) {
+    const { cost } = this.room;
+    const told: Told[] = lesson.beats.filter((b) => b.say && b.id > after).map((b) => {
+      const board = b.marks.map(textOf).filter(Boolean).join("; ");
+      return { beat: b.id, by: b.by, text: b.say, ...(board && { board }) };
+    });
+    return { route: settings.route(), title: lesson.title, language: lesson.kit.language, told, signal: this.abort.signal, onUsage: (u: Usage) => cost?.usage("sarvam-105b-conversations", u) };
   }
 
   /** Two voices, spoken side by side, joined with short pauses. */
@@ -203,7 +232,7 @@ export class StudyKit {
     if (what === "picture" && this.room.view) save(`${title}.png`, await this.room.view.picture());
   }
 
-  private show(id: string, part: Part | "translate", work: Work) {
+  private show(id: string, part: Part | "translate" | "details", work: Work) {
     this.works.set(id, { ...this.works.get(id), [part]: work });
     this.changed();
   }

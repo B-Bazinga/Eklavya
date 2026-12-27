@@ -9,6 +9,7 @@ import { Deck } from "./Deck";
 import { Doodle } from "./Doodle";
 import { Drawer } from "./Drawer";
 import { Icon, pill, strong } from "./Icon";
+import { Markdown } from "./Markdown";
 import { Player } from "./Player";
 import { QuizPlay } from "./QuizPlay";
 import { Rich } from "./Rich";
@@ -69,6 +70,7 @@ const Dots = () => (
 function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; large?: boolean | undefined }) {
   const lesson = room.lesson!;
   const shown = new Set<number>();
+  const { details } = room.kit.work;
   return (
     <article className={large ? "text-[19px] leading-[1.65] [&_h3]:text-[34px] [&_section]:mt-14 [&_.picture]:my-7 [&_.picture]:max-h-[26rem]" : "text-[17px] leading-[1.6]"}>
       <h2 className={`${large ? "text-[clamp(44px,6vw,78px)] leading-[1]" : "text-[34px] leading-[1.08]"} font-display text-balance`}>{lesson.title}</h2>
@@ -85,11 +87,18 @@ function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; larg
             ))}
             {picture && pagesOf(room, panel).map((n) => <Picture key={n} room={room} panel={n} />)}
             {s.points.length > 0 && <ul className={`mt-4 grid gap-1.5 font-hand ${large ? "text-[26px]" : "text-[21px]"} leading-[1.35] text-peacock`}>{s.points.map((p, k) => <li key={k} className="flex gap-3"><svg aria-hidden viewBox="0 0 26 8" className="mt-[0.55em] h-2 w-6.5 shrink-0"><path d="M1 5C7 2 15 6.5 25 2.6L24.4 5.4C16 8.4 8 5 1.6 7Z" fill="currentColor" /></svg><span className="min-w-0"><Rich>{p}</Rich></span></li>)}</ul>}
+            {s.detail ? (
+              <details open={large} className="group mt-5 border-t-[1.5px] border-line pt-1 [&_summary]:list-none">
+                <summary className="flex h-11 w-fit cursor-pointer items-center gap-2 font-medium text-peacock"><span aria-hidden className="transition-transform duration-150 group-open:rotate-90">›</span>In detail</summary>
+                <div className="max-w-[44em]"><Markdown>{s.detail}</Markdown></div>
+              </details>
+            ) : details === "making" && <p role="status" className="mt-4 flex items-center gap-3 text-[16px] text-ink-2"><Dots />Writing it out in detail</p>}
           </section>
         );
       })}
       {notes.confused && <section className={`mt-9 bg-[#b5432c] text-white ${large ? "rounded-[2rem] p-10 max-sm:p-7" : "rounded-3xl p-6"}`}><h3 className="font-display text-[25px] leading-[1.15]">Often confused</h3><p className="mt-3"><Rich>{notes.confused}</Rich></p></section>}
       <div className="mt-9 flex flex-wrap gap-2">
+        {details !== "making" && !room.kit.work.notes && !lesson.example && notes.sections.some((s) => !s.detail) && <button type="button" className={pill} onClick={() => void room.kit.detail()}>Write it out in detail</button>}
         <button type="button" className={strong} onClick={() => room.replay(0)}><Icon icon={PlayIcon} size={19} />Play the lesson</button>
         <Translate room={room} />
         <ExportMenu room={room} />

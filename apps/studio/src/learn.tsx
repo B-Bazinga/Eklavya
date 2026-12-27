@@ -15,7 +15,7 @@ import { AddPicture } from "./ui/AddPicture";
 import { Bar, barButton } from "./ui/Bar";
 import { Caption } from "./ui/Caption";
 import { Icon, IconButton, pill } from "./ui/Icon";
-import { Ink } from "./ui/Ink";
+import { Painting } from "./ui/Painting";
 import { turn, useNight } from "./ui/ground";
 import { KitDrawer, TABS, type Tab } from "./ui/KitDrawer";
 import { LanguageMenu } from "./ui/LanguageMenu";
@@ -83,6 +83,8 @@ function App() {
     return () => clearTimeout(t);
   }, [state.aside]);
   const vault = useRef<HTMLDivElement>(null);
+  /** The suggestions. The painting behind them leaves them free. */
+  const asking = useRef<HTMLDivElement>(null);
   const [phone, setPhone] = useState(() => matchMedia("(max-width: 899px)").matches);
   const started = state.phase !== "start";
   const close = useCallback(() => setDrawer(false), []);
@@ -256,7 +258,7 @@ function App() {
             {!started && ready && (
               <motion.div key="start" ref={scroller} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="absolute inset-0 overflow-y-auto bg-ground">
                 <section aria-label="Ask" className="relative flex min-h-[max(38rem,100%)] flex-col overflow-hidden">
-                  <Ink name="lake" label="Two cranes stand in a lotus lake, and a peacock sits on the rocks" className="!absolute bottom-0 left-1/2 w-[max(100%,62rem)] -translate-x-1/2 max-sm:w-[54rem] max-sm:-translate-x-[24%] [mask-composite:intersect]" />
+                  <Painting name="lake" clear={asking} />
                   <div className="relative mx-auto flex w-full max-w-[44rem] min-w-0 flex-col items-center px-5">
                     {orb(heard ? Math.min(200, innerHeight * 0.24) : Math.min(168, innerWidth * 0.4, innerHeight * 0.19))}
                     <Rotating />
@@ -268,7 +270,7 @@ function App() {
                       {state.microphone && <p role="status" className="rounded-full bg-ground px-3 text-[17px] text-ink-2">I am listening. Ask me anything.</p>}
                       <Notice kind={state.notice} onKey={() => setPopup("Sarvam key")} />
                     </div>
-                    <div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1 font-hand text-[21px] max-sm:text-[19px]">
+                    <div ref={asking} className="mt-4 flex max-w-[27rem] flex-wrap justify-center gap-x-6 gap-y-1 font-hand text-[21px] max-sm:text-[19px]">
                       {["Why is the sky blue?", "क्रेब्स चक्र समझाओ", "UPI எப்படி வேலை செய்கிறது?"].map((s) => (
                         <button key={s} type="button" onClick={() => say(s)} className="border-b-2 border-line bg-ground px-1.5 py-1.5 text-ink-2 transition-colors duration-150 hover:border-peacock hover:text-ink">{s}</button>
                       ))}

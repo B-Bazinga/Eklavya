@@ -8,7 +8,7 @@ import { Orb } from "../orb/Orb";
 import { Cover } from "../ui/Cover";
 import { Deck } from "../ui/Deck";
 import { Icon, Mark } from "../ui/Icon";
-import { Ink } from "../ui/Ink";
+import { Painting } from "../ui/Painting";
 import { Sleeve, Tabs, type Tab } from "../ui/KitDrawer";
 import { Player } from "../ui/Player";
 import { Question } from "../ui/QuizPlay";
@@ -168,7 +168,7 @@ function Play({ lesson, seen, press, onStage, onEnd }: { lesson: Lesson; seen: b
       <AnimatePresence>
         {!begun && (
           <motion.div key="ask" exit={{ opacity: 0, scale: 1.03 }} transition={{ duration: 0.35 }} className="absolute inset-0 overflow-hidden bg-ground">
-            <Ink name="lake" className="!absolute bottom-0 left-1/2 w-[max(100%,58rem)] -translate-x-1/2 max-sm:-translate-x-[24%]" />
+            <Painting name="lake" />
             <div className="relative mx-auto flex h-full max-w-[40rem] flex-col items-center px-5 pt-[clamp(3rem,8%,5rem)]">
               <span className="size-[clamp(7rem,21cqh,10rem)] shrink-0"><Orb state="idle" level={still} /></span>
               <p className="mt-2 text-center font-display text-[clamp(30px,3.8vw,50px)] leading-[1.3]">What shall we learn?</p>

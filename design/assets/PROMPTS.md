@@ -111,3 +111,10 @@ A character sheet of ONE small songbird (an Indian bulbul with a short pointed c
 
 ## faq-owl
 A small spotted owlet sitting on a pile of three old books, head tilted, curious, one feather on the top book. Black ink linework with fine hatching like an engraving in an old nature book, on a pure white background, the whole subject inside the picture with wide margins. No people, no text, no letters, no frame, no grey shading.
+
+# Eleventh round: the lake in tones
+
+The first page of the app is printed with the same dither as the landing page. Thin pen lines break apart in it, so the lake was painted again in greys.
+
+## lake-tones
+Repaint the picture raw/wild-home-1.jpg with exactly the same composition: the same two sarus cranes at the left, the same peacock on its rock at the right, reeds at both edges, lotus flowers and round leaves in the foreground, low hills on the horizon, and a completely empty, pure white upper half. But not in pen lines: as a black and white tonal painting in the spirit of a classical Indian miniature, with rich continuous greys from white to deep black, soft shading on the leaves and rocks, bright still water, strong dark accents on the birds, crisp edges, every feather eye visible. Greyscale only. No hatching, no outlines, no people, no buildings, no sun, no clouds, no text, no frame, no signature. Wide 16:9, highest resolution available.

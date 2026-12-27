@@ -3,11 +3,11 @@ import { MotionConfig } from "motion/react";
 import { Suspense, lazy, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Morphing } from "./landing/Sentence";
-import { Valley } from "./landing/Valley";
 import "./styles.css";
 import { Download, Footer, Nav, plain, strong, wide } from "./site/Site";
 import { Icon } from "./ui/Icon";
 import { Ink } from "./ui/Ink";
+import { Painting } from "./ui/Painting";
 
 // The two parts with the whole application in them come after the first picture is there.
 const Demo = lazy(() => import("./landing/Demo").then((m) => ({ default: m.Demo })));
@@ -28,7 +28,7 @@ function Hero() {
   const line = useRef<HTMLParagraphElement>(null);
   return (
     <section className="relative h-[calc(100svh-10.5rem)] max-h-[1060px] min-h-[600px] overflow-hidden max-sm:min-h-[740px]">
-      <Valley text={text} clear={line} />
+      <Painting name="valley" text={text} clear={line} />
       <div className={`${wide} relative pt-[clamp(16px,6svh,84px)]`}>
         <div ref={text} className="w-fit">
           {/* The T begins a little inside its box; the margin puts it on the same line as everything below. */}

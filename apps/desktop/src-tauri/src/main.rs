@@ -100,7 +100,8 @@ fn main() {
     let key = drawer().and_then(|d| d.get_password()).unwrap_or_default();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| front(app)))
-        .plugin(tauri_plugin_opener::init())
+        // Links go through on_new_window below. The plugin would catch the click first, and the page has no right to ask it.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(Wire::new(key))
         .manage(files::Writing::default())

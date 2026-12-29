@@ -1,4 +1,4 @@
-import { LANGUAGES, type Language } from "@eklavya/engine";
+import { READING, type Reading } from "@eklavya/engine";
 import type { FileKind } from "./files";
 import { store, type Lesson } from "./store";
 
@@ -19,9 +19,9 @@ const ENDS: Record<FileKind, string> = { notes: "html", "notes-md": "md", cards:
 export const nameOf = (s: string, most = 80) => [...s.replace(/\$/g, "").replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, most).join("").replace(/[. ]+$/, "") || "Lesson";
 const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-export async function aboutFile(l: Lesson, what: FileKind, language: Language = what === "podcast" || what === "recording" ? l.language : l.kit.language): Promise<About> {
+export async function aboutFile(l: Lesson, what: FileKind, language: Reading = what === "podcast" || what === "recording" ? l.language : what === "quiz" ? l.kit.language : l.kit.read ?? l.kit.language): Promise<About> {
   const subject = l.subject ? (await store.subjects().catch(() => [])).find((s) => s.id === l.subject)?.name ?? "" : "";
-  const speech = LANGUAGES[language].english;
+  const speech = READING[language].english;
   const kind = what === "podcast" || language !== l.language ? `${KINDS[what]} (${speech})` : KINDS[what];
   const date = day(l.created);
   const title = nameOf(l.title);

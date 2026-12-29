@@ -1,4 +1,4 @@
-import type { Card, Language, Mark, Material, Message, Move, Notes, Plan, PodcastLine, Point, QuizItem, Section, Sketch, Source } from "@eklavya/engine";
+import type { Card, Language, Mark, Material, Message, Move, Notes, Plan, PodcastLine, Point, QuizItem, Reading, Section, Sketch, Source } from "@eklavya/engine";
 import { fromBase64, toBase64 } from "@eklavya/engine";
 import { pack, unpack, type Packed } from "./opus";
 
@@ -6,6 +6,10 @@ export type StoredBeat = { id: number; say: string; marks: Mark[]; start: number
 export type PenStroke = { points: Point[]; pen: "ink" | "peacock" | "sindoor" };
 export type Kit = {
   language: Language;
+  /** Notes and cards were put into this language, which no voice speaks. Everything else stays in the one above. */
+  read?: Reading;
+  /** Notes and cards as they were written. Every translation starts here, so that nothing is lost on the way. */
+  source?: { language: Reading; notes?: Notes; cards?: Card[] };
   notes?: Notes; cards?: Card[]; quiz?: QuizItem[]; result?: QuizResult;
   /** The last sentence that each part knows of. The lesson may have gone on since. */
   upTo?: Partial<Record<"notes" | "cards" | "quiz" | "podcast", number>>;

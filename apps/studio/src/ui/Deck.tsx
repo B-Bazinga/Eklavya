@@ -1,5 +1,5 @@
 import { VolumeHighIcon } from "@hugeicons/core-free-icons";
-import { GRADES, preview, type Answer, type Card } from "@eklavya/engine";
+import { directionOf, GRADES, preview, type Answer, type Card } from "@eklavya/engine";
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { fontsReady } from "../board/measure";
@@ -149,7 +149,7 @@ export function Deck({ start, onAnswer, onHear, hear = "Hear this part of the le
   return (
     <div className="mx-auto w-full max-w-[var(--deck,25.5rem)]">
       <div className="mb-5 flex items-center gap-3 text-[15px] text-ink-2 tabular-nums"><span role="progressbar" aria-label="Cards done" aria-valuemin={0} aria-valuemax={all} aria-valuenow={done} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full origin-left rounded-full bg-ink transition-transform duration-300" style={{ transform: `scaleX(${done / all})` }} /></span>{done} of {all}</div>
-      <div lang={now.lesson.kit.language} className="relative isolate aspect-[4/5]">
+      <div lang={now.lesson.kit.read ?? now.lesson.kit.language} dir={directionOf(now.lesson.kit.read ?? now.lesson.kit.language)} className="relative isolate aspect-[4/5]">
         {queue[2] && <Pile n={2} id={queue[2].card.id} />}{queue[1] && <Pile n={1} id={queue[1].card.id} />}
         <AnimatePresence custom={turn.last} initial={false}><Hand key={turn.n} now={now} open={turn.open} onTurn={flip} onAnswer={reply} /></AnimatePresence>
       </div>

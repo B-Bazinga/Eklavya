@@ -3,7 +3,9 @@
 ## 0.10.1, 29 December 2026
 
 - **A new logo**: the letter ए, drawn by a peacock.
+- **Notes and cards in 23 languages**: every one of the 22 languages of the Indian constitution, and English. The teacher speaks eleven of them.
 - **Long notes can be translated again**: many sentences travel in one request, and when the minute is used up, the app waits for the next one instead of giving up.
+- Every translation starts from the notes as they were first written, so switching back and forth loses nothing.
 
 ## 0.10.0, 27 December 2026
 

@@ -1,4 +1,4 @@
-import { cardsToAnki, notesToMarkdown, shuffled, toExcalidraw, type Language, type Notes } from "@eklavya/engine";
+import { cardsToAnki, directionOf, type Reading, notesToMarkdown, shuffled, toExcalidraw, type Language, type Notes } from "@eklavya/engine";
 import { asMathML, renderMath } from "../board/measure";
 import { drawAll } from "../board/mermaid";
 import { doodle, doodlesReady } from "../board/doodles";
@@ -27,12 +27,12 @@ body{margin:0;background:var(--ground);color:var(--ink);font:18px/1.6 var(--ui)}
 button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid var(--peacock);outline-offset:3px}.go{height:48px;border:0;border-radius:24px;padding:0 24px;background:var(--ink);color:var(--ground);font-weight:600}.quiet{color:var(--ink-2)}.doodle{display:block}
 .bar{display:flex;align-items:center;gap:14px;color:var(--ink-2);font-size:15px;font-variant-numeric:tabular-nums}.bar i{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;background:var(--ink);transition:width .3s}footer{margin-top:56px;color:var(--ink-2);font-size:14px}`;
 
-async function page(title: string, lang: string, style: string, body: string, about: About, run = ""): Promise<Blob> {
+async function page(title: string, lang: Reading, style: string, body: string, about: About, run = ""): Promise<Blob> {
   const css = getComputedStyle(document.documentElement);
   const families = [...`${css.getPropertyValue("--ui")},${css.getPropertyValue("--indic")},${css.getPropertyValue("--display")}`.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
   // Only what this text needs: every script has a font of its own.
   const fonts = await fontRules((f) => families.includes(f)).catch(() => "");
-  return new Blob([`<!doctype html><html lang="${lang.slice(0, 2)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${metaTags(about, esc)}<style>${fonts}:root{--ui:${css.getPropertyValue("--ui").replace(/var\(--indic\)/, css.getPropertyValue("--indic"))};--display:${css.getPropertyValue("--display")}}${STYLE}${style}</style></head><body>${body}${run && `<script>${run}</script>`}</body></html>`], { type: "text/html" });
+  return new Blob([`<!doctype html><html lang="${lang.split("-")[0]}" dir="${directionOf(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${metaTags(about, esc)}<style>${fonts}:root{--ui:${css.getPropertyValue("--ui").replace(/var\(--indic\)/, css.getPropertyValue("--indic"))};--display:${css.getPropertyValue("--display")}}${STYLE}${style}</style></head><body>${body}${run && `<script>${run}</script>`}</body></html>`], { type: "text/html" });
 }
 
 async function notesPage(l: Lesson, notes: Notes, about: About): Promise<Blob> {
@@ -45,7 +45,7 @@ async function notesPage(l: Lesson, notes: Notes, about: About): Promise<Blob> {
     parts.push(`<section><h2>${rich(s.title)}</h2>${s.paragraphs.map((p) => `<p>${rich(p.text)}</p>`).join("")}${picture && `<img src="${picture}" alt="${esc(s.title)}">`}${s.points.length ? `<ul class="points">${s.points.map((p) => `<li>${rich(p)}</li>`).join("")}</ul>` : ""}${s.detail ? `<details open><summary>In detail</summary>${asMathML(() => renderToStaticMarkup(<Markdown>{s.detail!}</Markdown>))}</details>` : ""}</section>`);
   }
   const sources = l.sources.length ? `<section><h2>Sources</h2><ul>${l.sources.map((s) => `<li>${/^https?:/.test(s.url) ? `<a href="${esc(s.url)}">${esc(s.title)}</a>` : esc(s.title)}${s.page ? `, page ${s.page}` : ""}</li>`).join("")}</ul></section>` : "";
-  return page(l.title, l.kit.language, `h1{font-size:clamp(38px,7vw,60px)}h2{font-size:28px;margin:48px 0 10px}.lead{font-size:21px;line-height:1.5;font-weight:500}img{display:block;max-width:100%;max-height:460px;margin:22px auto;border-radius:16px;background:#fcfdfd}.points{padding-left:1.2em}.points li{margin:.3em 0}.points li::marker{color:var(--peacock)}summary{cursor:pointer;color:var(--peacock);font-weight:600}details{border-top:1.5px solid var(--line);padding-top:10px;margin-top:20px}h4{margin:24px 0 4px;font-size:1.1em}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1.5px solid var(--line);padding:8px 16px 8px 0;vertical-align:top}th{border-color:var(--peacock)}pre{overflow:auto;border:1.5px solid var(--line);border-radius:14px;padding:18px;font-size:15px}a{color:inherit}.confused{background:#b5432c;color:#fff;border-radius:24px;padding:26px 30px;margin-top:48px}.confused h2{margin-top:0}@media print{body{font-size:12pt}main{width:auto;padding:0}section{break-inside:avoid-page}.confused{background:none;color:inherit;border:1.5px solid}}`,
+  return page(l.title, l.kit.read ?? l.kit.language, `h1{font-size:clamp(38px,7vw,60px)}h2{font-size:28px;margin:48px 0 10px}.lead{font-size:21px;line-height:1.5;font-weight:500}img{display:block;max-width:100%;max-height:460px;margin:22px auto;border-radius:16px;background:#fcfdfd}.points{padding-left:1.2em}.points li{margin:.3em 0}.points li::marker{color:var(--peacock)}summary{cursor:pointer;color:var(--peacock);font-weight:600}details{border-top:1.5px solid var(--line);padding-top:10px;margin-top:20px}h4{margin:24px 0 4px;font-size:1.1em}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1.5px solid var(--line);padding:8px 16px 8px 0;vertical-align:top}th{border-color:var(--peacock)}pre{overflow:auto;border:1.5px solid var(--line);border-radius:14px;padding:18px;font-size:15px}a{color:inherit}.confused{background:#b5432c;color:#fff;border-radius:24px;padding:26px 30px;margin-top:48px}.confused h2{margin-top:0}@media print{body{font-size:12pt}main{width:auto;padding:0}section{break-inside:avoid-page}.confused{background:none;color:inherit;border:1.5px solid}}`,
     `<main><h1>${rich(l.title)}</h1><p class="lead">${rich(notes.summary)}</p>${parts.join("")}${notes.confused ? `<section class="confused"><h2>Often confused</h2><p>${rich(notes.confused)}</p></section>` : ""}${sources}<footer>Notes from a lesson with Eklavya, ${about.date}</footer></main>`, about);
 }
 
@@ -76,7 +76,7 @@ function show(){const n=C.length;if(!q.length){m.innerHTML='<div class="end"><b>
 function ask(){const a=m.querySelector(".ask");a.innerHTML=open?'<button data-a="0">Again</button><button class="go" data-a="1">I knew it</button>':'<button class="go one">Turn the card</button>';a.querySelectorAll("button").forEach(b=>b.onclick=()=>b.dataset.a?reply(+b.dataset.a):turn())}
 function turn(){open=!open;m.querySelector(".card").classList.toggle("open",open);ask()}function reply(k){const c=q.shift();if(!k){miss.add(c);q.push(c)}show()}
 addEventListener("keydown",e=>{if(!q.length)return;if(e.key===" "){e.preventDefault();turn()}else if(open&&e.key==="1")reply(0);else if(open&&(e.key==="2"||e.key==="Enter")){e.preventDefault();reply(1)}});show()`;
-  return page(`Cards: ${l.title}`, l.kit.language, style, `<main><h1>${rich(l.title)}</h1><div id="deck"></div><footer>Space turns the card, 1 is again, 2 is known. Printed, the cards can be cut out. Made with Eklavya</footer></main><div class="paper">${cards.map((c) => `<div><p>${c.f}</p><p>${c.b}</p></div>`).join("")}</div>`, about, run);
+  return page(`Cards: ${l.title}`, l.kit.read ?? l.kit.language, style, `<main><h1>${rich(l.title)}</h1><div id="deck"></div><footer>Space turns the card, 1 is again, 2 is known. Printed, the cards can be cut out. Made with Eklavya</footer></main><div class="paper">${cards.map((c) => `<div><p>${c.f}</p><p>${c.b}</p></div>`).join("")}</div>`, about, run);
 }
 
 async function quizPage(l: Lesson, about: About): Promise<Blob> {

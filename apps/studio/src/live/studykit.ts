@@ -1,6 +1,6 @@
 import {
-  BulbulVoice, LANGUAGES, answer, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, translate, wavHead, translateCards, translateNotes, textOf,
-  type Answer, type Language, type Notes, type Piece, type Told, type Usage,
+  BulbulVoice, LANGUAGES, answer, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, translate, wavHead, translateCards, translateNotes, isSpoken, textOf,
+  type Answer, type Language, type Notes, type Reading, type Piece, type Told, type Usage,
 } from "@eklavya/engine";
 import { doodleFile } from "../board/doodles";
 import { chartPicture } from "../board/mermaid";
@@ -129,14 +129,16 @@ export class StudyKit {
       let change: (k: Kit) => void;
       if (part === "notes") {
         const pieces = this.room.pieces;
-        const notes = await makeNotes(job);
+        const made = await makeNotes(job);
+        const notes = kit.read ? await translateNotes(job.route, made, job.language, kit.read, signal) : made;
         // The notes can be read while they are being written out.
-        await this.put(id, (k) => { k.notes = notes; k.upTo = { ...k.upTo, notes: upTo }; });
+        await this.put(id, (k) => { k.notes = notes; delete k.source; k.upTo = { ...k.upTo, notes: upTo }; });
         change = () => {};
         if (settings.depth !== "short") void this.write(id, job, notes, pieces);
       } else if (part === "cards") {
-        const cards = (await makeCards(job)).map((c) => newCard(c, crypto.randomUUID()));
-        change = (k) => { const old = known < 0 ? [] : k.cards ?? []; k.cards = [...old, ...cards.filter((c) => !old.some((o) => o.front === c.front))]; };
+        const made = await makeCards(job);
+        const cards = (kit.read ? await translateCards(job.route, made, job.language, kit.read, signal) : made).map((c) => newCard(c, crypto.randomUUID()));
+        change = (k) => { const old = known < 0 ? [] : k.cards ?? []; k.cards = [...old, ...cards.filter((c) => !old.some((o) => o.front === c.front))]; delete k.source; };
       } else {
         const quiz = await makeQuiz(job);
         change = (k) => { k.quiz = quiz; };
@@ -156,8 +158,10 @@ export class StudyKit {
     if (this.works.get(id)?.details === "making") return;
     this.show(id, "details", "making");
     try {
-      await makeDetails(job, notes, (q) => find(pieces, q, 5).map((p) => `${p.page ? `(page ${p.page}) ` : ""}${p.text}`).join("\n\n"), async (i, detail) => {
-        await this.put(id, (k) => { const s = k.notes?.sections[i]; if (s && s.title === notes.sections[i]!.title) s.detail = detail; });
+      await makeDetails(job, notes, (q) => find(pieces, q, 5).map((p) => `${p.page ? `(page ${p.page}) ` : ""}${p.text}`).join("\n\n"), async (i, written) => {
+        const read = this.room.lesson?.id === id ? this.room.lesson.kit.read : undefined;
+        const detail = read ? (await translateNotes(job.route, { summary: "", confused: "", sections: [{ ...notes.sections[i]!, detail: written }] }, job.language, read, job.signal)).sections[0]!.detail! : written;
+        await this.put(id, (k) => { const s = k.notes?.sections[i]; if (s && s.title === notes.sections[i]!.title) { s.detail = detail; delete k.source; } });
         this.show(id, "details", "making");
       });
     } catch (e) {
@@ -218,24 +222,31 @@ export class StudyKit {
   }
 
   /** Notes and cards in another language. The learning history of the cards stays. */
-  async translate(to: Language) {
+  async translate(to: Reading) {
     const lesson = this.room.lesson;
-    if (!lesson || lesson.kit.language === to) return;
+    if (!lesson || (lesson.kit.read ?? lesson.kit.language) === to) return;
     const { signal } = this.abort;
     const { id } = lesson;
-    const { notes, cards, language } = lesson.kit;
+    const { notes, cards } = lesson.kit;
+    const source = lesson.kit.source ?? { language: lesson.kit.read ?? lesson.kit.language, ...(notes && { notes }), ...(cards && { cards }) };
+    const from = source.language;
     this.show(id, "translate", "making");
     try {
       const [n, c] = await Promise.all([
-        notes && translateNotes(settings.route(), notes, language, to, signal),
-        cards && translateCards(settings.route(), cards, language, to, signal),
+        source.notes && translateNotes(settings.route(), source.notes, from, to, signal),
+        source.cards && translateCards(settings.route(), source.cards, from, to, signal),
       ]);
       await this.put(id, (k) => {
-        k.language = to;
-        // A quiz is not translated: its wrong answers have to be mistakes in that language too.
-        delete k.quiz;
+        if (isSpoken(to)) {
+          // A quiz is not translated: its wrong answers have to be mistakes in that language too.
+          if (k.language !== to) delete k.quiz;
+          k.language = to;
+          delete k.read;
+        } else k.read = to;
+        if (to === from) delete k.source;
+        else k.source = source;
         if (n) k.notes = n;
-        if (c && cards) k.cards = k.cards?.map((card) => { const i = cards.findIndex((x) => x.id === card.id); return i < 0 ? card : { ...card, ...c[i]!, memory: card.memory }; });
+        if (c) k.cards = k.cards?.map((card) => { const i = source.cards!.findIndex((x) => x.id === card.id); return i < 0 ? card : { ...card, ...c[i]!, memory: card.memory }; });
       });
       this.show(id, "translate", undefined);
     } catch (e) {

@@ -1,5 +1,5 @@
 import { Add01Icon, ArrowExpand01Icon, BookOpen01Icon, Cards01Icon, Download04Icon, HeadphonesIcon, Link01Icon, Note01Icon, PlayIcon, QuizIcon, Refresh01Icon, Share08Icon, TranslateIcon, Video01Icon } from "@hugeicons/core-free-icons";
-import { LANGUAGES, due, partsOfPodcast, type Card, type Language, type Notes as NotesType, type QuizItem } from "@eklavya/engine";
+import { LANGUAGES, READING, directionOf, type Reading, due, partsOfPodcast, type Card, type Language, type Notes as NotesType, type QuizItem } from "@eklavya/engine";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Classroom } from "../live/classroom";
@@ -102,7 +102,7 @@ export function Download({ room, files, label = "Download" }: { room: Classroom;
 }
 
 /** What one can do with a part, always at the same place above it. */
-const Actions = ({ children }: { children: ReactNode }) => <div className="mb-6 flex flex-wrap items-center gap-2">{children}</div>;
+const Actions = ({ children }: { children: ReactNode }) => <div lang="en" dir="ltr" className="mb-6 flex flex-wrap items-center gap-2">{children}</div>;
 const small = `${pill} gap-2 !h-10 !px-3.5 !text-[15px]`;
 
 /** Something that is being made, was made, or could not be made. */
@@ -129,10 +129,11 @@ const Dots = () => (
 
 function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; large?: boolean | undefined }) {
   const lesson = room.lesson!;
+  const written = lesson.kit.read ?? lesson.kit.language;
   const shown = new Set<number>();
   const { details } = room.kit.work;
   return (
-    <article lang={lesson.kit.language} className={large ? "text-[18px] leading-[1.7]" : "text-[16px] leading-[1.6]"}>
+    <article lang={written} dir={directionOf(written)} className={large ? "text-[18px] leading-[1.7]" : "text-[16px] leading-[1.6]"}>
       <Actions>
         <button type="button" className={small} onClick={() => room.replay(0)}><Icon icon={PlayIcon} size={18} />Play the lesson</button>
         <Translate room={room} />
@@ -140,7 +141,7 @@ function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; larg
         <Download room={room} files={[["notes", "Notes as a page", "Opens in any browser, and prints well"], ["notes-md", "Notes as text", "Markdown, for Notion or Obsidian"], ["picture", "The board as a picture", "PNG"], ["board", "The board to draw on", "For Excalidraw"]]} />
       </Actions>
       <h2 className={`font-display text-balance ${large ? "text-[clamp(34px,4.2vw,52px)] leading-[1.08]" : "text-[27px] leading-[1.15]"}`}>{lesson.title}</h2>
-      <p className={`mt-4 border-l-4 border-peacock pl-5 ${large ? "text-[20px] leading-[1.6]" : "text-[17px] leading-[1.55]"}`}><Rich>{notes.summary}</Rich></p>
+      <p className={`mt-4 border-s-4 border-peacock ps-5 ${large ? "text-[20px] leading-[1.6]" : "text-[17px] leading-[1.55]"}`}><Rich>{notes.summary}</Rich></p>
       {notes.sections.map((s, i) => {
         const panel = lesson.beats.find((b) => b.id === s.beat)?.panel ?? 0;
         const picture = !shown.has(panel) && shown.add(panel);
@@ -148,14 +149,14 @@ function Notes({ room, notes, large }: { room: Classroom; notes: NotesType; larg
           <section key={i} className={large ? "mt-12" : "mt-8"}>
             <h3 className={`flex gap-3 font-semibold ${large ? "text-[26px] leading-[1.25]" : "text-[20px] leading-[1.3]"}`}><span className="text-peacock tabular-nums">{i + 1}</span><span><Rich>{s.title}</Rich></span></h3>
             {s.paragraphs.map((p, k) => (
-              <button key={k} type="button" title="Play this part" onClick={() => room.replay(p.beat)} className="group -mx-3 mt-1.5 block rounded-xl px-3 py-1.5 text-left transition-colors duration-150 hover:bg-line/50"><Rich>{p.text}</Rich></button>
+              <button key={k} type="button" title="Play this part" onClick={() => room.replay(p.beat)} className="group -mx-3 mt-1.5 block rounded-xl px-3 py-1.5 text-start transition-colors duration-150 hover:bg-line/50"><Rich>{p.text}</Rich></button>
             ))}
             {picture && <Pictures room={room} section={panel} />}
             {s.points.length > 0 && <ul className="mt-4 grid gap-2 rounded-2xl bg-line/40 px-5 py-4">{s.points.map((p, k) => <li key={k} className="flex gap-3"><span aria-hidden className="mt-[0.62em] size-1.5 shrink-0 rounded-full bg-peacock" /><span className="min-w-0"><Rich>{p}</Rich></span></li>)}</ul>}
             {s.detail ? (
               <details className="group mt-3 [&_summary]:list-none">
                 <summary className="flex h-11 w-fit cursor-pointer items-center gap-2 font-medium text-peacock"><span aria-hidden className="transition-transform duration-150 group-open:rotate-90">›</span>In detail</summary>
-                <div className="border-l-[1.5px] border-line pl-5"><Markdown>{s.detail}</Markdown></div>
+                <div className="border-s-[1.5px] border-line ps-5"><Markdown>{s.detail}</Markdown></div>
               </details>
             ) : details === "making" && <p role="status" className="mt-4 flex items-center gap-3 text-[15px] text-ink-2"><Dots />Writing it out in detail</p>}
           </section>
@@ -174,13 +175,13 @@ function Pictures({ room, section }: { room: Classroom; section: number }) {
 }
 
 function Translate({ room }: { room: Classroom }) {
-  const now = room.lesson!.kit.language;
+  const now = room.lesson!.kit.read ?? room.lesson!.kit.language;
   const busy = room.kit.work.translate === "making";
   return (
     <label className={`${small} relative focus-within:outline-2 focus-within:outline-peacock ${busy ? "opacity-50" : ""}`}>
       <Icon icon={TranslateIcon} size={18} />{busy ? "Translating" : "Translate"}
-      <select aria-label="Translate notes and cards" disabled={busy} value={now} onChange={(e) => void room.kit.translate(e.target.value as Language)} className="absolute inset-0 cursor-pointer opacity-0">
-        {(Object.keys(LANGUAGES) as Language[]).map((l) => <option key={l} value={l}>{LANGUAGES[l].name}</option>)}
+      <select aria-label="Translate notes and cards" disabled={busy} value={now} onChange={(e) => void room.kit.translate(e.target.value as Reading)} className="absolute inset-0 cursor-pointer opacity-0">
+        {(Object.keys(READING) as Reading[]).map((l) => <option key={l} value={l}>{READING[l].name === READING[l].english ? READING[l].name : `${READING[l].name}, ${READING[l].english}`}</option>)}
       </select>
     </label>
   );

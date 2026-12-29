@@ -19,6 +19,6 @@
     "publisher": "Eklavya",
     "category": "Education",
     "shortDescription": "A teacher that talks, draws and listens",
-    "windows": { "nsis": { "installMode": "currentUser", "startMenuFolder": "Eklavya" } }
+    "windows": { "nsis": { "installerIcon": "icons/icon.ico", "installMode": "currentUser", "startMenuFolder": "Eklavya" } }
   }
 }

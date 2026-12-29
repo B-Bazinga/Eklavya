@@ -53,14 +53,14 @@ export function Kept() {
       </Panel>
       <Listen lesson={sky} />
       <Panel name="Notes" about="Ready when the lesson ends, with its drawings." className="border-[1.5px] border-line bg-raised lg:col-span-5">
-        <a href="/learn#lesson/example-feather/notes" className="relative mx-9 mt-7 block h-[34rem] overflow-hidden max-sm:mx-6">
+        <div className="relative mx-9 mt-7 block h-[34rem] overflow-hidden max-sm:mx-6">
           <span className="block font-display text-[30px] leading-[1.1] text-balance">{feather.title}</span>
           <span className="mt-3 block text-[18px] leading-[1.5] font-medium">{feather.kit.notes!.summary}</span>
           <span className="mt-5 block h-64"><Cover lesson={feather} panel={1} part /></span>
           <span className="mt-5 block font-display text-[23px] leading-[1.2]">{feather.kit.notes!.sections[1]!.title}</span>
           <span className="mt-2 block text-[17px] leading-[1.55] text-ink-2">{feather.kit.notes!.sections[1]!.paragraphs[0]!.text}</span>
           <span aria-hidden className="absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-raised to-transparent" />
-        </a>
+        </div>
       </Panel>
     </div>
   );

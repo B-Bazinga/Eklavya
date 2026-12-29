@@ -4,7 +4,7 @@ import { Suspense, lazy, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Morphing } from "./landing/Sentence";
 import "./styles.css";
-import { Download, Footer, Nav, plain, strong, wide } from "./site/Site";
+import { Download, Footer, Nav, strong, wide } from "./site/Site";
 import { Icon } from "./ui/Icon";
 import { Ink } from "./ui/Ink";
 import { Painting } from "./ui/Painting";
@@ -19,7 +19,7 @@ const ASKED = [
   ["What can I learn with it?", "Whatever can be explained: school subjects, exam topics, how UPI works, why bread rises. For recent facts it searches the web and names its sources."],
   ["Can it be wrong?", "Yes, like every teacher. It shows where a fact comes from when it looked it up, and the page when it teaches from your book. For an exam, check what matters."],
   ["Which languages does it speak?", "English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia. You can mix two of them, as people do."],
-  ["Where are my lessons?", "On your own device. There are no accounts and nobody counts what you learn. What you say, type and upload goes to Sarvam to be answered."],
+  ["Where are my lessons?", "On your own computer. There are no accounts and nobody counts what you learn. What you say, type and upload goes to Sarvam to be answered."],
   ["Do I need a microphone?", "No. You can type every question and read every sentence. Talking is only quicker."],
 ] as const;
 
@@ -34,7 +34,7 @@ function Hero() {
           {/* The T begins a little inside its box; the margin puts it on the same line as everything below. */}
           <h1 className="-ml-[0.032em] font-display text-[clamp(56px,min(9.8vw,17svh),164px)] leading-[0.9] tracking-[-0.015em]">Teach<br />yourself<br />anything</h1>
           <p ref={line} className="mt-[clamp(20px,2.4vw,34px)] w-fit text-[clamp(20px,1.7vw,24px)] leading-[1.4]">Ask. It talks, and draws while you listen.</p>
-          <div className="mt-7 flex flex-wrap items-center gap-3"><Download className={strong} /></div>
+          <div className="mt-7 flex"><Download className={strong} /></div>
         </div>
       </div>
     </section>

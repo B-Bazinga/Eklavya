@@ -23,29 +23,22 @@ flowchart LR
 
 ## 2. The harness runs beside the student
 
-The harness is a TypeScript package. It runs inside the page, in the desktop app and in the browser alike, and talks to Sarvam over the shortest way there is.
+The harness is a TypeScript package. It runs inside the page of the Windows app and talks to Sarvam over the shortest way there is: the Rust part of the app adds the key and calls Sarvam directly. The key lives in the Windows Credential Manager and never comes back into the page. There is no hop in between.
 
-| | Desktop app | Website, own key | Website, free demo |
-|---|---|---|---|
-| Route to Sarvam | direct | direct | through our gateway on Vercel |
-| Who adds the key | the Rust part of the app | the page | the gateway |
-| Where the key lives | Windows Credential Manager; it never comes back into the page | this browser's storage | Vercel environment |
-| Extra network hop | none | none | one |
+The website only shows pages. It is built apart from the app, holds no lessons and no key, and has no server code. While developing, `pnpm dev` serves the app's page at `/learn`, and the dev server adds the key from `.env`.
 
 **Why:** the usual design puts an agent server between student and models. Every sentence then crosses the network twice more, and the server has to hold one live session per student. Here the only thing on the network is the model itself.
 
 **What a server would be good for, and who does it here:**
 
-| Job | Windows app | Website |
-|---|---|---|
-| Keep the key away from the page | the Rust program | the gateway, for the free demo |
-| Count what is used and warn in time | meter on every call (`meter.ts`), Settings > Usage | the same, and the gateway counts each visitor and all visitors of a day |
-| Go on after a mistake of a service | fallback model, repeated calls, "Try again" | the same |
-| A record of what happened | `eklavya.log`, written by the Rust program | the last 2,000 lines in the page |
-| Keep lessons | IndexedDB, and a backup file | the same |
-| One student on several devices | not yet: this is the one thing that needs a server with accounts | not yet |
-
-Checked on 26 December: the chat API answers cross-origin requests, both speech sockets accept the key as a WebSocket subprotocol, and Vercel Functions serve WebSockets. Document AI does not send cross-origin headers, so on the website documents go through the gateway even with an own key. That way takes 4.4 MB at once, so larger PDFs are cut into parts first (section 7).
+| Job | Who does it |
+|---|---|
+| Keep the key away from the page | the Rust program |
+| Count what is used and warn in time | meter on every call (`meter.ts`), Settings > Usage |
+| Go on after a mistake of a service | fallback model, repeated calls, "Try again" |
+| A record of what happened | `eklavya.log`, written by the Rust program |
+| Keep lessons | IndexedDB, and a backup file |
+| One student on several devices | not yet: this is the one thing that needs a server with accounts |
 
 ## 3. Chalk script
 
@@ -204,22 +197,20 @@ The study kit is written only through `store.change`, in one transaction, so a p
 
 **Files.** Every file that leaves the app goes through `live/files.tsx`. `about.ts` gives it a name and says in its own format what it is (tags in MP4 and M4A, meta tags in HTML, front matter in Markdown, a text field in PNG). `folder.ts` puts it into the chosen folder. In the Windows app `files.rs` does that: it only writes inside this folder and never over a file that exists.
 
-## 10. Free demo gateway
+## 10. The website and robots
 
-One function on Vercel, `api/gateway.ts`, serves `/api/sarvam/*`: the allowed HTTP calls and both speech sockets. It accepts only known endpoints and models, caps the length of answers, and keeps no content. A signed cookie holds what a visitor has used that day. When the allowance is used up, the page asks for an own key. The allowance is soft, because a determined person can delete the cookie, so the hard limit is the prepaid balance of the demo key. That key must be used for nothing else.
+The website is a handful of still files, so there is nothing on it to use up, log in to or write into. What protects it:
 
-All visitors of a day together have a limit too, counted by each running instance of the function, so it is approximate. Sarvam's limits per minute belong to the key (60 calls to 105B, 150 sentences of voice), so the demo serves a few students at the same moment. Everybody with an own key is untouched by this.
-
-| Variable | Meaning |
-|---|---|
-| `SARVAM_API_KEY` | The demo key |
-| `GATEWAY_SECRET` | Signs the cookie; any long random text |
-| `DAILY_RUPEES` | Allowance per visitor and day, 30 if not set |
-| `DAILY_RUPEES_TOGETHER` | Allowance for all visitors of a day, 300 if not set |
+| Layer | Where | What it does |
+|---|---|---|
+| Nothing to abuse | two builds in `vite.config.ts` | No functions, no forms, no key. The lessons are only in the app |
+| Firewall | Vercel project settings | Programs that pretend to be a browser get a check. AI crawlers and AI assistants are turned away, scrapers and probes for weak spots too. More than 600 requests a minute from one address are slowed down |
+| Wishes | `public/robots.txt`, `X-Robots-Tag` | Search engines may come; AI crawlers and copying tools may not |
+| Browser rules | headers in `vercel.json` | Only own scripts run, no other site can frame the pages, no camera and no microphone |
 
 ## 11. The Windows app
 
-A small Rust program (Tauri 2) shows the same built page in WebView2, the browser engine that belongs to Windows. All connections to Sarvam are made in Rust: `call`, `upload` and `socket` in `src/wire.rs` accept only known paths and add the key there. The key is kept in the Windows Credential Manager. The page can ask whether there is a key or set a new one, and cannot read it. The program also writes the log, one JSON line for every call with its time and price, every turn and every trouble. It never contains the key. It stays on the computer, starts anew at 4 MB, and is deleted with "Delete everything".
+A small Rust program (Tauri 2) shows the page of the app in WebView2, the browser engine that belongs to Windows. All connections to Sarvam are made in Rust: `call`, `upload` and `socket` in `src/wire.rs` accept only known paths and add the key there. The key is kept in the Windows Credential Manager. The page can ask whether there is a key or set a new one, and cannot read it. The program also writes the log, one JSON line for every call with its time and price, every turn and every trouble. It never contains the key. It stays on the computer, starts anew at 4 MB, and is deleted with "Delete everything".
 
 **Why Rust:** Sarvam has official SDKs for Python and JavaScript, none for Rust or Go. None is needed in the shell, because the harness stays in TypeScript inside the page and the shell only carries bytes. Go (Wails) would use the same WebView2 and add a garbage-collected runtime. Bun (Electrobun) would bring a second JavaScript runtime.
 
@@ -238,11 +229,9 @@ The page itself is most of what remains: WebView2 is Chromium too. Changing the 
 
 ```
 packages/engine      harness, chalk script, conductor, Sarvam clients. No UI, runs in tests
-apps/studio          React app: landing page at /, docs at /docs, library and board at /learn
+apps/studio          React app: landing page at /, docs at /docs; the page of the app is learn.html
 apps/desktop         Windows shell in Rust (Tauri)
-api/                 the gateway for the free demo
 skills/              teaching skills in Markdown
-tools/site.ts        the built site with its gateway, on this computer
 tools/standin        local imitation of the Sarvam endpoints, for tests without a key
 docs/                this folder
 ```

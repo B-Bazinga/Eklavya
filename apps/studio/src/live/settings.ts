@@ -24,8 +24,8 @@ export const settings = {
     try { await post(this.route(), "/text-lid", { input: "Namaste" }, AbortSignal.timeout(8000)); return null; }
     catch (e) { return e instanceof SarvamError ? e.kind : "network"; }
   },
-  /** A longer document is read up to here: every page costs half a rupee, and the free demo has 30 a day. */
-  get mostPages() { return this.hasOwnKey ? 100 : 20; },
+  /** A longer document is read up to here: every page costs half a rupee. */
+  mostPages: 100,
 
   /** Whether a video is kept of every class. */
   get films() { return localStorage.getItem("films") !== "no"; },
@@ -63,13 +63,13 @@ export const settings = {
   get pictures() { return localStorage.getItem("pictures") !== "no"; },
   setPictures(on: boolean) { on ? localStorage.removeItem("pictures") : localStorage.setItem("pictures", "no"); },
 
-  /** The Windows app asks through its shell, an own key goes straight to Sarvam, the free demo through our gateway. */
+  /** The Windows app asks through its shell. While developing, the page asks through the dev server, or with an own key straight. */
   route(): Route {
     const { meter } = usage;
     if (desktop) return { ...desktop.route, meter };
     const { protocol, host, origin } = location;
-    const gateway = { http: `${origin}/api/sarvam`, ws: `${protocol === "https:" ? "wss" : "ws"}://${host}/api/sarvam` };
+    const server = { http: `${origin}/api/sarvam`, ws: `${protocol === "https:" ? "wss" : "ws"}://${host}/api/sarvam` };
     const key = localStorage.getItem(KEY);
-    return key ? { ...DIRECT, key, files: gateway.http, meter } : { ...gateway, meter };
+    return key ? { ...DIRECT, key, files: server.http, meter } : { ...server, meter };
   },
 };

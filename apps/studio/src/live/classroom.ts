@@ -17,7 +17,7 @@ import { store, type Learner, type Lesson, type LessonPicture, type PenStroke, t
 import { StudyKit } from "./studykit";
 
 export type Section = { title: string; panel: number };
-export type Notice = "key" | "credit" | "demo" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "long" | "limit" | "low" | "storage";
+export type Notice = "key" | "credit" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "long" | "limit" | "low" | "storage";
 export type RoomState = {
   phase: "start" | "lesson";
   /** Which lesson is on the board. */
@@ -949,7 +949,7 @@ export class Classroom {
   trouble(error: unknown) {
     journal("trouble", { error: String(error), ...(error instanceof SarvamError && { kind: error.kind, status: error.status }) });
     const kind = error instanceof SarvamError ? error.kind : "busy";
-    this.set({ notice: kind === "credit" && !settings.hasOwnKey ? "demo" : kind });
+    this.set({ notice: kind });
   }
 
   // ---- what the conductor plays -------------------------------------------

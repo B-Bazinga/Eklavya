@@ -2,7 +2,7 @@ import { askedCost, chatCost, kindOfModel, type Metered } from "./meter";
 
 /**
  * The way to Sarvam. With a key the page talks to Sarvam directly; without one
- * something in between adds it (the desktop app, the demo gateway, the dev server).
+ * something in between adds it (the desktop app, the dev server).
  */
 export type Route = {
   http: string; ws: string; key?: string;

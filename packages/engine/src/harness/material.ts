@@ -32,7 +32,7 @@ export async function partsOf(file: Blob, most: { pages: number; bytes: number; 
   const cutOut = async (from: number, n: number): Promise<void> => {
     const part = await PDFDocument.create();
     for (const p of await part.copyPages(pdf, Array.from({ length: n }, (_, i) => from + i))) part.addPage(p);
-    // Without object streams, so that the gateway can count the pages.
+    // Without object streams, so that the pages can be counted.
     const blob = new Blob([await part.save({ useObjectStreams: false }) as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
     if (blob.size > most.bytes && n > 1) {
       const half = Math.ceil(n / 2);

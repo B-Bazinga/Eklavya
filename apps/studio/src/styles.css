@@ -72,6 +72,8 @@ form input:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
 
 .dots { background-image: radial-gradient(var(--line) 1.1px, transparent 1.2px); background-size: 22px 22px; }
+/* Light around the sun, printed in dots. */
+.halo { background-image: radial-gradient(#f6c453 1.1px, transparent 1.3px); background-size: 7px 7px; mask-image: radial-gradient(closest-side, #000 30%, transparent); opacity: 0.55; }
 @layer base { * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }
 
 .picture { font-family: var(--hand); }

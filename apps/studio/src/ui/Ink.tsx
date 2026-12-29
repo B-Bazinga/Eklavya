@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 /** Drawings hold only shape. Their colour comes from the page, by day and by night. */
-const SIZE = { land: [2688, 911], nest: [676, 1087] } as const;
+const SIZE = { nest: [676, 1087] } as const;
 export type InkName = keyof typeof SIZE;
 const cut = (image: string): CSSProperties => ({ maskImage: image, maskSize: "100% 100%", maskRepeat: "no-repeat" });
 

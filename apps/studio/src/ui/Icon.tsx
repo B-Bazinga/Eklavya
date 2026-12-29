@@ -18,7 +18,7 @@ export const Mark = ({ size = 32 }: { size?: number }) => (
 );
 
 /** The sign of Windows, for the button that downloads the app. */
-export const Windows = ({ size = 20 }: { size?: number }) => <svg role="img" aria-label="Windows" viewBox="0 0 20 20" width={size} height={size} fill="currentColor" className="shrink-0"><path d="M0 0H9.5V9.5H0ZM10.5 0H20V9.5H10.5ZM0 10.5H9.5V20H0ZM10.5 10.5H20V20H10.5Z" /></svg>;
+export const Windows = ({ size = 20 }: { size?: number }) => <svg role="img" aria-label="Windows" viewBox="0 0 20 20" width={size} height={size} fill="currentColor" className="windows shrink-0 overflow-visible">{["M0 0H9.5V9.5H0Z", "M10.5 0H20V9.5H10.5Z", "M0 10.5H9.5V20H0Z", "M10.5 10.5H20V20H10.5Z"].map((d) => <path key={d} d={d} />)}</svg>;
 
 /** The one thing to do next. */
 export const strong = "inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[16px] font-medium text-ground transition-opacity duration-150 hover:opacity-85 disabled:opacity-40";

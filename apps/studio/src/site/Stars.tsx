@@ -67,9 +67,10 @@ export function Stars({ href }: { href: string }) {
   // The key starts it afresh when the number arrives, so that it counts from zero.
   return (
     <GithubStars key={String(on)} asChild value={n ?? 0}>
-      <a href={href} target="_blank" rel="noreferrer" onClick={press} onAuxClick={press} aria-label={n === null ? "Eklavya on GitHub" : `Eklavya on GitHub, ${n} ${n === 1 ? "star" : "stars"}`} className="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full border-[1.5px] border-line px-4 text-[16px] leading-none font-medium whitespace-nowrap transition-colors duration-150 hover:border-ink-2 max-sm:hidden [&>svg:first-child]:size-[18px]">
+      <a href={href} target="_blank" rel="noreferrer" onClick={press} onAuxClick={press} aria-label={!on ? "Star Eklavya on GitHub" : `Eklavya on GitHub, ${n} ${n === 1 ? "star" : "stars"}`} className="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full border-[1.5px] border-line px-4 text-[16px] leading-none font-medium whitespace-nowrap transition-colors duration-150 hover:border-ink-2 max-sm:hidden [&>svg:first-child]:size-[18px]">
         <GithubStarsLogo />
-        {n !== null && <GithubStarsNumber className="tabular-nums" />}
+        {!on && <span>Star</span>}
+        {on && <GithubStarsNumber className="tabular-nums" />}
         {on ? <GithubStarsParticles className="text-[#e2ae2e]"><GithubStarsIcon icon={Star} className="block size-[18px] fill-line stroke-line" color="#e2ae2e" /></GithubStarsParticles> : <Star aria-hidden="true" className="block text-ink-2" />}
       </a>
     </GithubStars>

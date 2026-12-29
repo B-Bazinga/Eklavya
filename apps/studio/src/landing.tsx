@@ -1,10 +1,10 @@
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowDown02Icon } from "@hugeicons/core-free-icons";
 import { MotionConfig } from "motion/react";
 import { Suspense, lazy, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Morphing } from "./landing/Sentence";
 import "./styles.css";
-import { Download, Footer, Nav, strong, wide } from "./site/Site";
+import { Download, Footer, Nav, wide } from "./site/Site";
 import { Icon } from "./ui/Icon";
 import { Ink } from "./ui/Ink";
 import { Painting } from "./ui/Painting";
@@ -25,16 +25,18 @@ const ASKED = [
 
 function Hero() {
   const text = useRef<HTMLDivElement>(null);
-  const line = useRef<HTMLParagraphElement>(null);
+  const words = useRef<HTMLDivElement>(null);
   return (
-    <section className="relative h-[calc(100svh-10.5rem)] max-h-[1060px] min-h-[600px] overflow-hidden max-sm:min-h-[740px]">
-      <Painting name="valley" text={text} clear={line} />
+    <section className="relative h-[calc(100svh-4.5rem)] max-h-[1060px] min-h-[600px] overflow-hidden max-sm:min-h-[740px]">
+      <Painting name="valley" text={text} clear={words} />
       <div className={`${wide} relative pt-[clamp(16px,6svh,84px)]`}>
         <div ref={text} className="w-fit">
           {/* The T begins a little inside its box; the margin puts it on the same line as everything below. */}
           <h1 className="-ml-[0.032em] font-display text-[clamp(56px,min(9.8vw,17svh),164px)] leading-[0.9] tracking-[-0.015em]">Teach<br />yourself<br />anything</h1>
-          <p ref={line} className="mt-[clamp(20px,2.4vw,34px)] w-fit text-[clamp(20px,1.7vw,24px)] leading-[1.4]">Ask. It talks, and draws while you listen.</p>
-          <div className="mt-7 flex"><Download className={strong} /></div>
+          <div ref={words} className="mt-[clamp(20px,2.4vw,34px)] w-fit">
+            <p className="max-w-[23em] text-[clamp(20px,1.6vw,23px)] leading-[1.45]">Ask a teacher that talks, draws on the board while you listen, and stops when you interrupt.</p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4"><Download /><a href="#demo" className="group inline-flex h-11 items-center gap-1.5 text-[18px] font-medium">See it work<span className="transition-transform duration-200 group-hover:translate-y-0.5"><Icon icon={ArrowDown02Icon} size={20} /></span></a></div>
+          </div>
         </div>
       </div>
     </section>
@@ -43,12 +45,12 @@ function Hero() {
 
 function Asked() {
   return (
-    <section id="asked" className={`${wide} scroll-mt-24 pt-44 pb-44 max-sm:pt-28 max-sm:pb-28`}>
+    <section id="asked" className={`${wide} scroll-mt-24 pt-36 pb-36 max-sm:pt-28 max-sm:pb-28`}>
       <div className="grid gap-x-24 gap-y-10 lg:grid-cols-[1fr_1.35fr]">
         <div className="flex flex-col lg:min-h-full">
           <h2 className={h2}>Before you begin</h2>
           <p className="mt-5 max-w-[22em] text-[20px] leading-[1.5] text-ink-2">What people ask first. For everything else, there is somebody here who likes questions.</p>
-          <Ink name="nest" label="A weaver bird builds its nest" className="mt-9 w-[13rem] max-lg:hidden" />
+          <Ink name="nest" label="A weaver bird builds its nest" className="mt-9 w-[13rem] text-[#78908a] max-lg:hidden" />
         </div>
         <div>{ASKED.map(([q, a]) => (
           <details key={q} name="asked" className="group border-t-[1.5px] border-line last:border-b-[1.5px]">
@@ -67,12 +69,12 @@ function Landing() {
       <Nav />
       <main>
         <Hero />
-        <section id="demo" className={`${wide} scroll-mt-24 pt-12`}>
+        <section id="demo" className={`${wide} scroll-mt-24 pt-28 max-sm:pt-20`}>
           <h2 className={`${h2} mx-auto mb-10 max-w-[13em] text-center max-sm:mb-7`}>A teacher that draws while it talks</h2>
           <Suspense fallback={<div className="h-[min(860px,92svh)]" />}><Demo /></Suspense>
         </section>
-        <section id="languages" className={`${wide} scroll-mt-24 pt-40 max-sm:pt-24`}><Morphing /></section>
-        <section id="library" className={`${wide} scroll-mt-24 pt-44 max-sm:pt-28`}><h2 className={`${h2} mx-auto mb-12 max-w-[11em] text-center max-sm:mb-8`}>What you learn stays with you</h2><Suspense fallback={<div className="h-[95rem]" />}><Kept /></Suspense></section>
+        <section id="languages" className={`${wide} scroll-mt-24 pt-32 max-sm:pt-24`}><Morphing /></section>
+        <section id="library" className={`${wide} scroll-mt-24 pt-36 max-sm:pt-28`}><h2 className={`${h2} mx-auto mb-12 max-w-[11em] text-center max-sm:mb-8`}>What you learn stays with you</h2><Suspense fallback={<div className="h-[95rem]" />}><Kept /></Suspense></section>
         <Asked />
       </main>
       <Footer />

@@ -14,7 +14,7 @@ const vertex = "attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}";
  * neck is and which way its train falls. In the valley (tree 1) the leaves and the
  * water move, at the lake (tree 0) only the tips of the reeds.
  */
-const fragment = /* glsl */ `precision highp float;uniform vec2 R;uniform vec4 S,q,B;uniform float c,t,a,px,tree;uniform vec3 ink;uniform sampler2D pic;
+const fragment = /* glsl */ `precision highp float;uniform vec2 R;uniform vec4 S,q,B;uniform float c,t,a,px,tree,night;uniform vec3 ink;uniform sampler2D pic;
 float b2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
 float bayer(vec2 p){return b2(p*.25)*.0625+b2(p*.5)*.25+b2(p);}
 void main(){vec2 f=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),id=floor(f/c),p=(id+.5)*c;
@@ -23,16 +23,16 @@ float leaves=mix(smoothstep(.62,.43,u.y)*max(smoothstep(.2,.12,u.x),smoothstep(.
 u.x+=leaves*.0032*sin(t*1.1+u.y*22.+u.x*9.)+tree*smoothstep(.62,.8,u.y)*smoothstep(.5,.3,u.x)*.0028*sin(u.y*150.-t*1.8);
 u.y+=leaves*.0022*sin(t*1.5+u.x*31.);
 vec3 s=texture2D(pic,clamp(u,.002,.998)).rgb;float bird=smoothstep(.35,.65,s.g);
-float d=1.-s.r;d=mix(smoothstep(.10,1.06,d),smoothstep(.14,.92,d),bird);
-d*=smoothstep(0.,S.y>1.?.32:.10,u.y);
-vec2 o=max(max(q.xy-p,p-q.zw),0.);d*=smoothstep(0.,1.,length(o)/(px*46.));
+float d=1.-s.r;d=mix(smoothstep(.14,1.12,d),smoothstep(.14,.92,d),bird);
+d*=smoothstep(0.,S.y>1.?.32:.10,u.y);d*=mix(1.,max(smoothstep(1.,.80,u.y),bird*smoothstep(1.,.95,u.y)),tree);
+vec2 o=max(max(q.xy-p,p-q.zw),0.);d*=smoothstep(0.,1.,length(o)/(px*90.));
 vec2 e=(u-vec2(.62,.55))*vec2(1.7,1.);d*=smoothstep(0.,.5,a*2.1-length(e));
 if(d<=bayer(id)*.985+.008)discard;
 float along=dot(u-B.xy,B.zw);
 vec3 plume=mix(vec3(.07,.13,.60),vec3(.01,.45,.62),smoothstep(.0,.13,along));plume=mix(plume,vec3(.03,.46,.38),smoothstep(.13,.24,along));plume=mix(plume,vec3(.36,.46,.10),smoothstep(.30,.50,along)*.75);
 plume=mix(plume,vec3(.16,.13,.58),smoothstep(.16,.24,along)*smoothstep(.74,.9,d));
 vec3 k=mix(ink,plume,bird);
-float bright=step(.5,ink.r);gl_FragColor=vec4(mix(k,k*1.35+.12,bright*bird),1.);}`;
+float bright=night;gl_FragColor=vec4(mix(k,k*1.35+.12,bright*bird),1.);}`;
 
 type Box = { wide: number; left: number };
 /** `bird`: its neck, and the way down its train, longer for a smaller bird. */
@@ -84,7 +84,7 @@ export function Painting({ name, text: over, clear }: { name: keyof typeof PAINT
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const at = (n: string) => gl.getUniformLocation(program, n);
-    const u = { R: at("R"), S: at("S"), c: at("c"), t: at("t"), a: at("a"), q: at("q"), ink: at("ink"), px: at("px") };
+    const u = { R: at("R"), S: at("S"), c: at("c"), t: at("t"), a: at("a"), q: at("q"), ink: at("ink"), px: at("px"), night: at("night") };
     gl.uniform4fv(at("B"), painting.bird);
     gl.uniform1f(at("tree"), painting.tree);
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -110,7 +110,9 @@ export function Painting({ name, text: over, clear }: { name: keyof typeof PAINT
       gl.uniform1f(u.t, calm ? 4 : time);
       gl.uniform1f(u.a, calm ? 2 : time / 1.7);
       gl.uniform4f(u.q, ...(line ? [line.left - box.left, line.top - box.top, line.right - box.left, line.bottom - box.top].map((n) => n * ratio) : [0, 0, 0, 0]) as [number, number, number, number]);
-      gl.uniform3f(u.ink, ...(dark.current ? [0.9, 0.95, 0.93] : [0.078, 0.125, 0.114]) as [number, number, number]);
+      gl.uniform1f(u.night, dark.current ? 1 : 0);
+      // Softer than the words, so that the words are read first and the bird is seen first.
+      gl.uniform3f(u.ink, ...(dark.current ? [0.4, 0.5, 0.465] : [0.47, 0.565, 0.53]) as [number, number, number]);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

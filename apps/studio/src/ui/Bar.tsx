@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { desktop } from "../live/desktop";
 import { Mark } from "./Icon";
+import { Update } from "./Update";
 
 const drag = desktop ? { "data-tauri-drag-region": "" } : {};
 
@@ -10,7 +11,7 @@ export function Bar({ title, onHome, children }: { title?: string | undefined; o
     <header {...drag} className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-3 border-b-[1.5px] border-line bg-ground pl-3 select-none">
       <button type="button" aria-label="Eklavya, to the library" title="To the library" onClick={onHome} className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-1.5 transition-colors duration-150 hover:bg-line/60"><Mark size={25} /><span className="text-[17px] leading-none font-semibold [font-stretch:112%] max-[400px]:hidden">Eklavya</span></button>
       {title && <><span aria-hidden className="h-5 w-[1.5px] shrink-0 bg-line max-sm:hidden" /><h1 {...drag} className="min-w-0 truncate text-[16px] leading-[1.6] text-ink-2 max-sm:hidden">{title}</h1></>}
-      <div {...drag} className="flex h-full min-w-0 flex-1 items-center justify-end gap-0.5 pr-2">{children}</div>
+      <div {...drag} className="flex h-full min-w-0 flex-1 items-center justify-end gap-0.5 pr-2"><Update />{children}</div>
       {desktop && <WindowButtons />}
     </header>
   );

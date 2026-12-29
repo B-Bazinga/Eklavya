@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.2, 29 December 2026
+
+- **The app tells you when there is a new version**: a button at the top downloads it. Your lessons and settings stay.
+- Links open in the browser again, like the one for getting a key.
+- Pictures from Wikipedia appear on the board again.
+- The installer has the new logo too.
+
 ## 0.10.1, 29 December 2026
 
 - **A new logo**: the letter ए, drawn by a peacock.

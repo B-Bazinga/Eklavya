@@ -315,7 +315,7 @@ function Data({ room, onChanged }: { room: Classroom; onChanged: () => void }) {
   const forget = (l: Learner) => { setLearner(l); void store.saveLearner(l).then(onChanged); };
   return (
     <>
-      <p className="mt-3 max-w-[36em] text-ink-2">Lessons, files and notes stay on this device{used && ` and take ${used}`}. What you say, type and upload goes to Sarvam to be answered. Search words go to the search service, and words for pictures to Wikipedia. Nobody counts or watches what you learn.{desktop && " A log of what the app did is kept on this computer too, for finding faults. It is never sent."}</p>
+      <p className="mt-3 max-w-[36em] text-ink-2">Lessons, files and notes stay on this device{used && ` and take ${used}`}. What you say, type and upload goes to Sarvam to be answered. Search words go to the search service, and words for pictures to Wikipedia. Nobody counts or watches what you learn.{desktop && " A log of what the app did is kept on this computer too, for finding faults. It is never sent. A few times a day the app asks GitHub whether there is a newer version."}</p>
       <h4 className="mt-8 text-[19px] font-semibold">What the teacher remembers</h4>
       {learner.hard.length ? (
         <>

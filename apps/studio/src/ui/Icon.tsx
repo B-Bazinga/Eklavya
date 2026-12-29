@@ -12,9 +12,9 @@ export function IconButton({ icon, label, onClick, pressed }: { icon: IconSvgEle
   );
 }
 
-/** The logo: a feather whose eye is a speech bubble. Its colour is that of the text beside it. */
+/** The logo: the letter ए, drawn by a peacock. */
 export const Mark = ({ size = 32 }: { size?: number }) => (
-  <svg aria-hidden viewBox="0 0 400 578" height={size} width={(size * 400) / 578} className="shrink-0"><path fill="currentColor" fillRule="evenodd" d="M200 4C104 68 10 172 10 292C10 348 33 399 71 434C83 486 70 530 40 574C116 566 180 540 226 481C321 468 390 390 390 292C390 172 296 68 200 4ZM200 168A122 122 0 1 1 204 412C188 442 166 463 132 479C139 446 138 418 130 390A122 122 0 0 1 200 168Z" /><circle cx="200" cy="290" r="54" fill="var(--peacock)" /></svg>
+  <svg aria-hidden viewBox="0 0 1024 1024" height={size} width={size} className="shrink-0"><rect width="1024" height="1024" rx="228" fill="#e6a01c" /><g fill="#142a63" stroke="#142a63" strokeWidth="3" strokeLinejoin="round"><path d="M150 167H842L884 267H192Z" /><path d="M256 260H373V515C373 660 480 745 672 739C652 758 632 769 612 775L596 826C610 848 617 870 618 895C590 850 540 825 470 790C330 722 256 640 256 495Z" /><path d="M596 826L612 775C642 770 660 755 697 755C752 755 790 810 815 873C775 897 740 912 702 912C642 912 622 870 596 826Z" /><path d="M636 260H740C758 320 768 370 768 420C768 545 700 640 599 658L520 570C590 572 638 525 638 470C638 430 620 402 592 400C580 420 560 430 536 430C520 436 510 446 504 462C499 442 503 425 512 413C505 370 535 343 578 343C620 343 650 365 669 397C666 350 655 305 636 260Z" /><circle cx="521" cy="319" r="11" /><circle cx="546" cy="304" r="11" /><circle cx="574" cy="308" r="11" /></g><path d="M534 360Q532 335 521 319M545 356Q551 330 546 304M556 354Q572 332 574 308" fill="none" stroke="#142a63" strokeWidth="8" /><path d="M637 829C637 800 657 780 690 780C727 780 757 815 757 850C757 875 730 882 697 882C660 882 637 860 637 829Z" fill="#19b5d8" /><circle cx="688" cy="829" r="29" fill="#142a63" /><path d="M526 404C528 380 545 368 568 362C570 384 556 400 526 404Z" fill="#19b5d8" /></svg>
 );
 
 /** The sign of Windows, for the button that downloads the app. */

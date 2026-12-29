@@ -56,7 +56,7 @@ export function startStandin(o: StandinOptions = {}): Promise<Standin> {
     if (path === "/v2/embeddings")
       return json({ data: (body.input as string[]).map((text, index) => ({ index, embedding: vector(text.replace(/^.*?(text|query): /, "")) })) });
     if (path === "/text-lid") return json({ request_id: "x", language_code: /\b(enna|eppadi|seiyum)\b/i.test(body.input) ? "ta-IN" : "en-IN", script_code: "Latn" });
-    if (path === "/translate") return json({ request_id: "x", translated_text: `${body.target_language_code.slice(0, 2)}: ${body.input}`, source_language_code: body.source_language_code });
+    if (path === "/translate") return json({ request_id: "x", translated_text: String(body.input).split("\n").map((l) => l && `${body.target_language_code.slice(0, 2)}: ${l}`).join("\n"), source_language_code: body.source_language_code });
     if (path === "/doc-ai/v1/job/parse") {
       polls = 0;
       return json({ job_id: "job 1", status: "pending", run_id: "r" });

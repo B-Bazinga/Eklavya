@@ -41,7 +41,7 @@ export function kindOf(status: number): Trouble {
 
 const AGAIN = [350, 1200] as const;
 /** Waits, unless nobody wants the answer any more. */
-const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+export const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   const stop = () => { clearTimeout(t); reject(signal!.reason); };
   const t = setTimeout(() => { signal?.removeEventListener("abort", stop); resolve(); }, ms);
   signal?.addEventListener("abort", stop, { once: true });

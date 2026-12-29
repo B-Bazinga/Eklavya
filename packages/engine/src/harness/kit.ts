@@ -3,7 +3,7 @@ import type { NoteStyle } from "../chalk/types";
 import { LANGUAGES, fits, languageOf, type Language } from "../sarvam/languages";
 import { DOODLE_NAMES } from "../board/doodles";
 import { decide, type Question } from "../sarvam/decide";
-import { SarvamError, post, type Route } from "../sarvam/route";
+import { SarvamError, pause, post, type Route } from "../sarvam/route";
 
 /** What the study kit is made from: the lesson as it really was. */
 export type Told = { beat: number; by: "teacher" | "student"; text: string; board?: string };
@@ -223,27 +223,56 @@ export function partsOfPodcast(lines: { who: "A" | "B"; at: number }[], seconds:
   return starts;
 }
 
+/** Sarvam Translate takes a limited number of requests a minute, but a long text in each. */
+const TOGETHER = 1500;
+
 /** Translates short texts with Sarvam Translate, keeping formulas as they are. */
 export async function translate(route: Route, texts: string[], from: Language, to: Language, signal: AbortSignal): Promise<string[]> {
   if (from === to) return texts;
-  const one = async (input: string) => {
-    if (!/\p{L}/u.test(input)) return input;
-    const kept: string[] = [];
-    const safe = input.replace(/\$[^$]+\$/g, (f) => `{${kept.push(f) - 1}}`);
-    const parts = safe.match(/[\s\S]{1,1800}(?=[\s.।!?]|$)[.।!?]?/g) ?? [safe];
-    const done: string[] = [];
-    for (const part of parts) {
-      const res = await post(route, "/translate", { input: part, source_language_code: from, target_language_code: to, model: "sarvam-translate:v1" }, signal);
-      const { translated_text: t } = await res.json() as { translated_text: string };
-      // For very short texts it sometimes talks about translating instead. Then the text stays as it was.
-      done.push(!t || t.length > part.length * 3 + 60 || /\b(translation of|translated the|input text)\b/i.test(t) && !/translat/i.test(part) ? part : t);
+  const ask = async (input: string): Promise<string> => {
+    for (let n = 0; ; n++) {
+      try {
+        const res = await post(route, "/translate", { input, source_language_code: from, target_language_code: to, model: "sarvam-translate:v1" }, signal);
+        return (await res.json() as { translated_text: string }).translated_text;
+      } catch (e) {
+        // The minute is used up. The next one is not far.
+        if (!(e instanceof SarvamError) || e.status !== 429 || n === 5) throw e;
+        await pause(Math.max(12, e.after) * 1000, signal);
+      }
     }
-    return done.join("").replace(/\{\s*(\d+)\s*\}/g, (m, i) => kept[Number(i)] ?? m);
   };
-  const out: string[] = Array(texts.length);
+  // For very short texts it sometimes talks about translating instead. Then the text stays as it was.
+  const good = (t: string | undefined, text: string) => !!t && t.length <= text.length * 3 + 60 && (!/\b(translation of|translated the|input text)\b/i.test(t) || /translat/i.test(text));
+  const kept: string[] = [];
+  const back = (t: string) => t.replace(/\{\s*(\d+)\s*\}/g, (m, i) => kept[Number(i)] ?? m);
+  const out = [...texts];
+  const one = async (i: number, safe: string) => {
+    const done: string[] = [];
+    for (const part of safe.match(/[\s\S]{1,1800}(?=[\s.।!?]|$)[.।!?]?/g) ?? [safe]) {
+      const t = await ask(part);
+      done.push(good(t, part) ? t : part);
+    }
+    out[i] = back(done.join(""));
+  };
+  // Texts travel together, one on each line.
+  const loads: { i: number; safe: string }[][] = [[]];
+  texts.forEach((text, i) => {
+    const safe = text.trim().replace(/\$[^$]+\$/g, (f) => `{${kept.push(f) - 1}}`);
+    if (!/\p{L}/u.test(safe)) return;
+    const load = loads.at(-1)!;
+    if (load.length && (safe.includes("\n") || load[0]!.safe.includes("\n") || load.reduce((n, x) => n + x.safe.length + 1, safe.length) > TOGETHER)) loads.push([{ i, safe }]);
+    else load.push({ i, safe });
+  });
   let next = 0;
-  await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let i = next++; i < texts.length; i = next++) out[i] = await one(texts[i]!);
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    for (let load = loads[next++]; load; load = loads[next++]) {
+      if (!load.length) continue;
+      if (load.length === 1) { await one(load[0]!.i, load[0]!.safe); continue; }
+      const lines = (await ask(load.map((x) => x.safe).join("\n")) ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+      // Should lines have run together, nobody knows any more whose they are.
+      const known = lines.length === load.length;
+      for (const [k, x] of load.entries()) { if (known && good(lines[k], x.safe)) out[x.i] = back(lines[k]!); else await one(x.i, x.safe); }
+    }
   }));
   return out;
 }

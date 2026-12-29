@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { startStandin, type Standin } from "../../../tools/standin/server.ts";
-import { answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, partsOfPodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, shuffled, readExa, sketchItems, wavHead, transcript, translateNotes, type Told } from "../src";
+import { translate, answer, asQuery, cardsToAnki, cut, due, embed, find, makeCards, makeNotes, makePodcast, partsOfPodcast, makeQuiz, newCard, notesToMarkdown, preview, readDocument, shuffled, readExa, sketchItems, wavHead, transcript, translateNotes, type Told } from "../src";
 
 let s: Standin;
 beforeEach(async () => { s = await startStandin({ delay: 0 }); });
@@ -54,6 +54,16 @@ test("translation leaves formulas alone", async () => {
   expect(hindi.sections[1]!.paragraphs[0]!.text).toContain("$\\frac{1}{\\lambda^4}$");
   const sent = s.seen.filter((x) => x.path === "/translate").map((x) => (x.body as { input: string }).input);
   expect(sent.some((t) => t.includes("lambda"))).toBe(false);
+});
+
+test("many texts are translated with a few requests, each in its place", async () => {
+  const texts = Array.from({ length: 200 }, (_, i) => (i % 50 === 7 ? `Two lines,\nnumber ${i}` : i % 40 === 3 ? "$x$" : `Sentence number ${i} with $x_{${i}}$ in it.`));
+  const hindi = await translate(route(), texts, "en-IN", "hi-IN", signal);
+  expect(hindi).toHaveLength(200);
+  expect(hindi[10]).toBe("hi: Sentence number 10 with $x_{10}$ in it.");
+  expect(hindi[7]).toContain("number 7");
+  expect(hindi[3]).toBe("$x$");
+  expect(s.seen.filter((x) => x.path === "/translate").length).toBeLessThan(20);
 });
 
 test("cards come back later after a good answer and soon after a bad one", () => {

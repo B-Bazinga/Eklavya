@@ -4,6 +4,10 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { startStandin } from "../../tools/standin/server.ts";
 
+/** The pages of each of the two builds. */
+const APP: Record<string, string> = { learn: "learn.html" };
+const SITE: Record<string, string> = { index: "index.html", docs: "docs.html" };
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
 /**
@@ -49,5 +53,8 @@ const oneFont: Plugin = {
 export default defineConfig(({ mode }) => ({
   plugins: [shortNames, oneFont, react(), tailwind(), sarvam(process.env.SARVAM_API_KEY || loadEnv(mode, root, "SARVAM_").SARVAM_API_KEY || "")],
   server: { port: 5180, strictPort: true },
-  build: { target: "es2023", rollupOptions: { input: { index: "index.html", learn: "learn.html", docs: "docs.html" } } },
+  // The website and the Windows app are built apart: the website has no lessons in it, the app no website.
+  build: mode === "app"
+    ? { target: "es2023", outDir: "dist-app", emptyOutDir: true, rollupOptions: { input: APP } }
+    : { target: "es2023", rollupOptions: { input: SITE } },
 }));

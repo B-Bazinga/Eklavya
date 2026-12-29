@@ -8,11 +8,11 @@
   "scripts": {
     "dev": "vite apps/studio",
     "build": "vite build apps/studio",
-    "desktop": "vite build apps/studio && cargo run --manifest-path apps/desktop/src-tauri/Cargo.toml",
+    "desktop": "vite build apps/studio --mode app && cargo run --manifest-path apps/desktop/src-tauri/Cargo.toml",
     "installer": "node tools/installer.mjs",
     "test": "vitest run",
     "types": "tsc --noEmit -p .",
-    "check": "tsc --noEmit -p . && vitest run && vite build apps/studio",
+    "check": "tsc --noEmit -p . && vitest run && vite build apps/studio && vite build apps/studio --mode app",
     "check:desktop": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml"
   },
   "dependencies": {

@@ -3,7 +3,7 @@
   "productName": "Eklavya",
   "mainBinaryName": "Eklavya",
   "identifier": "app.eklavya.desktop",
-  "build": { "frontendDist": "../../studio/dist" },
+  "build": { "frontendDist": "../../studio/dist-app" },
   "app": {
     "withGlobalTauri": true,
     "windows": [],

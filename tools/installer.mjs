@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const desktop = `${root}apps/desktop`;
 const run = (cwd, ...args) => { if (spawnSync(process.execPath, args, { cwd, stdio: "inherit" }).status) process.exit(1); };
 
-run(root, "node_modules/vite/bin/vite.js", "build", "apps/studio");
+run(root, "node_modules/vite/bin/vite.js", "build", "apps/studio", "--mode", "app");
 run(desktop, "node_modules/@tauri-apps/cli/tauri.js", "build");
 const { version } = JSON.parse(readFileSync(`${desktop}/package.json`, "utf8"));
 const out = `${desktop}/release/Eklavya-Setup.exe`;

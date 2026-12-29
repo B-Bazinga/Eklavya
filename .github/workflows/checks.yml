@@ -26,5 +26,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The shell takes the built page into itself, so the page comes first.
-      - run: pnpm exec vite build apps/studio
+      - run: pnpm exec vite build apps/studio --mode app
       - run: pnpm check:desktop

@@ -151,7 +151,8 @@ export const PAGES: Page[] = [
   {
     slug: "languages", title: "Languages", group: "Keep", intro: "Ask in the language you think in.",
     parts: [
-      { title: "The eleven languages", blocks: [p("English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia.")] },
+      { title: "The eleven languages it speaks", blocks: [p("English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia.")] },
+      { title: "Twelve more to read", blocks: [p("Notes and cards can also be put into Assamese, Bodo, Dogri, Kashmiri, Konkani, Maithili, Manipuri, Nepali, Sanskrit, Santali, Sindhi and Urdu. Open them and press **Translate**. The first version is kept, so you can always go back.")] },
       { title: "How the language is chosen", blocks: [p("The teacher answers in the language you ask in. Mixing two, like Hindi with English words, is fine. To fix one language, choose it at the top right."), p("Technical terms stay in English where people usually say them in English, so that you recognise them in your book.")] },
     ],
   },

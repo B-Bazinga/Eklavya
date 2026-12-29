@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screens/banner.webp" width="960" alt="Someone asks why the sky is blue. The teacher talks, and the board fills with a diagram and notes while it does">
+  <img src="docs/screens/banner.webp" width="960" alt="Eklavya talks to you, draws while it is talking, and stops when you have a question">
 </p>
 
 <h1 align="center">Teach yourself anything</h1>
@@ -16,27 +16,31 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2F7D4F" alt="MIT licence"></a>
 </p>
 
-**Eklavya** is a teacher you can talk to. Say what you want to understand. It explains out loud, draws on the board as it speaks, and stops the moment you interrupt. In eleven languages, built on [Sarvam](https://www.sarvam.ai)’s models.
+**Eklavya** is a teacher you can talk to. Say what you want to understand. It explains out loud, draws on the board as it speaks, and stops the moment you interrupt. It speaks eleven languages, and is built on [Sarvam](https://www.sarvam.ai)’s models.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/app-night.webp">
-  <img src="docs/screens/app-lesson.webp" alt="A board in three columns with a picture, a diagram, notes and a table">
-</picture>
+<img src="docs/screens/clip-board.webp" width="960" alt="The teacher explains how a large language model works. A flow chart, notes and a figure appear while it talks">
 
-<p align="center"><sub>The pictures show the example lessons that come with the app.</sub></p>
+<p align="center"><sub>A real lesson, at its real speed. The page is empty until you ask.</sub></p>
 
 ## What it does
 
 <table>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screens/app-start-night.webp"><img src="docs/screens/app-start.webp" alt="The first page: the feather, a question field and a place to upload, above a lotus lake"></picture><br><b>Ask, or bring your book</b><br>By voice or by typing. Or drop in a PDF, a photo of a page or a text file and say “teach me this”. It begins while the pages are still being read.</td>
-<td width="50%"><img src="docs/screens/app-hindi.webp" alt="A lesson in Hindi about how milk becomes curd"><br><b>In your language</b><br>English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia, also mixed. The board can be in English while the voice is not.</td>
+<td width="50%"><img src="docs/screens/clip-ask.webp" alt="A spoken question is written into the field: How do large language models actually work?"><br><b>Ask, or bring your book</b><br>By voice or by typing. Or drop in a PDF, a photo of a page or a text file and say “teach me this”. It begins while the pages are still being read.</td>
+<td width="50%"><img src="docs/screens/clip-languages.webp" alt="Eleven languages in a ring around the logo. The greeting changes from English to Tamil and Bengali"><br><b>In your language</b><br>It speaks English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia, also mixed. The board can be in English while the voice is not.</td>
 </tr>
 <tr>
-<td><img src="docs/screens/app-quiz.webp" alt="A quiz question with its explanation"><br><b>Practise</b><br>Cards that come back before you forget them, and a quiz that explains every wrong answer. Both are made from the lesson you had.</td>
-<td><img src="docs/screens/app-podcast.webp" alt="The podcast with its parts, and the words as they are spoken"><br><b>Keep it</b><br>Full notes with the drawings in place, and a podcast in as many languages as you like. Everything goes into one folder, under a name that says what it is.</td>
+<td><img src="docs/screens/clip-practise.webp" alt="A flash card turns, then a quiz question is answered"><br><b>Practise</b><br>Cards that come back before you forget them, and a quiz that explains every wrong answer. Both are made from the lesson you had.</td>
+<td><img src="docs/screens/clip-notes.webp" alt="A page of notes turns from English into Urdu and Sanskrit, beside the names of 23 languages"><br><b>Keep it</b><br>Full notes with the drawings in place. Read them and your cards in 23 languages: all 22 of the Indian constitution, and English. And a podcast in any language the teacher speaks.</td>
 </tr>
 </table>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/app-night.webp">
+  <img src="docs/screens/app-lesson.webp" alt="A finished board in three columns with a picture, a diagram, notes and a table">
+</picture>
+
+<p align="center"><sub>A finished board. This one is an example lesson that comes with the app.</sub></p>
 
 **A conversation, not a lecture.** You get the core of the matter first, then what you need. Interrupt at any time: you get your answer on the same board, and the lesson goes on from where it was. Talk in the room that isn’t meant for the teacher should not stop it.
 
@@ -51,7 +55,7 @@
 ## Get it
 
 1. Download [**Eklavya-Setup.exe**](https://github.com/B-Bazinga/Eklavya/releases/latest/download/Eklavya-Setup.exe) for Windows and open it.
-2. Get a key from [Sarvam](https://indus.sarvam.ai). New accounts get free credit.
+2. Get a key from Sarvam at [Indus](https://indus.sarvam.ai). New accounts get free credit.
 3. Put it into the settings, and ask your first question.
 
 The app is new and not signed, so Windows may say “Windows protected your PC”. Choose **More info**, then **Run anyway**. Or [build it yourself](CONTRIBUTING.md#set-up).
@@ -84,10 +88,10 @@ The teacher model does not write an answer that is then read out. It writes a sc
 | Sarvam 105B Conversations | Teaches: speaks and draws. Plans the lesson, writes notes, cards, quiz and podcast |
 | Sarvam Prism | Decides in a moment: a question, or just "hmm"? |
 | Bulbul V4 Flash | Speaks |
-| GLM 5.3 Flash on Sarvam | Prepares diagrams, builds figures, checks solutions, looks at your drawings and chooses pictures |
-| EmbeddingGemma 2 on Sarvam | Finds the right place in your book |
+| GLM 5.3 Flash, from the Token Factory | Prepares diagrams, builds figures, checks solutions, looks at your drawings and chooses pictures |
+| EmbeddingGemma 2, from the Token Factory | Finds the right place in your book |
 | Document AI | Reads PDFs, scans and photos |
-| Sarvam Translate | Translates your notes |
+| Sarvam Translate | Puts your notes and cards into any of 23 languages |
 
 More: [what it should do](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [build plan](docs/PLAN.md).
 

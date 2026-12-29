@@ -16,6 +16,28 @@ export const LANGUAGES = {
 } as const;
 export type Language = keyof typeof LANGUAGES;
 
+/** Languages in which notes and cards can be read, but that no voice speaks yet. */
+export const READ_ONLY = {
+  "as-IN": { name: "অসমীয়া", english: "Assamese" },
+  "brx-IN": { name: "बड़ो", english: "Bodo" },
+  "doi-IN": { name: "डोगरी", english: "Dogri" },
+  "ks-IN": { name: "کٲشُر", english: "Kashmiri" },
+  "kok-IN": { name: "कोंकणी", english: "Konkani" },
+  "mai-IN": { name: "मैथिली", english: "Maithili" },
+  "mni-IN": { name: "ꯃꯤꯇꯩꯂꯣꯟ", english: "Manipuri" },
+  "ne-IN": { name: "नेपाली", english: "Nepali" },
+  "sa-IN": { name: "संस्कृतम्", english: "Sanskrit" },
+  "sat-IN": { name: "ᱥᱟᱱᱛᱟᱲᱤ", english: "Santali" },
+  "sd-IN": { name: "सिन्धी", english: "Sindhi" },
+  "ur-IN": { name: "اردو", english: "Urdu" },
+} as const;
+/** Every language that notes can be read in. */
+export const READING = { ...LANGUAGES, ...READ_ONLY } as const;
+export type Reading = keyof typeof READING;
+export const isSpoken = (l: Reading): l is Language => l in LANGUAGES;
+/** Kashmiri and Urdu are written from right to left. */
+export const directionOf = (l: Reading): "rtl" | "ltr" => (l === "ks-IN" || l === "ur-IN" ? "rtl" : "ltr");
+
 /** Realtime hearing calls Odia `or-IN`, the voice calls it `od-IN`. */
 export function toLanguage(code: string | undefined): Language | null {
   const c = code === "or-IN" ? "od-IN" : code;

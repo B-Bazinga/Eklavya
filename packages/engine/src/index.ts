@@ -11,7 +11,7 @@ export { DIRECT, SarvamError, fromBase64, post, toBase64, type Trouble as Sarvam
 export { askJson, events, streamChat, type Message, type Usage } from "./sarvam/chat";
 export { decide } from "./sarvam/decide";
 export { type Metered, type Spending } from "./sarvam/meter";
-export { LANGUAGES, fits, identify, isRomanHindi, languageOf, toLanguage, type Language } from "./sarvam/languages";
+export { LANGUAGES, READING, directionOf, isSpoken, type Reading, fits, identify, isRomanHindi, languageOf, toLanguage, type Language } from "./sarvam/languages";
 export { BulbulVoice } from "./sarvam/voice";
 export { Ears } from "./sarvam/ears";
 export { Hooks, costLimit, type Cost } from "./harness/hooks";

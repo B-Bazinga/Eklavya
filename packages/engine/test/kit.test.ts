@@ -66,6 +66,13 @@ test("many texts are translated with a few requests, each in its place", async (
   expect(s.seen.filter((x) => x.path === "/translate").length).toBeLessThan(20);
 });
 
+test("lines that ran together are asked for again, half as many at once", async () => {
+  const texts = Array.from({ length: 120 }, (_, i) => (i === 100 ? "These are glued." : `Sentence number ${i}.`));
+  const urdu = await translate(route(), texts, "en-IN", "ur-IN", signal);
+  expect(urdu).toEqual(texts.map((x) => `ur: ${x}`));
+  expect(s.seen.filter((x) => x.path === "/translate").length).toBeLessThan(20);
+});
+
 test("cards come back later after a good answer and soon after a bad one", () => {
   const now = new Date("2026-12-26T10:00:00Z");
   let c = newCard({ front: "f", back: "b", beat: 0 }, "1", now);

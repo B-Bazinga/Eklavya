@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { startStandin, type Standin, type StandinOptions } from "../../../tools/standin/server.ts";
-import { BulbulVoice, Conductor, Ears, DOODLE_NAMES, LANGUAGES, Tutor, doodleOf, languageOf, readSkill, saidPart, type Mark, type Phase, type Source, type TutorOptions } from "../src";
+import { BulbulVoice, Conductor, Ears, DOODLE_NAMES, LANGUAGES, READING, Tutor, doodleOf, languageOf, readSkill, saidPart, type Mark, type Phase, type Source, type TutorOptions } from "../src";
 
 const wantsJson = (b: { messages?: { content: string }[] }, name = "") => new RegExp(`one JSON object "${name}`).test(String(b.messages?.[0]?.content));
 
@@ -219,6 +219,7 @@ test("typed text shows its language", () => {
   expect(languageOf("ஒளி என்றால் என்ன?")).toBe("ta-IN");
   expect(languageOf("DNA replication ਕੀ ਹੈ?")).toBe("pa-IN");
   expect(Object.keys(LANGUAGES)).toHaveLength(11);
+  expect(Object.keys(READING)).toHaveLength(23);
 });
 
 test("every skill file can be read", () => {

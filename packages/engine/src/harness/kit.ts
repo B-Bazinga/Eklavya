@@ -1,6 +1,6 @@
 import { askJson, streamChat, writerFor, type Message, type Usage } from "../sarvam/chat";
 import type { NoteStyle } from "../chalk/types";
-import { LANGUAGES, fits, languageOf, type Language } from "../sarvam/languages";
+import { LANGUAGES, fits, languageOf, type Language, type Reading } from "../sarvam/languages";
 import { DOODLE_NAMES } from "../board/doodles";
 import { decide, type Question } from "../sarvam/decide";
 import { SarvamError, pause, post, type Route } from "../sarvam/route";
@@ -227,7 +227,7 @@ export function partsOfPodcast(lines: { who: "A" | "B"; at: number }[], seconds:
 const TOGETHER = 1500;
 
 /** Translates short texts with Sarvam Translate, keeping formulas as they are. */
-export async function translate(route: Route, texts: string[], from: Language, to: Language, signal: AbortSignal): Promise<string[]> {
+export async function translate(route: Route, texts: string[], from: Reading, to: Reading, signal: AbortSignal): Promise<string[]> {
   if (from === to) return texts;
   const ask = async (input: string): Promise<string> => {
     for (let n = 0; ; n++) {
@@ -263,21 +263,24 @@ export async function translate(route: Route, texts: string[], from: Language, t
     if (load.length && (safe.includes("\n") || load[0]!.safe.includes("\n") || load.reduce((n, x) => n + x.safe.length + 1, safe.length) > TOGETHER)) loads.push([{ i, safe }]);
     else load.push({ i, safe });
   });
-  let next = 0;
-  await Promise.all(Array.from({ length: 3 }, async () => {
-    for (let load = loads[next++]; load; load = loads[next++]) {
-      if (!load.length) continue;
-      if (load.length === 1) { await one(load[0]!.i, load[0]!.safe); continue; }
-      const lines = (await ask(load.map((x) => x.safe).join("\n")) ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-      // Should lines have run together, nobody knows any more whose they are.
-      const known = lines.length === load.length;
-      for (const [k, x] of load.entries()) { if (known && good(lines[k], x.safe)) out[x.i] = back(lines[k]!); else await one(x.i, x.safe); }
+  const carry = async (load: { i: number; safe: string }[]): Promise<void> => {
+    if (!load.length) return;
+    if (load.length === 1) return one(load[0]!.i, load[0]!.safe);
+    const lines = (await ask(load.map((x) => x.safe).join("\n")) ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+    // Should lines have run together, nobody knows any more whose they are. Half as many at once are less likely to.
+    if (lines.length !== load.length) {
+      const half = load.length >> 1;
+      await carry(load.slice(0, half));
+      return carry(load.slice(half));
     }
-  }));
+    for (const [k, x] of load.entries()) { if (good(lines[k], x.safe)) out[x.i] = back(lines[k]!); else await one(x.i, x.safe); }
+  };
+  let next = 0;
+  await Promise.all(Array.from({ length: 3 }, async () => { for (let load = loads[next++]; load; load = loads[next++]) await carry(load); }));
   return out;
 }
 
-export async function translateNotes(route: Route, n: Notes, from: Language, to: Language, signal: AbortSignal): Promise<Notes> {
+export async function translateNotes(route: Route, n: Notes, from: Reading, to: Reading, signal: AbortSignal): Promise<Notes> {
   const lines = n.sections.map((s) => s.detail?.split("\n") ?? []);
   // Signs of Markdown, formulas and code stay as they are. Of a table every cell is a text.
   const plain = (l: string[]) => { let code = false; return l.map((x) => { if (/^\s*```/.test(x)) { code = !code; return null; } return code || /^\s*(\$\$|\|?[\s:|-]*$)/.test(x) ? null : x; }); };
@@ -295,7 +298,7 @@ export async function translateNotes(route: Route, n: Notes, from: Language, to:
   };
 }
 
-export async function translateCards(route: Route, cards: CardText[], from: Language, to: Language, signal: AbortSignal): Promise<CardText[]> {
+export async function translateCards(route: Route, cards: CardText[], from: Reading, to: Reading, signal: AbortSignal): Promise<CardText[]> {
   const t = await translate(route, cards.flatMap((c) => [c.front, c.back]), from, to, signal);
   return cards.map((c, i) => {
     const [front, back] = [t[i * 2]!, t[i * 2 + 1]!];

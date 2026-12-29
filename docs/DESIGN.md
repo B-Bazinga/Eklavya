@@ -36,7 +36,7 @@ Two grounds, one set of pens.
 | `sindoor` | `#C2412D` | `#F08A75` | Warnings, common mistakes, what comes out |
 | `jamun` | `#6B3FA0` | `#B99AE6` | A second group |
 
-Buttons are ink, not coloured. Colour in the interface only ever comes from the orb. All pens have at least 4.5:1 contrast on their ground. Colour is never the only sign: right and wrong also differ in icon and word.
+Buttons are ink, not coloured. Colour in the interface only ever comes from the orb. On the website one button is peacock blue: the download. All pens have at least 4.5:1 contrast on their ground. Colour is never the only sign: right and wrong also differ in icon and word.
 
 ## The logo
 
@@ -133,12 +133,12 @@ Short, warm, no exclamation marks. The teacher is "the teacher", never "AI assis
 
 One idea: show the teacher at work, once and properly.
 
-1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL, one dot for each point of the screen). Only the peacock has colour, and the leaves move a little. Nothing follows the pointer. The landscape runs on behind the headline and fades only around the small line below it. All of it begins on one line, the T of the headline included.
+1. **Teach yourself anything**, in front of a banyan and a peacock. The painting is printed live in dots of ink (an ordered dither, in WebGL, one dot for each point of the screen). The scene is printed in a soft grey green, never in black: the words come first, then the bird. Only the peacock has colour, and the leaves move a little. Nothing follows the pointer. The landscape runs on behind the headline and fades only around the small line below it. All of it begins on one line, the T of the headline included.
 2. **A teacher that draws while it talks**: the application itself in a window, running in a loop with a pointer of its own: ask, interrupt, bring your page, keep it. In the second the visitor can interrupt too.
 3. **No question is too small to ask**: under the pointer the letters run through all eleven scripts and settle in the next language.
 4. **What you learn stays with you**: cards, quiz, podcast and notes, each the real part of the app and ready to try.
 5. **Questions**, answered in a line or two.
-6. **The land**: every page ends in a sky with the links in it, and a banyan below. The sun turns the whole page to night when it is pressed, the moon turns it back.
+6. **The end**: every page ends on a sheet of deep blue: the question and the download on the left, the links on the right, then the name across the whole width, half below the edge, thinning out into dots. No picture there, so it can rest.
 
 The artwork is nature in ink, in the manner of old natural history plates: birds, trees, water, no people in the main scenes.
 

@@ -35,6 +35,7 @@ export function Kept() {
   const [again, setAgain] = useState(0);
   const questions = useMemo(() => [sky.kit.quiz![0]!, feather.kit.quiz![1]!, sky.kit.quiz![1]!, curd.kit.quiz![0]!, feather.kit.quiz![3]!], [sky, feather, curd]);
   const [asked, setAsked] = useState(0);
+  const [answered, setAnswered] = useState(false);
   const [quiz, quizSeen] = useSeen<HTMLElement>();
   const [started, setStarted] = useState(false);
   /** The clock begins when somebody reaches for the quiz, not when it is scrolled past. */
@@ -49,7 +50,7 @@ export function Kept() {
         )} /></div>
       </Panel>
       <Panel box={quiz} name="Quiz" about="Against the clock if you like, and every wrong answer is explained." className="border-[1.5px] border-line bg-raised lg:col-span-7">
-        <div onPointerMove={touch} onPointerDown={touch} onFocus={touch} className="min-h-[40rem] px-9 pt-9 pb-9 max-sm:min-h-[44rem] max-sm:px-6">{started && <Question key={asked} item={questions[asked % questions.length]!} seed={asked + 3} timed waits={!touched} onDone={() => {}} last={false} onNext={() => setAsked(asked + 1)} />}</div>
+        <div onPointerMove={touch} onPointerDown={touch} onFocus={touch} className="relative min-h-[40rem] flex-1 px-9 pt-9 pb-9 max-sm:min-h-[44rem] max-sm:px-6">{started && <Question key={asked} item={questions[asked % questions.length]!} seed={asked + 3} timed waits={!touched} onDone={() => setAnswered(true)} last={false} onNext={() => { setAnswered(false); setAsked(asked + 1); }} />}{!answered && <p className="absolute inset-x-9 bottom-9 rounded-2xl bg-line/40 px-6 py-5 text-[17px] leading-[1.5] text-ink-2 max-sm:inset-x-6 max-sm:bottom-6">Choose one. If it is wrong, the reason appears here, and why the right one is right.</p>}</div>
       </Panel>
       <Listen lesson={sky} />
       <Panel name="Notes" about="Ready when the lesson ends, with its drawings." className="border-[1.5px] border-line bg-raised lg:col-span-5">

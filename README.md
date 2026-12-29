@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml"><img src="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml/badge.svg" alt="Checks"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.10.0-B07A1E" alt="Version 0.10.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.10.1-B07A1E" alt="Version 0.10.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2F7D4F" alt="MIT licence"></a>
 </p>
 

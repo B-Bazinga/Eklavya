@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1, 29 December 2026
+
+- **A new logo**: the letter ए, drawn by a peacock.
+- **Long notes can be translated again**: many sentences travel in one request, and when the minute is used up, the app waits for the next one instead of giving up.
+
 ## 0.10.0, 27 December 2026
 
 - **It writes while it talks**: names, numbers and important facts go on the board as they are said, so you can read along.

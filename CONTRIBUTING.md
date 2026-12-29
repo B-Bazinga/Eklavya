@@ -20,12 +20,11 @@ pnpm install
 pnpm dev
 ```
 
-Open the address it prints with `/learn` behind it, and add your key in the settings. Or copy `.env.example` to `.env` and put it there. Never commit it.
+The address it prints shows the website. The app itself is at `/learn` there, for development only: the published website has no lessons in it. Add your key in its settings, or copy `.env.example` to `.env` and put it there. Never commit it.
 
 | Command | What you get |
 |---|---|
-| `pnpm check` | Types, tests and the built website |
-| `node tools/site.ts` | The built website with its gateway. Without a key, a stand-in teaches, so you can work for free |
+| `pnpm check` | Types, tests, and both builds: the website and the page of the app |
 | `pnpm desktop` | The Windows app |
 | `pnpm installer` | The Windows installer |
 | `pnpm check:desktop` | The tests of the Windows app |

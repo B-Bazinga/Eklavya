@@ -44,7 +44,7 @@ Reference points: NotebookLM has excellent secondary material but no teacher at 
 | R8 | 11 languages, changeable in the middle of a lesson | Next sentence is in the new language; notes can be translated |
 | R9 | Study kit: notes, flashcards with spaced repetition, two-voice podcast, quiz | Made from the lesson and sources; can be exported |
 | R10 | Library: lessons are stored on the device and can be replayed with board and voice | Works after restart; replay costs no API calls |
-| R11 | Windows desktop app and a website, from one codebase | Installer and public link both do R1 to R10 |
+| R11 | Windows desktop app, and a website that shows it, from one codebase | The installer does R1 to R10; the website shows it and leads to the download |
 | R12 | Landing page and docs | Explain the product by showing it, on any screen size |
 | R13 | First page with a library: every lesson and everything made from it, each reachable directly | Notes, cards, quiz, podcast and drawings open with one click; search finds words that were said |
 | R14 | Real pictures on the board, and the student's own | A fitting free picture appears with its maker, or a drawing if there is none |
@@ -100,14 +100,14 @@ A product that turns out not to help the student is removed, points or not.
 
 ## 8. Privacy
 
-Lessons, uploads and keys stay on the device. Audio, text and uploaded documents go to Sarvam to be processed; search queries go to the search service, and words for pictures to Wikipedia and Wikimedia Commons. No accounts and no analytics. The website's free demo passes through our own server, which adds the key and does not store content.
+Lessons, uploads and keys stay on the device. Audio, text and uploaded documents go to Sarvam to be processed; search queries go to the search service, and words for pictures to Wikipedia and Wikimedia Commons. No accounts and no analytics. There is no server of ours in between: the website only shows pages.
 
 ## 9. Risks
 
 | Risk | Answer |
 |---|---|
 | Model writes board commands that make no sense | Small vocabulary, grid positions instead of pixels, a repair step for every command, bad ones dropped without stopping the voice |
-| Free demo drains the credits | Limits per visitor and per day; a recorded lesson that costs nothing always works |
+| Robots flood or copy the website | Still pages without functions, a firewall that checks visitors, limits per address |
 | The teacher hears itself through the speakers | Echo cancellation, plus a decision step before an interruption counts |
 | Wrong facts said confidently | Sources for lessons on specifics, teacher says when it is unsure |
 | Four days | Every stage in [PLAN.md](PLAN.md) ends in something that works by itself |

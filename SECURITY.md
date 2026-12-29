@@ -10,13 +10,13 @@ Only the newest version gets fixes.
 
 ## What matters most
 
-- **Your key.** Any way for a key to reach a page, a log, an error, an exported file or anyone but Sarvam. In the Windows app the page never sees the key.
-- **The free demo.** A way through [`gateway.ts`](api/gateway.ts) to its key, to calls that are not on its list, or past the daily allowance.
+- **Your key.** Any way for a key to reach a page, a log, an error, an exported file or anyone but Sarvam. The page of the app never sees it, only the Rust part does.
+- **The website.** It only shows pages: no lessons, no accounts, no forms, no server code, no keys. Anything that changes that is a problem.
 - **What comes from outside.** A web page, picture, book or model answer that makes Eklavya run code or do something the student did not ask for.
 - **Your lessons.** Any way for a website or another person to read what is stored on your device.
 
 ## What Eklavya does not promise
 
 - What you say, write and upload goes to Sarvam to be processed. Eklavya cannot take it back.
-- On the website, your own key is kept in your browser. On a computer you share, use the Windows app or remove the key afterwards.
+- On a computer you share, anybody who uses your Windows account can learn with your key. Remove it afterwards.
 - A model can teach something wrong. That is a problem worth reporting, but in a normal issue.

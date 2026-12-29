@@ -127,7 +127,7 @@ Short, warm, no exclamation marks. The teacher is "the teacher", never "AI assis
 |---|---|
 | Generating flashcards... | Writing your cards |
 | Error: permission denied | I can't hear you. Allow the microphone, or type instead. |
-| Insufficient credits | The free lessons for today are used up. Add your own key to go on. |
+| Insufficient credits | The Sarvam credit is used up. Add credit, then ask again. |
 
 ## 10. Landing page
 

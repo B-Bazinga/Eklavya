@@ -22,13 +22,13 @@ export const PAGES: Page[] = [
     slug: "", title: "Getting started", group: "Start", intro: "Your first lesson takes one question. You don't need an account.",
     parts: [
       { title: "Your first lesson", blocks: [
-        steps("Open [Eklavya](/learn).", "Write what you want to understand. Or press the microphone in the field and say it, and it is written for you.", "Listen and watch. The teacher talks and draws at the same time.", "Interrupt whenever something is unclear. That is what it is for."),
+        steps(`[Download Eklavya](${RELEASES}/download/Eklavya-Setup.exe) and open the file. It is a small app for Windows.`, "Paste your key when it asks for one. The next part says where to get it.", "Write what you want to understand. Or press the microphone in the field and say it, and it is written for you.", "Listen and watch. The teacher talks and draws at the same time.", "Interrupt whenever something is unclear. That is what it is for."),
         image("home", "The first page: ask here, scroll down for your library."),
       ] },
       { title: "Your own key", blocks: [
         p("To learn, you need a key of your own from [Sarvam](https://indus.sarvam.ai), the company in Bengaluru whose models do the hearing, thinking and speaking. A new account there comes with some free credit."),
         steps("Make an account at Sarvam and copy your key.", "Open **Settings** at the top right of Eklavya, then **Sarvam key**.", "Paste the key and press **Save**."),
-        note("The key stays in your browser. In the Windows app, Windows keeps it encrypted."),
+        note("Windows keeps the key encrypted on your computer."),
       ] },
       { title: "Look around first", blocks: [p("If your library is still empty, press **Put three example lessons there**. You can open their boards, notes, cards and quizzes without a key.")] },
     ],
@@ -37,9 +37,9 @@ export const PAGES: Page[] = [
     slug: "talking", title: "Talk and interrupt", group: "Learn", intro: "You can speak, type, or do both in the same lesson.",
     parts: [
       { title: "Ways to ask", blocks: [
-        table(["The microphone in the field", "Writes down what you say, in any of the languages. You can correct it before you send it."], ["Press the feather or **Talk**", "The microphone stays on, and you can talk at any time."], ["Ctrl + M or tap space", "The same, from the keyboard. Ctrl + M also works while you type."], ["Hold space", "You are heard only while you hold the key."], ["Ctrl + Shift + E", "In the Windows app: brings the teacher up from any other program, listening."], ["Just type", "The text field opens with your first letter."]),
+        table(["The microphone in the field", "Writes down what you say, in any of the languages. You can correct it before you send it."], ["Press the feather or **Talk**", "The microphone stays on, and you can talk at any time."], ["Ctrl + M or tap space", "The same, from the keyboard. Ctrl + M also works while you type."], ["Hold space", "You are heard only while you hold the key."], ["Ctrl + Shift + E", "Brings the teacher up from any other program, listening."], ["Just type", "The text field opens with your first letter."]),
         p("While you speak, the feather grows and moves with your voice, so you can see that you are heard."),
-        p("The first time, your browser asks whether Eklavya may use the microphone."),
+        p("The first time, Windows may ask whether Eklavya may use the microphone."),
       ] },
       { title: "How a lesson begins", blocks: [
         p("Not with a lecture. You get the heart of the matter in a few sentences, and then a question about what you need: the why, the how, or only what the exam wants. Your answer decides what comes next."),
@@ -90,7 +90,7 @@ export const PAGES: Page[] = [
       { title: "Bring it in", blocks: [
         steps("Drop the file anywhere on the page, or press the upload field.", "Write what you want from it, or just **Teach me this**, and send it. You don't have to wait.", "While the pages are being read, the teacher asks what you need it for.", "Then you get the core of it, and go on from there together."),
         p("PDFs, scans, photos of pages and text files all work."),
-        note("With your own key up to 100 pages of a file are read, in the free lessons 20. For more, bring the chapter you need."),
+        note("Up to 100 pages of a file are read. For more, bring the chapter you need."),
       ] },
       { title: "Page numbers", blocks: [p("When the teacher says something from your book, it names the page. **Sources** in the study kit lists the places.")] },
       { title: "Use it again", blocks: [p("The book stays in your library under **Documents**. Press **Learn from it** to ask something new. Put it into a subject, and every session of that subject can use it.")] },
@@ -142,7 +142,7 @@ export const PAGES: Page[] = [
         p("You find it under **Recording** in the session, and all of them under **Recordings** in the library. For an older session press **Record this class**. If you don't want recordings, turn them off in **Settings**, under **Files**."),
       ] },
       { title: "Where your files go", blocks: [
-        p("The Windows app puts everything into the folder **Eklavya** in your downloads, with a folder for every session. Choose another place in **Settings**, under **Files**. In Chrome and Edge you can choose a folder too; other browsers use their own downloads."),
+        p("Eklavya puts everything into the folder **Eklavya** in your downloads, with a folder for every session. Choose another place in **Settings**, under **Files**."),
         p("The name of a file says which session it belongs to, what it is and from when it is, for example **Why the sky is blue - Podcast (Hindi) - 2026-12-27.m4a**. The same is written inside the file, with the subject and what it is about."),
       ] },
       { title: "Download", blocks: [p("Every part has a **Download** button. The pages need neither Eklavya nor the internet, so you can also send them to a friend."), table(["Notes", "A page to read or print, or Markdown"], ["Cards", "A page on which you turn them, or a file for Anki"], ["Quiz", "A page with questions, answers and your score"], ["Podcast", "A sound file (M4A) for each language"], ["Recording", "A video (MP4)"], ["Board", "A picture, or a file for Excalidraw that you can edit"])] },
@@ -156,36 +156,34 @@ export const PAGES: Page[] = [
     ],
   },
   {
-    slug: "windows", title: "The Windows app", group: "Use it", intro: "The same teacher in a window of its own.",
+    slug: "windows", title: "The Windows app", group: "Use it", intro: "A small program that waits until you have a question.",
     parts: [
       { title: "Install it", blocks: [steps(`[Download the newest version](${RELEASES}/download/Eklavya-Setup.exe).`, "Open the file and follow it.", "Paste your Sarvam key when the settings open."), note("Windows may warn you, because the app is new and not signed. Press **More info**, then **Run anyway**, if you downloaded it here.")] },
-      { title: "What is different", blocks: [list("It needs a key of your own. There are no free lessons in the app.", "Windows keeps the key encrypted.", "Ctrl + Shift + E brings it up from any other program, listening.", "Large books can be read.", "Lessons in the app and in your browser are kept apart.")] },
+      { title: "Good to know", blocks: [list("It needs a key of your own from Sarvam.", "Windows keeps the key encrypted.", "Ctrl + Shift + E brings it up from any other program, listening.", "Your lessons stay on this computer. To move them, save them to a file in **Settings**, under **Your data**.")] },
     ],
   },
   {
     slug: "keys", title: "Keyboard", group: "Use it", intro: "You can do nearly everything without the mouse.",
-    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Ctrl + M", "Microphone on or off, also while you type"], ["Space", "The same, or talk while you hold it"], ["Ctrl + Shift + E", "Windows app: talk to the teacher from any program"], ["Delete", "Remove the chosen picture"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card, or choose in a quiz"], ["A to D", "Choose in a quiz"], ["Enter", "Next question"], ["Ctrl + .", "Show delays and cost"])] }],
+    parts: [{ title: "All keys", blocks: [table(["Any letter", "Start typing a question"], ["Ctrl + M", "Microphone on or off, also while you type"], ["Space", "The same, or talk while you hold it"], ["Ctrl + Shift + E", "Talk to the teacher from any program"], ["Delete", "Remove the chosen picture"], ["Escape", "The teacher stops. On a page of the study kit: back to the library"], ["Ctrl + V", "Put a picture on the board"], ["Ctrl + Z", "Take back a pen line"], ["1 to 4", "Answer a card, or choose in a quiz"], ["A to D", "Choose in a quiz"], ["Enter", "Next question"], ["Ctrl + .", "Show delays and cost"])] }],
   },
   {
     slug: "your-data", title: "Your data", group: "Use it", intro: "What stays with you, and what has to leave.",
     parts: [
-      { title: "What stays on your device", blocks: [p("Lessons, voices, recordings, notes, cards, books, pictures and your key. There are no accounts, no tracking and no advertising."), p("Eklavya also keeps a log of what it did, with times and prices, to find mistakes. The Windows app writes it to a file on your computer. It is sent to nobody, never holds your key, and goes with **Delete everything**.")] },
-      { title: "What is sent", blocks: [table(["To Sarvam", "What you say, type, draw and upload, so that it can be answered."], ["To Exa and Wikipedia", "Search words, when the teacher looks something up."], ["To Wikipedia and Wikimedia", "Words for a picture, when you or the teacher want one."]), p("With the free lessons, these calls go through the server of this website. It counts what you used today and does not keep what you say. The first page and these docs ask GitHub how many stars the project has.")] },
+      { title: "What stays on your device", blocks: [p("Lessons, voices, recordings, notes, cards, books, pictures and your key. There are no accounts, no tracking and no advertising."), p("Eklavya also keeps a log of what it did, with times and prices, to find mistakes. It is a file on your computer. It is sent to nobody, never holds your key, and goes with **Delete everything**.")] },
+      { title: "What is sent", blocks: [table(["To Sarvam", "What you say, type, draw and upload, so that it can be answered."], ["To Exa and Wikipedia", "Search words, when the teacher looks something up."], ["To Wikipedia and Wikimedia", "Words for a picture, when you or the teacher want one."]), p("Nothing passes through a server of ours, because there is none. This website only shows pages, and asks GitHub how many stars the project has.")] },
       { title: "What the teacher remembers", blocks: [p("Questions that were hard for you, so that they are explained with more care. You can read and remove them in **Settings**, under **Your data**. There you can also save everything except the recordings to a file, bring such a file to another computer, or delete everything on this device.")] },
-      { title: "If you clear your browser", blocks: [p("Then your lessons are gone too, because they exist only there. Export what you want to keep.")] },
     ],
   },
   {
     slug: "problems", title: "If something is wrong", group: "Help", intro: "The usual problems and what helps.",
     parts: [
-      { title: "It does not hear me", blocks: [p("Allow the microphone for this page. In most browsers the switch is behind the symbol to the left of the address. Then press the feather again. Until it works, you can type.")] },
+      { title: "It does not hear me", blocks: [p("Look in the Windows settings, under **Privacy & security**, **Microphone**, whether desktop apps may use it. Then press the feather again. Until it works, you can type.")] },
       { title: "It hears itself", blocks: [p("Use headphones, or hold space while you talk.")] },
-      { title: "There is no sound", blocks: [p("Look whether the tab is muted. If the voice service does not answer, the lesson goes on in writing.")] },
-      { title: "There are no free lessons right now", blocks: [p("The website can only sometimes offer them. With [your own key](/docs) you can go on at once.")] },
+      { title: "There is no sound", blocks: [p("Look whether Eklavya is muted in the volume mixer of Windows. If the voice service does not answer, the lesson goes on in writing.")] },
       { title: "My credit runs out", blocks: [p("**Settings**, **Usage** shows what every day cost and for what. Sarvam does not tell apps how much credit is left, so write it there once. From then on you see at the top how many percent are left, and you are warned below ₹10.")] },
       { title: "The key is not accepted", blocks: [p("Copy it again, without spaces. If it still fails, look at Sarvam whether the key is active and has credit.")] },
       { title: "Something in the lesson is wrong", blocks: [p("Say so: \"Are you sure?\" The teacher checks and corrects itself. Models make mistakes, so compare important things with your book.")] },
-      { title: "Something else", blocks: [p(`[Tell us what happened](${ISSUES}). Say what you did, what you expected, and which browser you use.`)] },
+      { title: "Something else", blocks: [p(`[Tell us what happened](${ISSUES}). Say what you did, what you expected, and which version you use.`)] },
     ],
   },
   {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1, 2 January 2027
+
+- **Nothing made up from long documents**: the teacher now has the text of every chapter in front of it, so names, years and numbers are the ones that stand there, with the right page.
+- A question that you ask right after the opening is answered from your document, and aloud.
+- **A podcast is finished** even when the voice gets stuck in one sentence.
+- Small logos in a document are no longer shown as figures.
+
 ## 0.11.0, 2 January 2027
 
 - **It teaches by what you bring.** A spreadsheet becomes an analysis, a paper is taught from its own figures and words, slides become the talk that belongs to them, and code is explained from its real lines.

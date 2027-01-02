@@ -77,7 +77,7 @@ State on 26 December: everything is built. The parts that need a real key have o
 |---|---|---|---|
 | 33 | Birds that talk to each other, a drawing beside the questions, the demo higher up | Holds at every width | Done |
 | 34 | Critical audit of requests, sound and painting | Every finding has a fix or a reason | Done, against the stand-in |
-| 35 | Windows app in Rust | A lesson, an upload and the key work in the real window | Done, the installer itself not yet run |
+| 35 | Windows app in Rust | A lesson, an upload and the key work in the real window | Done |
 
 ## Audit of the whole design, 27 December
 

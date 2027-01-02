@@ -1,6 +1,6 @@
 [package]
 name = "eklavya"
-version = "0.10.2"
+version = "0.10.3"
 description = "A teacher that talks, draws and listens"
 edition = "2024"
 license = "MIT"
@@ -18,7 +18,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["sync", "time", "macros"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 # Windows' own TLS: nothing to build, and its certificates.
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "http2", "stream", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "http2", "stream", "system-proxy", "gzip"] }
 tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
 percent-encoding = "2"
 # The window of Windows in which a folder is chosen.

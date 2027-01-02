@@ -13,6 +13,7 @@ use tauri::{
     State,
     ipc::{Channel, InvokeBody, InvokeResponseBody, Request},
 };
+use reqwest::header::{ACCEPT_ENCODING, HeaderMap};
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::{self, Message, client::IntoClientRequest, http::HeaderValue};
 
@@ -47,7 +48,11 @@ pub struct Wire {
 impl Wire {
     pub fn new(key: String) -> Self {
         // One client for all calls: its connection stays open, so only the first call pays for it.
+        // Answers are wanted as they are, so that words arrive one by one. Document AI packs its answer if that is not
+        // said, and if something comes packed all the same, the client unpacks it.
+        let plain = HeaderMap::from_iter([(ACCEPT_ENCODING, HeaderValue::from_static("identity"))]);
         let http = reqwest::Client::builder()
+            .default_headers(plain)
             .connect_timeout(Duration::from_secs(8))
             .pool_idle_timeout(Duration::from_secs(300))
             .tcp_nodelay(true)

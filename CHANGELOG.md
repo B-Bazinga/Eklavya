@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.3, 2 January 2027
+
+- **Bring any document**: Word, Excel, PowerPoint, OpenDocument, EPUB, web pages, notebooks, Markdown, CSV and every other kind of text, next to PDFs and photos. They are opened on your own computer, at once and without using credit.
+- Learning from your own documents works again. Sarvam had begun to send the text of a document compressed, and the app could not read that.
+
 ## 0.10.2, 29 December 2026
 
 - **The app tells you when there is a new version**: a button at the top downloads it. Your lessons and settings stay.

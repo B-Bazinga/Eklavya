@@ -179,7 +179,7 @@ export class StudyKit {
   private job(lesson: Lesson, after = -1) {
     const { cost } = this.room;
     const told: Told[] = lesson.beats.filter((b) => b.say && b.id > after).map((b) => {
-      const board = b.marks.map(textOf).filter(Boolean).join("; ");
+      const board = b.marks.map((m) => (m.kind === "chart" && m.form !== "dots" ? `${m.text}: ${m.data.map((d) => `${d.label} ${d.value}${m.unit}`).join(", ")}` : m.kind === "fact" || m.kind === "term" ? `${m.text}: ${m.means}` : textOf(m))).filter(Boolean).join("; ");
       return { beat: b.id, by: b.by, text: b.say, ...(board && { board }) };
     });
     return { style: settings.board.notes, route: settings.route(), title: lesson.title, language: lesson.kit.language, told, signal: this.abort.signal, onUsage: (u: Usage) => cost?.usage("sarvam-105b-conversations", u) };

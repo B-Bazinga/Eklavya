@@ -44,7 +44,7 @@ export async function takeNotes(route: Route, o: { lesson: string; spoken: Spoke
     messages: [
       {
         role: "system",
-        content: `A teacher talks in front of a board. You stand at the board and write down what matters while it is said, the way a very good student takes notes: whoever only reads the board later knows the important facts. You get the numbered sentences. Those with * have nothing on the board yet.
+        content: `A teacher talks in front of a board. You stand at the board and write down what matters while it is said, the way a very good student takes notes: whoever only reads the board later knows the important facts. You get the numbered sentences. Those with * have nothing on the board yet. Write numbers as digits with their signs, like "₹13.9 lakh", "42 m" and "49%", although the spoken lines spell them out.
 For each * sentence that carries a fact, a name, a number, a reason, a condition or an example, give one note. Skip small talk, questions, transitions, repetitions and whatever stands on the board already. Usually about two of three * sentences deserve a note, and never leave three * sentences in a row without one unless they say nothing.
 n: the number of the sentence.
 kind:

@@ -1,3 +1,4 @@
+import type { Book } from "../harness/book";
 import { mend } from "./mermaid";
 import { PENS, SHAPES, type Cell, type Line, type Mark, type Pen, type Shape, type Trouble } from "./types";
 
@@ -98,8 +99,10 @@ function distance(a: string, b: string): number {
 }
 
 /** 60000000 is hard to read from far away, 60 million is not. A year stays as it is. */
-const short = (s: string) => s.replace(/\d{5,}|\d{1,3}(?:,\d{2,3}){2,}/g, (d) => {
+const short = (s: string) => s.replace(/(₹\s*)?(\d{5,}|\d{1,3}(?:,\d{2,3}){2,})(?:\.\d+)?/g, (_, rupee: string | undefined, d: string) => {
   const n = Number(d.replace(/,/g, ""));
+  // Money is counted in lakh and crore in India.
+  if (rupee) return `${rupee}${n >= 1e7 ? `${+(n / 1e7).toFixed(2)} crore` : n >= 1e5 ? `${+(n / 1e5).toFixed(2)} lakh` : n.toLocaleString("en-IN")}`;
   return n >= 1e6 && n < 1e12 ? (n >= 1e9 ? `${+(n / 1e9).toFixed(2)} billion` : `${+(n / 1e6).toFixed(2)} million`) : n.toLocaleString("en-IN");
 });
 
@@ -109,7 +112,7 @@ const icon = (words: string[]) => {
   return found ? { icon: found.toLowerCase() } : {};
 };
 
-const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
+export const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
 
 /**
  * Reads chalk script while it is being written. Feed it any pieces of text;
@@ -140,6 +143,8 @@ export class ChalkReader {
     const rest = this.buffer;
     this.buffer = "";
     const out = this.line(rest);
+    if (this.counted?.waits) out.push(...this.line("@end"));
+    this.counted = null;
     return this.code ? [...out, ...this.closeCode()] : out;
   }
 
@@ -147,6 +152,7 @@ export class ChalkReader {
   discard() {
     this.buffer = "";
     this.code = null;
+    this.counted = null;
   }
 
   /** Everything on the board, for telling the teacher what it can point at. */
@@ -172,9 +178,18 @@ export class ChalkReader {
     }
   }
 
+  /** What the student brought. Figures, quotations and counted numbers come from it. */
+  book: Book | null = null;
+  /** A table was begun without the names of its columns. */
+  private headless = false;
+  /** The line before belonged to a table. */
+  private inTable = false;
   private ready: Mark[] = [];
   /** Drawings that were made beforehand. The line "@ready" puts them on the board. */
   prepare(marks: Mark[]) { this.ready = marks; }
+
+  /** The line before drew from a table. Models like to write rows below it, which nobody should hear, and whose numbers are not counted. */
+  private counted: { title: string; waits: boolean } | null = null;
 
   /** The line before asked for a picture. */
   private described = false;
@@ -190,17 +205,36 @@ export class ChalkReader {
       return last ? this.closeCode() : [];
     }
     const text = raw.trim();
+    if (this.counted) {
+      const { title, waits } = this.counted;
+      if (!/^(>|@)/.test(text)) {
+        if (!text || !waits || !text.includes("|")) return [];
+        // The names of the columns stand below it, so these are the columns that are wanted.
+        this.counted = { title, waits: false };
+        const names = text.split("|").map((c) => c.trim()).filter(Boolean);
+        return this.command(`@data table "${title}" ${names.join(", ")} sort ${names.at(-1)} down top 5`).concat(this.keep());
+      }
+      this.counted = null;
+      const shown = waits ? this.command(`@data table "${title}" top 5`) : [];
+      this.counted = null;
+      return /^@\s*end\b/.test(text) ? shown : [...shown, ...this.line(raw)];
+    }
     if (!text || /^```/.test(text)) return [];
+    if (/^[>@]/.test(text)) this.inTable = /^@\s*(table|row)\b/.test(text);
     if (/^@\s*(panel|diagram|table)\b/.test(text)) this.growing = false;
     const described = this.described;
     if (text.startsWith(">")) { this.described = false; return described && /^>\s*an?\b.*\blabel+ed\b/i.test(text) ? [] : this.say(text.slice(1)); }
     this.described = /^@\s*(figure|sketch|picture)\b/.test(text);
     if (text.startsWith("@")) return this.command(text);
+    // Rows of a table without their sign. Nobody reads a table aloud.
+    if (this.inTable && text.includes("|")) return /^[\s|:-]+$/.test(text) ? [] : this.command(`@row ${text.replace(/^\||\|$/g, "")}`);
     // What a model writes on the line below a picture says what it should look like. Nobody says that aloud.
     if (described) return [];
     // Models sometimes forget the ">". Plain words are meant to be spoken.
     return /[\p{L}\p{N}]/u.test(text) ? this.say(text) : [];
   }
+
+  private keep(): Line[] { this.counted = { title: "", waits: false }; return []; }
 
   /** "grid_2.plan" is for the board. Whoever says it aloud means the thing that is called so. */
   private byName(text: string): string {
@@ -235,6 +269,8 @@ export class ChalkReader {
     }
     if (chart) {
       const made = mend(lines.join("\n"));
+      const same = made && this.marks().find((m) => m.kind === "mermaid" && ((!!title && slug(m.text) === slug(title)) || (made.parts.length > 2 && made.parts.every((p) => m.parts.some((x) => slug(x.text) === slug(p.text))))));
+      if (same) { this.fix(`@mermaid ${id}`, "this diagram is on the board already"); return []; }
       return made ? this.put({ kind: "mermaid", id, text: title ?? "", source: made.source, type: made.kind, parts: made.parts, links: made.links }) : this.drop(`@mermaid ${id}`, "empty diagram");
     }
     if (title !== undefined) return this.passage(id, title, lines);
@@ -306,6 +342,14 @@ export class ChalkReader {
     const textOf = (m: Mark) => ("text" in m ? slug(m.text ?? "") : "");
     const exact = all.find((m) => m.id === name || m.id === wanted) ?? all.find((m) => textOf(m) === wanted);
     if (exact) return exact.id;
+    // A bar or a point in a chart, and a row of a table by what stands in it.
+    if (!among && wanted) for (const c of all) {
+      if (c.kind === "chart" && c.form !== "dots") {
+        const part = c.data.find((d) => slug(d.label) === wanted || `${c.id}.${slug(d.label)}` === name || slug(`${c.id} ${d.label}`) === wanted);
+        if (part) return `${c.id}.${slug(part.label)}`;
+      }
+      if (c.kind === "row" && c.cells.some((x) => slug(x) === wanted)) return c.id;
+    }
     if (!among) for (const c of all) {
       if (c.kind !== "mermaid") continue;
       const own = name.startsWith(`${c.id}.`) ? name.slice(c.id.length + 1) : name;
@@ -354,6 +398,7 @@ export class ChalkReader {
         return loose ? [{ type: "ask", text: loose }] : this.drop(line, "empty question");
       case "search":
       case "material":
+      case "calculate":
       case "recall":
         return loose ? [{ type: "tool", name, query: loose }] : this.drop(line, "empty query");
       case "panel": {
@@ -381,11 +426,46 @@ export class ChalkReader {
         if (name === "fact" && !/\p{N}/u.test(what)) return this.command(`@term "${what}" "${means}"`);
         return this.put({ kind: name, id: this.newId(texts.length > 1 ? words.find((w) => this.pen([w], "ink") === "ink" && w !== "ink") : undefined, what), text: name === "fact" ? short(what) : what, means, pen: this.pen(texts.length > 1 ? words : [], "peacock") });
       }
+      case "original": {
+        // "@original p3_1", "@original "Figure 2"": a figure as it is printed in the document.
+        const f = this.book?.figure(words[0] ?? "") ?? this.book?.figure(text) ?? this.book?.figure(rest.replace(/"[^"]*"?/g, " "));
+        if (!f) return this.drop(line, "no such figure in the document");
+        if (this.marks().some((x) => x.kind === "picture" && x.of?.figure === f.id && x.of.material === f.of)) { this.fix(line, "this figure is on the board already"); return []; }
+        const caption = texts.find((t) => t.length > 2 && !/^p\d+_\d+$/.test(t) && !/^\W*fig(ure)?\W*\d+\W*((from|on|of)\W+(the\W+)?(page|document|paper).*)?$/i.test(t)) ?? f.caption.replace(/^(fig(ure)?\.?|चित्र|आकृति)\s*[\d.]+\s*[:.\-–]?\s*/i, "");
+        return this.put({ kind: "picture", id: this.newId(undefined, f.id), query: "", text: caption.slice(0, 70) || `Page ${f.page}`, of: { material: f.of, figure: f.id, page: f.page } });
+      }
+      case "quote": {
+        const q = this.book?.quote(texts.length ? texts.reduce((a, b) => (b.length > a.length ? b : a)) : rest.replace(/\s+\d+\s*$/, ""));
+        // Words that nobody wrote are not put into anybody's mouth.
+        if (!q) return this.drop(line, "these words do not stand in the document");
+        const sentence = q.text.length > 300 ? /^.{80,300}?[.!?।](?=\s)/s.exec(q.text)?.[0] ?? `${q.text.slice(0, 280).replace(/\s\S*$/, "")} …` : q.text;
+        if (this.marks().some((x) => x.kind === "quote" && x.text === sentence)) { this.fix(line, "this is quoted already"); return []; }
+        return this.put({ kind: "quote", id: this.newId(undefined, "quote"), text: sentence, source: q.source, ...(q.page && { page: q.page }) });
+      }
+      case "data": {
+        const form = (["bar", "line", "share", "dots", "table", "fact"] as const).find((f) => f === words[0]?.toLowerCase()) ?? (/^(pie|donut)$/i.test(words[0] ?? "") ? "share" : /^(scatter|points)$/i.test(words[0] ?? "") ? "dots" : /^(rows)$/i.test(words[0] ?? "") ? "table" : /^(number)$/i.test(words[0] ?? "") ? "fact" : /^(charts?|graph|plot|column|columns|bars)$/i.test(words[0] ?? "") ? (/\bby\s+("?date|day|month|quarter|year)/i.test(rest) ? "line" : "bar") : null);
+        if (!form) return this.drop(line, "data without a form");
+        const ask = rest.replace(/^\s*\S+\s*/, "");
+        // An id may stand before the title, as in a chart.
+        const at = /^(?:[a-z]\w*\s+)?["“]([^"”]*)["”]\s*(.*)$/i.exec(ask);
+        this.counted = { title: at?.[1]?.trim() ?? "", waits: false };
+        if (form === "table" && this.book?.sheets.length && !(at ? at[2]! : ask).trim()) { this.counted.waits = true; return []; }
+        const made = this.book?.draw(form, at?.[1]?.trim() ?? "", at ? at[2]! : ask) ?? "there is no table";
+        if (typeof made === "string") return this.drop(line, made);
+        if (made.kind === "fact") return this.put({ kind: "fact", id: this.newId(undefined, made.means), text: made.value, means: made.means, pen: "peacock" });
+        if (made.kind === "chart") return this.put({ ...made, id: this.newId(undefined, made.text) });
+        const id = this.newId(undefined, "rows");
+        this.last.table = id;
+        return [...this.put({ kind: "table", id, head: made.head }), ...made.rows.flatMap((cells) => this.put({ kind: "row", id: this.newId(undefined, `${id}_row`), table: id, cells }))];
+      }
       case "ready": {
         const marks = this.ready;
         this.ready = [];
         return marks.flatMap((m) => {
-          if (this.known.has(m.id)) return [];
+          // Something else may have taken its name meanwhile.
+          const same = this.marks().find((x) => x.id === m.id);
+          if (same?.kind === m.kind) return [];
+          if (this.known.has(m.id) && m.kind !== "row") m = { ...m, id: this.newId(undefined, m.id) };
           if (m.kind === "table") this.last.table = m.id;
           return this.put(m);
         });
@@ -420,13 +500,18 @@ export class ChalkReader {
       case "divider":
         return this.put({ kind: "divider", id: this.newId(undefined, `divider${++this.count}`) });
       case "table": {
-        const head = texts.length > 1 ? texts : loose.split("|").map((s) => s.trim()).filter(Boolean);
+        // A name may stand before the columns, or alone: then the first row has the names of the columns.
+        const after = texts.length === 1 ? rest.slice(rest.search(/["“][^"”]*["”]/)).replace(/^["“][^"”]*["”]/, "") : "";
+        const head = texts.length > 1 ? texts : (after.includes("|") ? after : loose).split("|").map((s) => s.trim()).filter(Boolean);
+        this.headless = head.length === 1;
+        if (this.headless) return [];
         if (!head.length) return this.drop(line, "table without columns");
         const id = this.newId(texts.length ? words[0] : undefined, "table");
         this.last.table = id;
         return this.put({ kind: "table", id, head: head.slice(0, 5) });
       }
       case "row": {
+        if (this.headless) { this.headless = false; return this.command(`@table ${texts.length > 1 ? texts.map((t) => `"${t}"`).join(" ") : loose}`); }
         const table = this.last.table;
         const mark = table ? this.known.get(table) : undefined;
         if (mark?.kind !== "table") return this.drop(line, "row without a table");

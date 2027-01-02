@@ -51,7 +51,7 @@ export function FileCard({ reading, material, onDrop, onTeach }: { reading: Room
             <span className="block text-[15px] leading-[1.4] text-ink-2">{part === null ? "Opening it" : `Reading page ${Math.min(reading.all, reading.done + 1)} of ${reading.all}`}. You can ask already.</span>
             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-line"><span className={`block h-full rounded-full bg-peacock transition-[width] duration-500 ${part === null ? "w-1/5 animate-pulse" : ""}`} style={part === null ? undefined : { width: `${Math.max(6, part * 100)}%` }} /></span>
           </>
-        ) : <span className="flex items-center gap-1.5 text-[15px] leading-[1.4] text-ink-2"><span className="text-leaf"><Icon icon={CheckmarkCircle02Icon} size={17} /></span>{material!.pages} {material!.pages === 1 ? "page" : "pages"} read</span>}
+        ) : <span className="flex items-center gap-1.5 text-[15px] leading-[1.4] text-ink-2"><span className="text-leaf"><Icon icon={CheckmarkCircle02Icon} size={17} /></span>{material!.holds} read</span>}
       </span>
       {onTeach && <button type="button" className={`${strong} shrink-0`} onClick={onTeach}>Teach me this</button>}
       <IconButton icon={Cancel01Icon} label="Remove the file" onClick={onDrop} />

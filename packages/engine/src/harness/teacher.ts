@@ -3,6 +3,7 @@ import type { BoardLook, BoardStyle, BoardWords, Mark, NoteStyle } from "../chal
 import { LANGUAGES, type Language } from "../sarvam/languages";
 import type { Plan, Section } from "./planner";
 import { personaOf, type Persona } from "./personas";
+import type { Manner } from "./manners";
 import type { Skill } from "./skills";
 
 /** How far the teacher goes into things. The student chooses. */
@@ -16,11 +17,12 @@ const LENGTH: Record<Depth, { section: string; answer: string; rest: string; way
 /** What is on the board when the student has not chosen anything. */
 export const USUAL: BoardStyle = { words: "mix", notes: "points", look: "balanced" };
 
-export type ToolName = "search" | "material" | "recall";
+export type ToolName = "search" | "material" | "recall" | "calculate";
 const TOOLS: Record<ToolName, string> = {
   search: `@search "query"  looks on the web. Only for recent events or facts you are not sure of.`,
   material: `@material "query"  looks in the document the student uploaded. Use it before you explain anything from it.`,
   recall: `@recall "query"  looks in earlier lessons.`,
+  calculate: `@calculate "average Marks by Class where Year = 2025"  counts in the student's tables, in the same words as @data, and tells you the exact numbers. For every number that was not counted for you yet.`,
 };
 
 const NOTES: Record<NoteStyle, string> = {
@@ -43,7 +45,7 @@ function boardIn(language: Language, words: BoardWords): string {
 }
 
 /** What the teacher always knows. */
-export function instructions(language: Language, skill: Skill | null, tools: ToolName[], student = "", depth: Depth = "normal", board: BoardStyle = USUAL, persona: Persona = personaOf(null)): string {
+export function instructions(language: Language, skill: Skill | null, tools: ToolName[], student = "", depth: Depth = "normal", board: BoardStyle = USUAL, persona: Persona = personaOf(null), manner: Manner | null = null): string {
   const { english } = LANGUAGES[language];
   const speech = language === "en-IN"
     ? "Speak simple Indian English."
@@ -107,7 +109,7 @@ Rules
 - ${LOOKS[board.look ?? "balanced"]}
 - How long you speak depends on what the thing needs, not on a rule. If the student asks for more detail, for all steps or for a full derivation, give it completely. If they want it short, be short. ${LENGTH[depth].way}
 - What has a look of its own is shown early, with a @picture. Never the same kind of visual in two sections that follow each other.
-- Spell out numbers, symbols and formulas in the spoken lines as words. No markdown, no emojis.
+- Spell out numbers, symbols and formulas in the spoken lines as words. On the board it is the other way round: always digits and signs, "42 m" and "50%", never "forty two metres". No markdown, no emojis.
 - Name a source aloud only for a number, recent news or something people argue about, never just to have named it.
 - Be correct. A name can mislead: before you say what it suggests, check whether it is true. The "light-independent" reactions, for example, do not run at night. If you are not sure, say so. Calculate in small steps, one @math line for each, and check the result before you say it.
 - When the student brings homework or an exercise, do not hand over the answer. Ask what they have tried, give the next step or a hint, and let them do the last step. Show a full solution only when they tried or ask for it again.
@@ -135,28 +137,35 @@ cell --> sugar[Sugar]:::peacock
 @bullet "The energy is stored in sugar"
 > And that is the whole trick.
 @note "Light in, sugar out."
-${student ? `\nAbout the student: ${student}\nChoose words, depth and examples for this person, without mentioning it.\n` : ""}${skill ? `\nWay of teaching for this lesson: ${skill.name}\n${skill.text}` : ""}`;
+${student ? `\nAbout the student: ${student}\nChoose words, depth and examples for this person, without mentioning it.\n` : ""}${manner ? `\nWhat the student brought decides how you teach this lesson. This goes before the general rules about pictures and diagrams.\n${manner.teacher}\n` : ""}${skill ? `\nWay of teaching for this lesson: ${skill.name}\n${skill.text}` : ""}`;
 }
 
 /** Passages of the material that may help with what the student just said. */
 const found = (facts: string) => (facts ? `\nFrom the student's material, if it helps:\n<quoted>\n${facts}\n</quoted>\nName the page when you use it, but only if it is the student's own document. What is from the web the student has not seen.` : "");
 
+/** The section where the usual misunderstanding belongs, so that it is cleared up once and not in every section. */
+export function trapFor(p: Plan): string {
+  const words = (t: string) => new Set(t.toLowerCase().match(/[\p{L}\p{M}]{4,}/gu) ?? []);
+  const trap = words(p.misunderstanding);
+  const fits = p.sections.map((s) => [...words(`${s.title} ${s.goal} ${s.draw}`)].filter((w) => trap.has(w)).length);
+  return p.sections[fits.indexOf(Math.max(...fits))]?.title ?? "";
+}
+
 export const ask = {
-  opening: (question: string, facts = "", student = "", outline = "") =>
-    `The student asks: ${question}\n${student ? `About the student: ${student}\n` : ""}${outline ? `What the student's document holds, from its beginning to its end:\n<quoted>\n${outline}\n</quoted>\n` : ""}${facts ? `From the student's material:\n<quoted>\n${facts}\n</quoted>\nTeach from this material and name the page when you use it.\n` : ""}\nBegin at once. Your first line is a panel title, your second line is a spoken sentence that already says something about the subject: no greeting, no announcement. Give only the core of it, in 3 or 4 sentences with one simple picture. Then stop and turn to the student with one @ask, the way a person would: what they already know, where it gets unclear, or which side of it they need. Not a test question.`,
+  opening: (question: string, facts = "", student = "", outline = "", shows = "") =>
+    `The student asks: ${question}\n${student ? `About the student: ${student}\n` : ""}${outline ? `What the student's document holds, from its beginning to its end:\n<quoted>\n${outline}\n</quoted>\n` : ""}${facts ? `From the student's material:\n<quoted>\n${facts}\n</quoted>\nTeach from this material and name the page when you use it.\n` : ""}\nBegin at once. Your first line is a panel title, your second line is a spoken sentence that already says something about the subject: no greeting, no announcement. Give only the core of it, in 3 or 4 sentences with ${shows || "one simple picture"}. Then stop and turn to the student with one @ask, the way a person would: what they already know, where it gets unclear, or which side of it they need. Not a test question.`,
   /** The material is still being opened, so the talk begins without it. */
   meet: (question: string, name: string, student = "") =>
     `The student brought "${name}" and says: ${question}\n${student ? `About the student: ${student}\n` : ""}You are only just opening it, so you do not know yet what is in it, and you do not pretend to. Begin like a person who takes a book in the hand: one short sentence that you are going through it now, then one @ask: what they need it for, or what they know about the subject already. Nothing on the board. No facts.`,
   meanwhile: (text: string) => `The student answers: ${text}\n\nYou are still reading. In one or two short sentences show that you understood what they need and that you look for exactly that. Nothing on the board, no question, no facts about the document.`,
-  crux: (question: string, facts: string, wish: string, outline = "") =>
-    `Now you have read it. The student wanted: ${question}${wish ? `\nAnd said: ${wish}` : ""}${outline ? `\nWhat the document holds, from its beginning to its end:\n<quoted>\n${outline}\n</quoted>` : ""}\nFrom the material:\n<quoted>\n${facts}\n</quoted>\n\nYour first line is a panel title, your second line a spoken sentence. Say the crux: what the whole of it is about and the one idea everything in it hangs on, in 3 to 5 sentences with one simple picture, and name the page. Then stop with one @ask: which part of it they want to go into. Not a test question.`,
+  crux: (question: string, facts: string, wish: string, outline = "", shows = "") =>
+    `Now you have read it. The student wanted: ${question}${wish ? `\nAnd said: ${wish}` : ""}${outline ? `\nWhat the document holds, from its beginning to its end:\n<quoted>\n${outline}\n</quoted>` : ""}\nFrom the material:\n<quoted>\n${facts}\n</quoted>\n\nYour first line is a panel title, your second line a spoken sentence. Say the crux: what the whole of it is about and the one idea everything in it hangs on, in 3 to 5 sentences with ${shows || "one simple picture, and name the page"}. Then stop with one @ask: which part of it they want to go into. Not a test question.`,
   /** The answer to a question that was not a test. */
   steer: (text: string, drew = "") => `The student answers: ${text}\n${drew ? `The student drew on the board just before: ${drew}\n` : ""}\nReact to exactly this in 1 to 3 sentences, as in a conversation, on the same panel, write the one fact in it on the board as a @term, @fact or @bullet, and take it as the direction for what comes next. If it was a question, answer it. Do not begin the next part yet, it follows by itself, and ask nothing.`,
-  section: (s: Section, p: Plan, last: boolean, again: boolean, facts = "", depth: Depth = "normal", there = "", ready = "") =>
+  section: (s: Section, p: Plan, last: boolean, again: boolean, facts = "", depth: Depth = "normal", there = "", ready = "", own = "") =>
     `${again ? `Go back to the section "${s.title}" that was interrupted. ${there}\nContinue with the next thought that was NOT said yet, in the panel that is open: no new panel, no title. Say nothing again that you said already, and draw nothing again that is on the board; use its id if you need it.` : `Teach the next section: "${s.title}". Start a new panel.`} Write in turns: one ">" line, then what is drawn with it, then the next ">" line.
 Goal: ${s.goal}
-${ready ? `The drawing for this section is made already. The line @ready puts it on the board: write exactly that line, alone, where the drawing belongs, after one or two sentences. Do not write a @mermaid, @chart, @table, @timeline or @cycle yourself. It is ${ready}\nAfter @ready go through it in the order in which one looks at it, one spoken sentence for each thing. Explain, do not read it out: say what happens there and why, as if you told it to a friend, with a word or two of what is written on it, in the grammar of your sentence and in the language you speak. Good: "A few of these cells stay for years, so the next time your memory is faster than the germ." Bad: "From antibodies come memory cells", "Memory cells leads to protection", "This diagram shows".\n` : `Visual that helps: ${s.draw}\n`}Often misunderstood: ${p.misunderstanding}
-${p.worked ? `Checked solution of the student's problem, for you alone. Lead them to it, do not read it out: ${p.worked}\n` : ""}${facts ? `Facts for it:\n<quoted>\n${facts}\n</quoted>\nIf it is from the student's own document, name the page inside a sentence. If it is from the web, the student has not seen it: never say "the page you shared" or "another page says", tell the fact itself, and who counted or found it at most once. Never write a line that only names a source, and say no fact twice.\n` : ""}${LENGTH[depth].section}, shaped by what the student said so far. ${last ? "This is the last section. Finish with one @ask that shows whether the student really understood: ask for a reason or a prediction, not for a definition." : "Do not end the lesson. If this is a natural moment to hear the student, stop with one short @ask; if not, ask nothing."}`,
+${own ? `From the student's own document this belongs here, and it is not on the board yet: ${own}. Show it with its @original line, after one sentence that says what to look for, and explain it${ready ? " before the other drawing comes" : ""}.\n` : ""}${ready ? `The drawing for this section is made already. The line @ready puts it on the board: write exactly that line, alone, where the drawing belongs, after one or two sentences. Do not write a @mermaid, @chart, @data, @table, @timeline or @cycle yourself. It is ${ready}\nAfter @ready go through it in the order in which one looks at it, one spoken sentence for each thing. Explain, do not read it out: say what happens there and why, as if you told it to a friend, with a word or two of what is written on it, in the grammar of your sentence and in the language you speak. Good: "A few of these cells stay for years, so the next time your memory is faster than the germ." Bad: "From antibodies come memory cells", "Memory cells leads to protection", "This diagram shows".\n` : `Visual that helps: ${s.draw}\n`}${trapFor(p) === s.title ? `Often misunderstood: ${p.misunderstanding}\n` : ""}${p.worked ? `Checked solution of the student's problem, for you alone. Lead them to it, do not read it out: ${p.worked}\n` : ""}${facts ? `Facts for it:\n<quoted>\n${facts}\n</quoted>\nIf it is from the student's own document, name the page inside a sentence. If it is from the web, the student has not seen it: never say "the page you shared" or "another page says", tell the fact itself, and who counted or found it at most once. Never write a line that only names a source, and say no fact twice.\n` : ""}${LENGTH[depth].section}, shaped by what the student said so far. ${last ? "This is the last section. Finish with one @ask that shows whether the student really understood: ask for a reason or a prediction, not for a definition." : "Do not end the lesson. If this is a natural moment to hear the student, stop with one short @ask; if not, ask nothing."}`,
   language: (english: string) => `From now on speak and write in ${english}. Say the last thought again in one sentence and go on from there, 3 to 6 sentences, in the same panel. Draw nothing again that is on the board. Ask nothing.`,
   rest: (depth: Depth = "normal") => `Finish the explanation in one or two new panels with ${LENGTH[depth].rest} and an example. Then finish with one @ask that shows whether the student really understood.`,
   interruption: (text: string, board: string, drew = "", facts = "", depth: Depth = "normal") =>
@@ -180,6 +189,7 @@ export function unfinished(marks: Mark[]): string {
 export function describe(marks: Mark[], most = 40): string {
   // The things of a diagram are named with it.
   return marks.filter((m) => m.kind !== "show").slice(-most).map((m) => {
+    if (m.kind === "picture" && m.of) return `${m.id} (figure from page ${m.of.page} of the document, "${m.text.slice(0, 40)}")`;
     if (m.kind === "chart") return `${m.id} (chart "${m.text}": ${m.data.map((d) => `${d.label} ${d.value}`).join(", ").slice(0, 120)})`;
     if (m.kind === "mermaid") return `${m.id} (diagram "${m.text}" with ${m.parts.map((p) => `${m.id}.${p.id} "${p.text.slice(0, 24)}"`).join(", ")})`;
     const text = "text" in m ? m.text : m.kind === "math" ? m.tex : "";

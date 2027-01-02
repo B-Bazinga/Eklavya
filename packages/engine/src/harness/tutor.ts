@@ -9,12 +9,15 @@ import { LANGUAGES, type Language } from "../sarvam/languages";
 import type { Route } from "../sarvam/route";
 import { SarvamError } from "../sarvam/route";
 import { tokens } from "../sarvam/meter";
+import type { Book } from "./book";
 import { Hooks } from "./hooks";
+import { MANNERS, type Manner } from "./manners";
 import { plan, solve, type Brief, type Plan, type Section } from "./planner";
 import type { Skill } from "./skills";
 import { illustrate, type Made } from "./illustrator";
 import { personaOf, type PersonaId } from "./personas";
 import { draught, type Ready } from "./draughtsman";
+import { placeOf } from "./book";
 import { asLine, silent, takeNotes, type Spoken } from "./scribe";
 import { quote, type Source } from "./web";
 import { USUAL, ask, describe, instructions, unfinished, type Depth, type ToolName } from "./teacher";
@@ -50,14 +53,14 @@ export type TutorOptions = {
   fromMaterial?: boolean;
   /** Something that is still being read. The talk begins meanwhile. `ready` answers whether it could be read. */
   opening?: { name: string; ready: Promise<boolean> } | null;
-  /** What the student's document holds, in about so many letters. */
-  outline?(most: number): string;
+  /** What the student brought. Its kind decides how the lesson is taught. */
+  book?(): Book | null;
   /** A note was given to a sentence that is about to be heard. */
   onNote?(beat: number, mark: Mark): void;
   /** A figure is ready. Null when it could not be made: then its place is given back. */
   onFigure?(id: string, made: Made | null): void;
   /** A picture is wanted. Whoever cannot find one calls `drawInstead`. */
-  onPicture?(id: string, query: string, caption: string): void;
+  onPicture?(id: string, query: string, caption: string, of?: Extract<Mark, { kind: "picture" }>["of"]): void;
   onSources?(sources: Source[]): void;
   /** These words of the student became part of the lesson; "hmm" and the like do not. */
   onTurn?(text: string): void;
@@ -274,9 +277,32 @@ export class Tutor {
     if (this.o.fromMaterial && own) this.facts = quote(await this.collect("material", question, 6000));
     if (turn !== this.opening || this.phase === "over") return;
     this.makePlan();
-    this.speak("opening", ask.opening(question, this.facts, student, this.outline(SHORT)));
+    this.speak("opening", ask.opening(question, this.facts, student, this.outline(SHORT), this.shows()));
   }
-  private outline(most: number) { return (this.o.fromMaterial && this.o.tools?.material && this.o.outline?.(most)) || ""; }
+  private outline(most: number) { return (this.o.fromMaterial && this.o.tools?.material && this.material()?.outline(most)) || ""; }
+  /** What the student brought, as long as the lesson is about it. */
+  private material(): Book | null { return this.o.book?.() ?? null; }
+  private get manner(): Manner | null { const kind = this.o.fromMaterial ? this.material()?.kind : null; return kind ? MANNERS[kind] : null; }
+  /** With the name of a figure that is really there, because examples are copied. */
+  private own(text: string): string {
+    const figures = this.material()?.figures ?? [];
+    if (!text.includes("@original") && !text.includes("p3_1")) return text;
+    return figures.length ? text.replaceAll("p3_1", figures[0]!.id) : `${text}\nThere are no figures in it, so nothing is shown with @original.`;
+  }
+  /** What is seen first. */
+  private shows(): string {
+    const b = this.o.fromMaterial ? this.material() : null;
+    if (b?.kind === "data") return `a small @data table with the rows that matter most and one @data chart with the strongest finding. Say what the chart shows, in rounded numbers. These lines were tried out, take two of them:\n${b.views().split("\n").filter((l) => l.startsWith("@data")).slice(0, 4).join("\n")}\n`;
+    if (b?.kind === "code") return "the 4 to 12 lines of the file that everything hangs on, copied exactly into @code, and no picture from the web";
+    if (!b?.figures.length || (b.kind !== "paper" && b.kind !== "slides")) return "";
+    return "the one figure of the document that shows it best, if there is one (@original), or a simple drawing, and one @quote with its most important sentence; name the page";
+  }
+  /** Figures that a part of the document has, and that were not shown yet. */
+  private unseen(facts: string, section: Section): string {
+    const sections = this.plan?.sections ?? [section];
+    const shown = new Set(this.reader.marks().flatMap((m) => (m.kind === "picture" && m.of ? [m.of.figure] : [])));
+    return (this.material()?.named(facts) ?? []).filter((f) => !shown.has(f.id) && placeOf(f, sections) === section.title).slice(0, 2).map((f) => `@original ${f.id} (page ${f.page}${f.caption ? `, "${f.caption.slice(0, 120)}"` : ""}${f.shows ? `; it shows: ${f.shows.slice(0, 260)}` : ""})`).join(" and ");
+  }
   private opening = 0;
   /** What the student said they need. */
   private wish = "";
@@ -311,7 +337,7 @@ export class Tutor {
       if (this.book !== "read" || this.held || this.phase === "over") return;
       if (this.o.conductor.busy || this.turn?.streaming) return this.tellSoon(400);
       this.book = null;
-      this.speak("crux", ask.crux(this.question, this.facts, this.wish, this.outline(SHORT)));
+      this.speak("crux", ask.crux(this.question, this.facts, this.wish, this.outline(SHORT), this.shows()));
     }, wait);
   }
   private telling: ReturnType<typeof setTimeout> | undefined;
@@ -324,7 +350,7 @@ export class Tutor {
     await this.hooks.run("tool:before", { name, query });
     const time = AbortSignal.timeout(limit);
     const found = (await run(query, signal ? AbortSignal.any([signal, time]) : time).catch(() => [])).slice(0, most);
-    if (found.length) this.o.onSources?.(found);
+    if (found.length && name !== "calculate") this.o.onSources?.(found);
     await this.hooks.run("tool:after", { name, query, result: `${found.length} found` });
     return found;
   }
@@ -351,9 +377,10 @@ export class Tutor {
     this.speak("section", async () => {
       const found = this.o.tools?.material ? await this.factsFor(section) : "";
       // It is nearly always there by now. Nobody waits long for it.
-      const ready = section.again ? null : await Promise.race([this.drafts.get(section.title) ?? null, new Promise<null>((done) => setTimeout(() => done(null), this.o.conductor.busy ? 4000 : 700))]);
+      const draft = section.again ? null : await Promise.race([this.drafts.get(section.title) ?? null, new Promise<null>((done) => setTimeout(() => done(null), this.o.conductor.busy ? 4000 : 700))]);
+      const ready = draft && this.isShown(draft) ? await this.deeper(section) : draft;
       this.reader.prepare(ready?.marks ?? []);
-      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth, section.again ? unfinished(this.drawn) : "", ready?.holds);
+      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth, section.again ? unfinished(this.drawn) : "", ready?.holds, section.again ? "" : this.unseen(found || this.facts, section));
     }, section);
   }
 
@@ -606,7 +633,7 @@ export class Tutor {
       if (book === "read") {
         if (!agrees) this.replan();
         this.book = null;
-        return this.speak("crux", ask.crux(this.question, this.facts, this.wish, this.outline(SHORT)));
+        return this.speak("crux", ask.crux(this.question, this.facts, this.wish, this.outline(SHORT), this.shows()));
       }
       if (book) return this.speak("meanwhile", ask.meanwhile(text));
       if (agrees && this.plan && this.todo.length) return this.goOn();
@@ -711,8 +738,8 @@ export class Tutor {
     this.research(question, abort.signal)
       .then((facts) => {
         const outline = this.outline(LONG);
-        const brief: Brief = { question, facts: outline ? "" : facts, outline, student: this.o.student ?? "", wish, taught: taught.map((s) => s.title), stuck, words: (this.o.board ?? USUAL).words, ...(this.o.depth && { depth: this.o.depth }) };
-        return plan(this.o.route(), brief, this.o.language, this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: TEACHER, usage }));
+        const brief: Brief = { question, facts: outline ? "" : facts, outline, student: this.o.student ?? "", wish, taught: taught.map((s) => s.title), stuck, words: (this.o.board ?? USUAL).words, ...(this.o.depth && { depth: this.o.depth }), ...(this.manner && this.manner !== MANNERS.data && this.manner !== MANNERS.photo && { most: this.material()!.sections }), ...(this.manner && { manner: this.own(this.manner.plan), ...(this.manner.visual && { visual: `${this.manner.visual}\nTried out:\n${this.material()?.views()}` }) }) };
+        return plan(this.o.route(), brief, this.o.language, this.manner === MANNERS.data ? [] : this.o.skills ?? [], abort.signal, (usage) => void this.hooks.run("usage", { model: TEACHER, usage }));
       })
       .then((p) => {
         if (abort.signal.aborted) return;
@@ -781,11 +808,16 @@ export class Tutor {
     else this.messages.push({ role: "assistant", content });
   }
 
+  /** A table has rows and no pages. */
+  private cite = (text: string) => (this.manner === MANNERS.data ? text.replace(/,? (and |, )?name the page( when you use it| inside a sentence)?/gi, (_, and: string | undefined) => `${and ?? ""} say "in your table"`)
+    : this.manner === MANNERS.slides ? text.replace(/name the page/g, "name the slide")
+    : this.manner === MANNERS.code ? text.replace(/name the page/g, "name the function") : text);
+
   private speak(reason: string, words: Words, section: Todo | null = null) {
     this.retry = null;
     if (this.turn?.streaming) this.stopTurn();
     const from = this.messages.length;
-    const told: Message = { role: "user", content: typeof words === "string" ? words : "Go on." };
+    const told: Message = { role: "user", content: typeof words === "string" ? this.cite(words) : "Go on." };
     this.messages.push(told);
     this.chatting = false;
     if (this.turn?.beats.size) this.previous = this.turn;
@@ -793,7 +825,7 @@ export class Tutor {
     this.turn = turn;
     if (!this.o.conductor.busy) this.enter("thinking");
     const go = async () => {
-      if (typeof words !== "string") told.content = await words();
+      if (typeof words !== "string") told.content = this.cite(await words());
       if (!turn.abort.signal.aborted) await this.write(turn);
     };
     go().catch((error) => {
@@ -818,9 +850,11 @@ export class Tutor {
 
   private async write(turn: Turn, depth = 0): Promise<void> {
     const { signal } = turn.abort;
-    const skill = this.o.skills?.find((s) => s.name === this.plan?.skill) ?? null;
+    // A table is analysed. Ways to tell a story do not fit.
+    const skill = this.manner === MANNERS.data ? null : this.o.skills?.find((s) => s.name === this.plan?.skill) ?? null;
     const tools = depth < 3 ? (Object.keys(this.o.tools ?? {}) as ToolName[]) : [];
-    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools, this.o.student, this.o.depth, this.o.board, personaOf(this.o.persona)) }, ...this.recent(turn.from)];
+    const messages: Message[] = [{ role: "system", content: instructions(this.o.language, skill, tools, this.o.student, this.o.depth, this.o.board, personaOf(this.o.persona), this.manner && { ...this.manner, teacher: this.own(this.manner.teacher) }) }, ...this.recent(turn.from)];
+    this.reader.book = this.material();
     await this.hooks.run("turn:before", { messages, reason: turn.reason });
     const began = performance.now();
     let firstWord = 0;
@@ -905,6 +939,29 @@ export class Tutor {
       }, () => { /* The lesson is good without them. */ });
   }
 
+  /** The same numbers are on the board already, for example since the opening. */
+  private isShown(r: Ready): boolean {
+    const same = (m: Mark) => (m.kind === "chart" ? JSON.stringify([m.data, m.more]) : "");
+    const main = r.marks.find((m) => m.kind === "chart");
+    return !!main && this.drawn.some((m) => m.kind === "chart" && same(m) === same(main));
+  }
+  /** Another look at the same question, from the table itself, that no section has. */
+  private async deeper(section: Section): Promise<Ready | null> {
+    const book = this.material(), taken = this.plan?.sections.map((s) => s.draw).join("\n") ?? "";
+    const words = (t: string) => t.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? [];
+    const about = new Set(words(section.title));
+    const query = (line: string) => line.replace(/^@data \w+ "[^"]*" /, "");
+    const lines = (book?.views() ?? "").split("\n").filter((l) => /^@data (bar|line|share|dots)/.test(l) && !taken.includes(query(l)))
+      .map((line) => ({ line, fits: words(line).filter((w) => about.has(w)).length + (/ split /.test(line) ? 1 : 0) })).sort((a, b) => b.fits - a.fits);
+    for (const { line } of lines) {
+      const nth = this.drafts.size + ++this.extra;
+      const made = await draught(this.o.route(), { lesson: this.question, section: { ...section, draw: line }, nth, facts: "", before: [], language: this.o.language, words: (this.o.board ?? USUAL).words, signal: this.sketching.signal, onUsage: () => {}, book }).catch(() => null);
+      if (made && !this.isShown(made)) return made;
+    }
+    return null;
+  }
+  private extra = 0;
+
   /** Drawings of the sections to come, made while the ones before are taught. */
   private drafts = new Map<string, Promise<Ready | null>>();
   private known: string[] = [];
@@ -919,6 +976,7 @@ export class Tutor {
         const ready = await draught(this.o.route(), {
           lesson: this.question, section, nth, facts, before: [...this.known], language: this.o.language, words: (this.o.board ?? USUAL).words,
           signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]), onUsage: (usage) => void this.hooks.run("usage", { model: "glm5.3-flash", usage }), draw: this.o.onChart,
+          book: this.material(), own: this.unseen(facts, section), ...(this.manner && { manner: this.manner.draw }),
         });
         if (ready) this.known.push(ready.holds.slice(0, 90));
         return ready;
@@ -961,7 +1019,7 @@ export class Tutor {
         } else {
           if (e.mark.kind === "sketch") this.sketch(e.mark.id, e.mark.brief);
           if (e.mark.kind === "picture") {
-            if (this.o.onPicture) this.o.onPicture(e.mark.id, e.mark.query, e.mark.text);
+            if (this.o.onPicture) this.o.onPicture(e.mark.id, e.mark.query, e.mark.text, e.mark.of);
             else this.sketch(e.mark.id, e.mark.query);
           }
           const heard = this.spoken.get(e.beat);

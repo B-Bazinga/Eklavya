@@ -162,6 +162,7 @@ export const store = {
   async removeAll() { for (const name of [...ALL, "films", "videos"]) await run(name, "readwrite", (s) => s.clear()); },
   async removeMaterial(id: string) {
     await run("material", "readwrite", (s) => s.delete(id));
+    await run("pictures", "readwrite", (s) => s.delete(IDBKeyRange.bound(`material/${id}/`, `material/${id}/\uffff`)));
     for (const s of await store.subjects()) if (s.books.includes(id)) await store.saveSubject({ ...s, books: s.books.filter((b) => b !== id) });
   },
   films: async () => (await run<Film[]>("films", "readonly", (s) => s.getAll())).sort((a, b) => b.made - a.made),

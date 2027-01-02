@@ -19,6 +19,7 @@ export function textOf(m: Mark): string {
     case "row": return m.cells.join(", ");
     case "table": return m.head.join(", ");
     case "sketch": return m.brief;
+    case "quote": return `“${m.text}”`;
     default: return "text" in m ? m.text : "";
   }
 }

@@ -26,7 +26,15 @@ export type Mark =
   /** A number that matters, large, and what it counts. */
   | { kind: "fact"; id: string; text: string; means: string; pen: Pen }
   /** Numbers that are compared, that change, or that are parts of a whole. */
-  | { kind: "chart"; id: string; text: string; form: "bar" | "line" | "share"; unit: string; data: { label: string; value: number }[] }
+  | { kind: "chart"; id: string; text: string; form: "bar" | "line" | "share" | "dots"; unit: string; data: { label: string; value: number; x?: number }[];
+      /** More rows of numbers beside the first, which is called `name`. Null where there is none. */
+      name?: string; more?: { name: string; values: (number | null)[] }[];
+      /** What is left out, in a few words. */
+      note?: string;
+      /** For dots: what goes to the right and what goes up, and how closely they go together, from -1 to 1. */
+      axes?: [string, string]; unitX?: string; fits?: number }
+  /** Words from the student's document, exactly as they stand there. */
+  | { kind: "quote"; id: string; text: string; page?: number; source: string }
   | { kind: "math"; id: string; tex: string; pen: Pen }
   | { kind: "code"; id: string; text: string }
   /** A passage in full sentences. A line that begins with "- " is a point. */
@@ -50,7 +58,7 @@ export type Mark =
   /** An isometric figure that is built for the lesson. */
   | { kind: "sketch"; id: string; brief: string; text?: string }
   /** A real picture. `query` is what to look for; it is empty when the student brought it. */
-  | { kind: "picture"; id: string; query: string; text: string }
+  | { kind: "picture"; id: string; query: string; text: string; /** It is a figure of the student's document: which document, which figure, on which page. */ of?: { material: string; figure: string; page: number } }
   | { kind: "circle"; id: string; target: string; pen: Pen }
   | { kind: "box"; id: string; target: string; pen: Pen }
   | { kind: "underline"; id: string; target: string; pen: Pen }
@@ -73,7 +81,7 @@ export type Line =
   | { type: "ask"; text: string }
   /** The student wants the notes another way from now on. */
   | { type: "style"; words: BoardWords | null; notes: NoteStyle | null; look?: BoardLook | null }
-  | { type: "tool"; name: "search" | "material" | "recall"; query: string };
+  | { type: "tool"; name: "search" | "material" | "recall" | "calculate"; query: string };
 
 /** One spoken sentence and the marks drawn while it is spoken. */
 export type Beat = { id: number; say: string; marks: Mark[]; ask?: boolean };

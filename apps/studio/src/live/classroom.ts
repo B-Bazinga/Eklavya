@@ -1,6 +1,7 @@
 import {
-  BulbulVoice, Conductor, Ears, FileTrouble, openFile, Hooks, LANGUAGES, Layout, isOffer, personaOf, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, outline, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
-  type Beat, type BoardStyle, type Box, type Cost, type FoundPicture, type Language, type Made, type Mark, type Move, type Material, type PersonaId, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice, withParts,
+  cited,
+  Book, BulbulVoice, Conductor, Ears, FileTrouble, openFile, Hooks, LANGUAGES, Layout, isOffer, personaOf, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
+  type Beat, type Figure, type Found, type Page, type BoardStyle, type Box, type Cost, type FoundPicture, type Language, type Made, type Mark, type Move, type Material, type PersonaId, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice, withParts,
 } from "@eklavya/engine";
 import { drawAll, drawMermaid, loadMermaid } from "../board/mermaid";
 import { BoardView } from "../board/BoardView";
@@ -8,6 +9,7 @@ import { frames } from "../ui/frames";
 import { createMeasure } from "../board/measure";
 import type { OrbState } from "../orb/Orb";
 import { Microphone } from "./microphone";
+import { cutOut, ready as readyFigures } from "./figures";
 import { fromFile, fromWeb, smaller } from "./photo";
 import { journal } from "./journal";
 import { usage } from "./usage";
@@ -33,7 +35,7 @@ export type RoomState = {
   notice: Notice | null;
   /** A file that is being read. */
   reading: { name: string; done: number; all: number } | null;
-  material: { name: string; pages: number } | null;
+  material: { name: string; /** "12 pages and 4 figures" */ holds: string } | null;
   /** The folder in which lessons are begun, and how many documents it holds. */
   subject: { id: string; name: string; books: number } | null;
   /** Something that was heard and not taken for a question. */
@@ -101,6 +103,8 @@ export class Classroom {
   private layout: Layout | null = null;
   private svg: SVGSVGElement | null = null;
   private material: Material | null = null;
+  /** All documents together, as the board needs them. */
+  private book: Book | null = null;
   /** The documents of the subject. */
   private books: Material[] = [];
   private tools: NonNullable<TutorOptions["tools"]> = {};
@@ -364,7 +368,7 @@ export class Classroom {
       onMake: (what) => { journal("make", { what }); this.set({ made: what }); void this.kit.make(what); },
       onBoard: (board) => this.setBoard(board),
       onAside: (text) => { journal("not for the teacher", { text }); this.words = null; this.caption = null; this.set({ aside: text }); }, fromMaterial: this.known.length > 0, opening: this.talksAbout,
-      outline: (most) => this.known.map((m) => `${m.name}\n${outline(m.pieces, Math.floor(most / this.known.length))}`).join("\n\n"),
+      book: () => this.book,
       onSubject: (question) => void this.elsewhere(question),
       onPhase: (phase) => { if (!this.state.replaying) this.set({ orb: ORB[phase] }); },
       onPlanFailed: (error) => journal("no plan", { error: String(error) }),
@@ -375,10 +379,10 @@ export class Classroom {
       },
       onTurn: (text) => { this.followLanguage(); this.record(text); },
       onFigure: (id, made) => this.onFigure(id, made),
-      onPicture: (id, query) => void this.findPicture(id, query),
+      onPicture: (id, query, _, of) => void (of ? this.showOriginal(id, of) : this.findPicture(id, query)),
       onSources: (sources) => {
         const known = this.lesson?.sources;
-        for (const s of sources) if (known && !known.some((k) => k.url === s.url && k.title === s.title && k.page === s.page)) known.push(s);
+        for (const s of sources) if (known && !s.title.endsWith(", counted") && !known.some((k) => k.url === s.url && k.title === s.title && k.page === s.page)) known.push(s);
         this.set({ version: this.state.version + 1 });
         this.saveSoon();
       },
@@ -541,6 +545,9 @@ export class Classroom {
         image ? look(settings.route(), image.src, "", AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]), true).catch(() => "") : "",
       ]);
       if (abort.signal.aborted) return false;
+      const id = crypto.randomUUID();
+      const figures = await this.figuresIn(id, read, pdf ? file : null, opened?.figures ?? [], abort.signal);
+      if (abort.signal.aborted) return false;
       const pages = seen ? [...read, { page: 1, text: `What the picture shows: ${seen}` }] : read;
       if (image) {
         this.waiting.push({ ...image, name, seen });
@@ -553,7 +560,9 @@ export class Classroom {
       const vectors = await embed(settings.route(), pieces.map((p) => asDocument(p.text)), abort.signal).catch(() => []);
       pieces.forEach((p, i) => { const v = vectors[i]; if (v) p.vector = v; });
       if (abort.signal.aborted) return false;
-      const material: Material = { id: crypto.randomUUID(), name, pages: read.length || 1, pieces, added: Date.now() };
+      const sheets = [...(opened?.sheets ?? []), ...read.flatMap((p) => p.sheets ?? [])];
+      const material: Material = { id, name, pages: read.length || 1, pieces, added: Date.now(), kind: image ? "photo" : opened?.kind ?? "paper", ...(figures.length && { figures }), ...(sheets.length && { sheets }) };
+      journal("document", { kind: material.kind, pages: material.pages, pieces: pieces.length, figures: figures.length, tables: sheets.map((s) => ({ name: s.name, rows: s.rows.length, columns: s.columns.map((c) => `${c.name}: ${c.kind}`) })) });
       await store.saveMaterial(material).catch(() => this.set({ notice: "storage" }));
       // A document that comes in a subject belongs to all its lessons.
       if (this.state.subject) await this.fileUnder(this.state.subject.id, [material]);
@@ -572,6 +581,32 @@ export class Classroom {
     } finally {
       if (this.reading === abort) this.set({ reading: null });
     }
+  }
+
+  /** Takes the figures out of a document and stores them. The text says where each stands, and what it shows. */
+  private async figuresIn(material: string, pages: Page[], pdf: File | null, found: Found[], signal: AbortSignal): Promise<Figure[]> {
+    const spots = pages.flatMap((p) => p.figures ?? []).slice(0, 60);
+    const made: { figure: Figure; src: string; small?: string }[] = pdf ? await cutOut(pdf, spots, signal).catch((e) => { journal("figures", { failed: String(e) }); return []; }) : await readyFigures(found);
+    // Nobody has described the pictures of a Word file yet.
+    await Promise.all(made.slice(0, 16).map(async (m) => { if (m.small) m.figure.shows = await look(settings.route(), m.src, "", AbortSignal.any([signal, AbortSignal.timeout(15_000)]), true).catch(() => ""); }));
+    if (signal.aborted) return [];
+    const there = new Map(made.map((m) => [m.figure.id, m.figure]));
+    for (const p of pages) p.text = p.text.replace(/\[Figure (p\d+_\d+)([^\]]*)\]/g, (all, id: string, rest: string) => { const f = there.get(id); return !f ? rest.replace(/^:\s*/, "") : pdf || !f.shows ? all : `${all}\nIt shows: ${f.shows}`; });
+    await Promise.all(made.map((m) => store.savePicture(`material/${material}/${m.figure.id}`, m.src))).catch(() => this.set({ notice: "storage" }));
+    return made.map((m) => m.figure);
+  }
+
+  /** A figure of the student's document, as it is printed there. */
+  private async showOriginal(id: string, of: { material: string; figure: string; page: number }) {
+    const { lesson } = this;
+    const m = this.known.find((k) => k.id === of.material), f = m?.figures?.find((x) => x.id === of.figure);
+    const src = f && await store.picture(`material/${of.material}/${of.figure}`).catch(() => undefined);
+    if (!lesson || this.lesson !== lesson) return;
+    if (!src) return this.tutor?.note(`nothing. The figure ${id} is not there any more and its place on the board is empty. Do not mention it`);
+    this.keepPicture(id, src, { w: f.w, h: f.h, title: f.caption || m!.name, credit: cited(of.page, m!.name), url: "" });
+    if (this.layout?.boxOf(id)) this.drawPicture(id, 1.6);
+    this.set({ version: this.state.version + 1 });
+    this.saveSoon();
   }
 
   /** Scanned pages that stand in a Word file or on slides, made ready to be read like photos. */
@@ -729,7 +764,7 @@ export class Classroom {
 
   private useMaterial(m: Material) {
     this.material = m;
-    this.set({ material: { name: m.name, pages: m.pages } });
+    this.set({ material: { name: m.name, holds: holdsOf(m) } });
     this.useBooks();
   }
 
@@ -738,13 +773,18 @@ export class Classroom {
 
   private useBooks() {
     const { known } = this;
+    const book = (this.book = known.length ? new Book(known) : null);
+    if (book?.sheets.length) this.tools.calculate = async (query) => [{ title: "Counted from the table", url: "", text: book.count(query) }];
+    else delete this.tools.calculate;
     if (!known.length) return void delete this.tools.material;
     const all = known.flatMap((m) => m.pieces);
     this.tools.material = async (query, signal) => {
       const vector = all.some((p) => p.vector) ? (await embed(settings.route(), [asQuery(query)], signal).catch(() => []))[0] : undefined;
       const found = find(all, query, 4, vector);
+      // Single rows say little about a table, so what was counted from all of them comes first.
+      const counted = book?.kind === "data" ? [{ title: `${known[0]!.name}, counted`, url: "", text: book.digest(2600) }] : [];
       // "Explain this paper" matches nothing; then its beginning is the best start.
-      return (found.length ? found : known[0]!.pieces.slice(0, 3)).map((p) => ({ title: known.find((m) => m.pieces.includes(p))?.name ?? p.source, url: "", text: p.text, ...(p.page && { page: p.page }) }));
+      return [...counted, ...(found.length ? found : known[0]!.pieces.slice(0, 3)).slice(0, counted.length ? 2 : 4).map((p) => ({ title: known.find((m) => m.pieces.includes(p))?.name ?? p.source, url: "", text: p.text, ...(p.page && { page: p.page }) }))];
     };
   }
 
@@ -807,7 +847,7 @@ export class Classroom {
     this.lessonStart = this.speaker.now() - lesson.seconds;
     this.clearBoard();
     this.useVoice(lesson.language);
-    this.set({ phase: "lesson", id, title: lesson.title, complete: true, orb: "listening", material: material ? { name: material.name, pages: material.pages } : null, version: this.state.version + 1 });
+    this.set({ phase: "lesson", id, title: lesson.title, complete: true, orb: "listening", material: material ? { name: material.name, holds: holdsOf(material) } : null, version: this.state.version + 1 });
     this.restore(lesson.beats);
     this.tutor = this.newTutor(lesson.language, settings.about);
     this.tutor.resume(lesson.question, lesson.memory, withParts(lesson.beats.flatMap((b) => b.marks)), lesson.plan, lesson.left);
@@ -1050,6 +1090,15 @@ export class Classroom {
     this.view.visit(this.view.sheet(this.view.pageOf(s.panel)));
     if (!this.conductor.busy) this.set({ current: i });
   }
+}
+
+const many = (n: number, one: string) => `${n.toLocaleString("en-IN")} ${one}${n === 1 ? "" : "s"}`;
+/** What was found in a document, in a few words. */
+export function holdsOf(m: Material): string {
+  const own = (m.sheets ?? []).filter((s) => !s.name.endsWith(" by period"));
+  if (m.kind === "data" && own.length) return `${own.length > 1 ? `${many(own.length, "table")} with ` : ""}${many(own.reduce((a, s) => a + s.rows.length, 0), "row")}`;
+  const parts = [many(m.pages, m.kind === "slides" ? "slide" : "page"), ...(m.figures?.length ? [many(m.figures.length, "figure")] : []), ...(own.length ? [many(own.length, "table")] : [])];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]!;
 }
 
 /** The student's lines alone, black on white. */

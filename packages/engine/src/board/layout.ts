@@ -1,3 +1,5 @@
+import { slug } from "../chalk/reader";
+import { cited } from "../harness/book";
 import type { Drawn, Mark, Pen, Shape } from "../chalk/types";
 import { doodleOf } from "./doodles";
 import { flow, levels } from "./flow";
@@ -109,7 +111,7 @@ function head(points: Point[], pen: Pen, width = 2.2): Item {
   return { t: "line", points: [wing(2.62), b, wing(-2.62)], pen, width };
 }
 
-const TEXT = new Set<Mark["kind"]>(["panel", "heading", "note", "bullet", "term", "fact", "write", "divider", "math", "circle", "box", "underline", "highlight", "strike", "point"]);
+const TEXT = new Set<Mark["kind"]>(["panel", "heading", "note", "bullet", "term", "fact", "write", "quote", "divider", "math", "circle", "box", "underline", "highlight", "strike", "point"]);
 
 /**
  * Decides where everything goes. Marks arrive one at a time and nothing that is
@@ -398,6 +400,16 @@ export class Layout {
           ...this.lines(words, box.x + w, box.y + (h - words.length * SIZE.body * LEAD) / 2, SIZE.body, "ink"),
         ]);
       }
+      case "quote": {
+        const lines = this.wrap(`“${mark.text}”`, SIZE.body, COLUMN - 30);
+        const words = lines.length * SIZE.body * LEAD;
+        const box = this.flow(words + 34, 20);
+        return done(box, [
+          { t: "line", points: [[box.x + 5, box.y + 4], [box.x + 5, box.y + words + 24]], pen: "turmeric", width: 5 },
+          ...this.lines(lines, box.x + 30, box.y, SIZE.body, "ink"),
+          { t: "text", x: box.x + 30, y: box.y + words + 20, size: 17, text: this.fit(cited(mark.page, mark.source), COLUMN - 40, 24, [17, 15]).lines[0]!, pen: "ink", anchor: "start", quiet: true },
+        ]);
+      }
       case "chart": {
         const [box, items] = this.chart(mark);
         return done(box, items);
@@ -527,7 +539,7 @@ export class Layout {
         const back = [...this.placed.values()].some((p) => p.mark.kind === "edge" && p.mark.from === mark.to && p.mark.to === mark.from);
         const straight = [border(a.box, mid(b.box), 8), border(b.box, mid(a.box), 10)] as const;
         // A line through a picture or a text explains nothing.
-        if ([...this.placed.values()].some((p) => p !== a && p !== b && ["picture", "sketch", "write", "plot", "table", "math", "mermaid", "chart", "code", "bullet", "term", "fact", "note", "panel"].includes(p.mark.kind) && crosses(straight[0], straight[1], p.box))) return null;
+        if ([...this.placed.values()].some((p) => p !== a && p !== b && ["picture", "sketch", "write", "plot", "table", "math", "mermaid", "chart", "code", "bullet", "term", "fact", "note", "quote", "panel"].includes(p.mark.kind) && crosses(straight[0], straight[1], p.box))) return null;
         let bow = back ? 26 : 0;
         if (blocks.some((k) => crosses(straight[0], straight[1], k)))
           bow = [70, -70, 110, -110].find((n) => {
@@ -695,7 +707,7 @@ export class Layout {
     const b = p.seen ?? p.box, of = p.mark.kind;
     const grow = (n: number): Box => ({ x: b.x - n, y: b.y - n, w: b.w + 2 * n, h: b.h + 2 * n });
     if (kind === "strike") return [b, [{ t: "line", points: [[b.x - 6, b.y + b.h * 0.62], [b.x + b.w + 6, b.y + b.h * 0.4]], pen, width: 3 }]];
-    const written = ["panel", "heading", "note", "bullet", "term", "fact", "write"].includes(of) && p.lines.length;
+    const written = ["panel", "heading", "note", "bullet", "term", "fact", "write", "quote"].includes(of) && p.lines.length;
     if (written) {
       // A long passage gets a line beside it, not under each of its lines.
       const lines = of === "panel" ? p.lines.slice(1) : p.lines;
@@ -739,17 +751,42 @@ export class Layout {
     return null;
   }
 
+  /** Something in a chart that can be pointed at. */
+  private part(mark: Extract<Mark, { kind: "chart" }>, label: string, box: Box) {
+    const id = `${mark.id}.${slug(label)}`;
+    this.placed.set(id, { mark: { kind: "show", id, diagram: mark.id, part: slug(label), text: label }, box, panel: this.panel, page: this.page, lines: [] });
+  }
+
   /** Numbers as bars, as a line, or as parts of a whole. Every number stands beside what it belongs to, so there are no scales to read. */
   private chart(mark: Extract<Mark, { kind: "chart" }>): [Box, Item[]] {
     const { data } = mark;
     const title = mark.text ? this.wrap(mark.text, SIZE.label, COLUMN, true) : [];
-    const top = title.length ? title.length * SIZE.label * LEAD + 12 : 0;
+    const names = mark.more?.length ? [mark.name ?? "", ...mark.more.map((m) => m.name)] : [];
+    const under = mark.note ? 24 : 0;
+    const head = title.length ? title.length * SIZE.label * LEAD + 12 : 0;
+    // The names of several rows of numbers stand above them, each with its colour.
+    const key: { x: number; y: number; text: string; pen: Pen }[] = [];
+    let [kx, ky] = [0, 0];
+    names.forEach((n, i) => {
+      const text = this.fit(n, COLUMN - 30, 26, [18, 16]).lines[0]!, w = this.measure.text(text, 18) + 46;
+      if (kx && kx + w > COLUMN) [kx, ky] = [0, ky + 26];
+      key.push({ x: kx, y: ky, text, pen: ROWS[i]! });
+      kx += w;
+    });
+    const top = head + under + (names.length ? ky + 36 : 0);
     const said = (v: number) => (/^[₹$€£]$/.test(mark.unit) ? `${mark.unit}${grouped(v)}` : `${grouped(v)}${mark.unit ? (/^[%°]/.test(mark.unit) ? "" : " ") + mark.unit : ""}`);
-    const above = (box: Box) => this.lines(title, box.x, box.y, SIZE.label, "ink", "start", true);
+    const above = (box: Box): Item[] => [
+      ...this.lines(title, box.x, box.y, SIZE.label, "ink", "start", true),
+      ...(mark.note ? [{ t: "text" as const, x: box.x, y: box.y + head + 9, size: 17, text: mark.note, pen: "ink" as const, anchor: "start" as const, quiet: true }] : []),
+      ...key.flatMap((k): Item[] => [{ t: "area", points: rect(box.x + k.x, box.y + head + under + k.y + 3, 15, 15), pen: k.pen, full: true, clean: true }, { t: "text", x: box.x + k.x + 23, y: box.y + head + under + k.y + 17, size: 18, text: k.text, pen: "ink", anchor: "start" }]),
+    ];
     const rect = (x: number, y: number, w: number, h: number): Point[] => {
       const r = Math.min(5, w / 2);
       return [[x, y], [x + w - r, y], [x + w - r * 0.3, y + r * 0.3], [x + w, y + r], [x + w, y + h - r], [x + w - r * 0.3, y + h - r * 0.3], [x + w - r, y + h], [x, y + h]];
     };
+
+    if (mark.form === "dots") return this.dots(mark, top, above, said);
+    if (mark.form === "line" && mark.more?.length) return this.manyLines(mark, top, above, said);
 
     if (mark.form === "share") {
       const all = data.reduce((a, d) => a + d.value, 0) || 1;
@@ -770,6 +807,7 @@ export class Layout {
         const f = rows[i]!, x = box.x + 240;
         items.push({ t: "area", points: rect(x, y + f.size * 0.3, 15, 15), pen, full: true, clean: true }, ...this.lines(f.lines, x + 27, y, f.size, "ink"),
           { t: "text", x: box.x + COLUMN, y: y + f.size * 0.86, size: f.size, text: said(d.value), pen: "ink", anchor: "end", bold: true });
+        this.part(mark, d.label, { x: x - 4, y: y - 2, w: COLUMN - 232, h: high[i]! - 8 });
         y += high[i]!;
         turn = to;
       });
@@ -790,6 +828,7 @@ export class Layout {
       const every = Math.max(1, Math.ceil((data.length * Math.max(...data.map((d) => this.measure.text(d.label, 17) + 14))) / COLUMN));
       data.forEach((d, i) => {
         const [x, y] = at[i]!;
+        this.part(mark, d.label, { x: x - 9, y: y - 9, w: 18, h: 18 });
         items.push({ t: "area", points: Array.from({ length: 16 }, (_, k) => [x + 5 * Math.cos((k * Math.PI) / 8), y + 5 * Math.sin((k * Math.PI) / 8)] as Point), pen: "peacock", full: true, clean: true });
         const near = [...named].some((k) => k !== i && k < i && Math.abs(k - i) * (w / (data.length - 1)) < 70);
         // The line may come down across the number, so that stands above it.
@@ -798,6 +837,29 @@ export class Layout {
         if (named.has(i) && !near) items.push({ t: "text", x, y: Math.min(y, ...high) - 14, size: 18, text: said(d.value), pen: "ink", anchor: i ? (i === data.length - 1 ? "end" : "middle") : "start", bold: true });
         if (i % every === 0) items.push({ t: "text", x, y: base + 24, size: 17, text: d.label, pen: "ink", anchor: "middle", quiet: true });
       });
+      return [box, items];
+    }
+
+    if (mark.more?.length) {
+      const all = [data.map((d) => d.value as number | null), ...mark.more.map((m) => m.values)];
+      const most = Math.max(...all.flat().map((v) => Math.abs(v ?? 0))) || 1;
+      const left = Math.min(COLUMN * 0.36, Math.max(...data.map((d) => this.measure.text(d.label, SIZE.small))) + 14);
+      const right = Math.max(...all.flat().map((v) => this.measure.text(v === null ? "" : said(v), 17, true))) + 12;
+      const high = all.length * 20 + 16;
+      const box = this.drawing(top + data.length * high);
+      const items = above(box), x = box.x + left;
+      data.forEach((d, i) => {
+        const y = box.y + top + i * high, f = this.fit(d.label, left - 12, high - 8, [SIZE.small, 16, 14]);
+        items.push(...this.lines(f.lines, x - 12, y + (high - 8 - f.lines.length * f.size * 1.24) / 2, f.size, "ink", "end", false, 1.24));
+        this.part(mark, d.label, { x: box.x, y, w: COLUMN, h: high - 8 });
+        all.forEach((values, k) => {
+          const v = values[i];
+          if (v === null || v === undefined) return;
+          const w = Math.max(3, (Math.abs(v) / most) * (COLUMN - left - right)), at = y + 4 + k * 20;
+          items.push({ t: "area", points: rect(x, at, w, 15), pen: ROWS[k]!, full: true, clean: true, grows: true }, { t: "text", x: x + w + 8, y: at + 13, size: 17, text: said(v), pen: "ink", anchor: "start", bold: true });
+        });
+      });
+      items.push({ t: "line", points: [[x, box.y + top], [x, box.y + top + data.length * high - 6]], pen: "ink", width: 1.4, quiet: true });
       return [box, items];
     }
 
@@ -813,12 +875,70 @@ export class Layout {
     const best = data.findIndex((d) => Math.abs(d.value) === most);
     data.forEach((d, i) => {
       const f = rows[i]!, w = Math.max(3, (Math.abs(d.value) / most) * (COLUMN - left - right)), m = y + high[i]! / 2;
+      this.part(mark, d.label, { x: box.x, y: y + 4, w: left + w + 12 + this.measure.text(said(d.value), SIZE.small + 1, true), h: high[i]! - 8 });
       items.push(...this.lines(f.lines, box.x + left - 14, m - (f.lines.length * f.size * 1.24) / 2, f.size, "ink", "end", false, 1.24),
         { t: "area", points: rect(x, m - 10, w, 20), pen: i === best ? "turmeric" : "peacock", full: true, clean: true, grows: true },
         { t: "text", x: x + w + 10, y: m + 7, size: SIZE.small + 1, text: said(d.value), pen: "ink", anchor: "start", bold: true });
       y += high[i]!;
     });
     items.push({ t: "line", points: [[x, box.y + top], [x, y]], pen: "ink", width: 1.4, quiet: true });
+    return [box, items];
+  }
+
+  /** Several developments in one picture. Each ends with its number. */
+  private manyLines(mark: Extract<Mark, { kind: "chart" }>, top: number, above: (b: Box) => Item[], said: (v: number) => string): [Box, Item[]] {
+    const all = [mark.data.map((d) => d.value as number | null), ...mark.more!.map((m) => m.values)];
+    const there = all.flat().filter((v): v is number => v !== null), n = mark.data.length;
+    const most = Math.max(...there), least = Math.min(...there), lo = least >= 0 && least < most * 0.6 ? 0 : least - (most - least) * 0.15, range = most - lo || 1;
+    const right = Math.max(...there.map((v) => this.measure.text(said(v), 17, true))) + 16;
+    const h = 250, box = this.drawing(top + h + 34), [x0, w, y0, base] = [box.x + 14, COLUMN - 14 - right, box.y + top + 10, box.y + top + h];
+    const at = (v: number, i: number): Point => [x0 + (w * i) / Math.max(1, n - 1), y0 + (1 - (v - lo) / range) * (base - y0 - 8)];
+    const items: Item[] = [...above(box), { t: "line", points: [[box.x, base], [box.x + COLUMN, base]], pen: "ink", width: 1.4, quiet: true }];
+    const ends: { y: number; x: number; text: string }[] = [];
+    all.forEach((values, k) => {
+      let run: Point[] = [];
+      const flush = () => { if (run.length > 1) items.push({ t: "line", points: run, pen: ROWS[k]!, width: 2.8, clean: true }); run = []; };
+      values.forEach((v, i) => {
+        if (v === null) return flush();
+        const p = at(v, i);
+        run.push(p);
+        if (n <= 16) items.push({ t: "area", points: Array.from({ length: 14 }, (_, a) => [p[0] + 4.5 * Math.cos((a * Math.PI) / 7), p[1] + 4.5 * Math.sin((a * Math.PI) / 7)] as Point), pen: ROWS[k]!, full: true, clean: true });
+      });
+      flush();
+      const last = values.findLastIndex((v) => v !== null);
+      if (last >= 0) { const p = at(values[last]!, last); ends.push({ x: p[0] + 11, y: p[1] + 6, text: said(values[last]!) }); }
+    });
+    // Two that end close together move apart.
+    ends.sort((a, b) => a.y - b.y).forEach((e, i) => { const before = ends[i - 1]; if (before && e.y - before.y < 20 && Math.abs(e.x - before.x) < right) e.y = before.y + 20; });
+    for (const e of ends) items.push({ t: "text", x: e.x, y: e.y, size: 17, text: e.text, pen: "ink", anchor: "start", bold: true });
+    const every = Math.max(1, Math.ceil((n * Math.max(...mark.data.map((d) => this.measure.text(d.label, 17) + 14))) / w));
+    mark.data.forEach((d, i) => { if (i % every === 0) items.push({ t: "text", x: at(lo, i)[0], y: base + 24, size: 17, text: d.label, pen: "ink", anchor: i ? "middle" : "start", quiet: true }); });
+    return [box, items];
+  }
+
+  /** One dot for each row: whether two things go together. */
+  private dots(mark: Extract<Mark, { kind: "chart" }>, top: number, above: (b: Box) => Item[], said: (v: number) => string): [Box, Item[]] {
+    const points = mark.data.flatMap((d) => (d.x === undefined ? [] : [[d.x, d.value] as Point]));
+    const span = (v: number[]): [number, number] => { const [a, b] = [Math.min(...v), Math.max(...v)], air = (b - a || Math.abs(b) || 1) * 0.06; return [a >= 0 && a < b * 0.35 ? 0 : a - air, b + air]; };
+    const [xa, xb] = span(points.map((p) => p[0])), [ya, yb] = span(points.map((p) => p[1]));
+    const ticks = (a: number, b: number) => { const step = niceStep((b - a) * 1.6); return Array.from({ length: 12 }, (_, i) => Math.ceil(a / step - 1e-9) * step + i * step).filter((v) => v <= b); };
+    const left = Math.max(...ticks(ya, yb).map((v) => this.measure.text(said(v), 16))) + 14;
+    const h = 290, box = this.drawing(top + 26 + h + 56), [x0, y0, w] = [box.x + left, box.y + top + 26, COLUMN - left - 10], base = y0 + h;
+    const X = (v: number) => x0 + ((v - xa) / (xb - xa)) * w, Y = (v: number) => base - ((v - ya) / (yb - ya)) * h;
+    const [across, up] = mark.axes ?? ["", ""];
+    const items: Item[] = [...above(box), { t: "text", x: box.x, y: box.y + top + 12, size: 17, text: `↑ ${up}`, pen: "peacock", anchor: "start", bold: true }, { t: "text", x: box.x + COLUMN, y: base + 50, size: 17, text: `${across}${mark.unitX && !across.includes(mark.unitX) ? ` (${mark.unitX})` : ""} →`, pen: "peacock", anchor: "end", bold: true }];
+    for (const v of ticks(ya, yb)) items.push({ t: "line", points: [[x0, Y(v)], [x0 + w, Y(v)]], pen: "ink", width: 1, quiet: true }, { t: "text", x: x0 - 8, y: Y(v) + 5, size: 16, text: said(v), pen: "ink", anchor: "end", quiet: true });
+    for (const v of ticks(xa, xb)) items.push({ t: "text", x: X(v), y: base + 24, size: 16, text: grouped(v), pen: "ink", anchor: "middle", quiet: true });
+    items.push({ t: "line", points: [[x0, base], [x0 + w, base]], pen: "ink", width: 1.6 });
+    const r = points.length > 60 ? 4 : 5.5;
+    for (const [x, y] of points) items.push({ t: "area", points: Array.from({ length: 12 }, (_, a) => [X(x) + r * Math.cos((a * Math.PI) / 6), Y(y) + r * Math.sin((a * Math.PI) / 6)] as Point), pen: "peacock", full: true, clean: true });
+    if (Math.abs(mark.fits ?? 0) > 0.3) {
+      const n = points.length, mx = points.reduce((a, p) => a + p[0], 0) / n, my = points.reduce((a, p) => a + p[1], 0) / n;
+      const k = points.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / (points.reduce((a, p) => a + (p[0] - mx) ** 2, 0) || 1);
+      // The line goes as far as there are dots, and stays in the picture.
+      const line = Array.from({ length: 41 }, (_, i) => { const x = Math.min(...points.map((p) => p[0])) + (i / 40) * (Math.max(...points.map((p) => p[0])) - Math.min(...points.map((p) => p[0]))); return [x, my + k * (x - mx)] as Point; }).filter(([, y]) => y >= ya && y <= yb);
+      if (line.length > 1) items.push({ t: "line", points: line.map(([x, y]): Point => [X(x), Y(y)]), pen: "turmeric", width: 3.2 });
+    }
     return [box, items];
   }
 
@@ -872,6 +992,8 @@ export class Layout {
 }
 
 /** The colours of the parts of a whole, in an order in which neighbours can be told apart. */
+/** The colours of several rows of numbers, always in this order. */
+const ROWS: Pen[] = ["peacock", "turmeric", "jamun", "leaf"];
 const SHARES: Pen[] = ["sindoor", "peacock", "turmeric", "jamun", "leaf"];
 /** 1234567 as it is written in India: 12,34,567. */
 const grouped = (v: number) => v.toLocaleString("en-IN", { maximumFractionDigits: 2 }).replace("-", "−");

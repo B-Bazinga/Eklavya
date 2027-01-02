@@ -3,6 +3,7 @@ import { LANGUAGES, due, isOffer, type Material } from "@eklavya/engine";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { panelsOf } from "../board/panels";
+import { holdsOf } from "../live/classroom";
 import { addExamples } from "../live/examples";
 import { store, type Learner, type Lesson, type Subject } from "../live/store";
 import { Cover } from "./Cover";
@@ -217,7 +218,7 @@ function Books({ books, onBook, reload, onFile, onFiles }: { books: Material[]; 
         {books.map((b) => (
           <li key={b.id} className="flex min-h-18 items-center gap-4 border-b-[1.5px] border-line py-2.5 last:border-0">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-peacock/12 text-peacock"><Icon icon={kindOf(b.name)} size={24} /></span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[17px] leading-[1.4] font-semibold">{b.name}</span><span className="text-[15px] text-ink-2">{many(b.pages, "page")}, since {day.format(b.added)}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[17px] leading-[1.4] font-semibold">{b.name}</span><span className="text-[15px] text-ink-2">{holdsOf(b)}, since {day.format(b.added)}</span></span>
             <button type="button" className={`${pill} !h-10 !text-[15px]`} onClick={() => onBook(b)}>Learn from it</button>
             <IconButton icon={Delete02Icon} label={`Delete ${b.name}`} onClick={() => void store.removeMaterial(b.id).then(reload)} />
           </li>

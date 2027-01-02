@@ -15,8 +15,14 @@ const FPS = 24;
 const HAND = 2;
 const RATE = 48_000;
 
-/** Lets the page work between two frames. Timers would be too slow for that in a window that is behind others. */
-const breathe = () => new Promise<void>((resolve) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); resolve(); }; c.port2.postMessage(0); });
+/** Lets the page work between two frames. In a window that is seen, its next picture comes first; behind others there is none, and timers would be too slow. */
+const breathe = () => new Promise<void>((resolve) => {
+  if (document.visibilityState === "visible") {
+    const on = () => { clearTimeout(late); setTimeout(resolve); }, late = setTimeout(() => { cancelAnimationFrame(frame); resolve(); }, 120), frame = requestAnimationFrame(on);
+    return;
+  }
+  const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); resolve(); }; c.port2.postMessage(0);
+});
 const ease = (p: number) => (p < 0.5 ? 8 * p ** 4 : 1 - (-2 * p + 2) ** 4 / 2);
 
 /** Sound that is being put together, until it goes into the video. */

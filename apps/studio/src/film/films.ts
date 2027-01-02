@@ -5,6 +5,9 @@ import { store, type Film, type Lesson } from "../live/store";
 
 const SINCE = "films-since";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** When the person did something last. Nobody waits for a recording that nobody watches. */
+let touched = 0;
+for (const e of ["pointerdown", "keydown", "wheel", "drop"]) addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true });
 const lastOf = (l: Lesson) => l.beats.at(-1)?.id ?? 0;
 
 /**
@@ -72,7 +75,7 @@ class Films {
         const { film, video } = await filmLesson(lesson, {
           signal: stop.signal, tags: tagsOf(await aboutFile(lesson, "recording")),
           onProgress: (p) => { if (this.now && p - this.now.p > 0.01) { this.now = { id: id!, p }; this.changed(); } },
-          rest: async () => { while (this.room?.conductor.busy && !stop.signal.aborted) await sleep(700); },
+          rest: async () => { while (!stop.signal.aborted && (this.room?.conductor.busy || this.room?.state.reading || this.room?.state.orb === "thinking" || performance.now() - touched < 2500)) await sleep(500); },
         });
         // It may have been deleted meanwhile.
         if (await store.lesson(id)) await store.saveFilm(film, video);

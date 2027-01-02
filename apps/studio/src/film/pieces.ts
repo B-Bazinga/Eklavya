@@ -78,7 +78,7 @@ export class Pieces {
     const clips = [...new Set([...text.matchAll(/url\((?:&quot;|")?#([\w-]+)/g)].map((m) => m[1]!))].map((id) => this.defs.querySelector(`#${CSS.escape(id)}`)).filter((c) => !!c).map((c) => new XMLSerializer().serializeToString(c)).join("");
     const words = el.textContent ?? "";
     const formula = text.includes("katex");
-    const fonts = this.faces.filter((f) => (formula || !f.family.startsWith("KaTeX")) && (f.family.startsWith("KaTeX") || uses(words, f.ranges))).map((f) => f.css).join("");
+    const fonts = needed(this.faces, words, formula).map((f) => f.css).join("");
     const style = escape(`:root{${this.vars}}${fonts}${this.rules.board}${formula ? this.rules.katex : ""}${text.includes("mermaid") ? this.rules.mermaid : ""}`);
     const [pw, ph] = [Math.max(1, Math.ceil(w * this.scale)), Math.max(1, Math.ceil(h * this.scale))];
     const image = new Image();
@@ -137,4 +137,20 @@ export class Pieces {
 
 const files = new Map<string, string>();
 const ranges = (r: string) => r.split(",").map((p) => { const [a, b] = p.trim().replace(/^U\+/i, "").split("-"); return /\?/.test(a!) ? [parseInt(a!.replace(/\?/g, "0"), 16), parseInt(a!.replace(/\?/g, "F"), 16)] : [parseInt(a!, 16), parseInt(b ?? a!, 16)]; }) as [number, number][];
+/**
+ * The fonts that one drawing needs. Signs such as the rupee stand in the font
+ * of every Indian script. One of them must not bring all those fonts along,
+ * because each goes into the picture again and makes it ten times as heavy.
+ */
+const SHARED = /[\u200B-\u200D\u20A0-\u20CF\u25CC\u0964\u0965]/gu;
+const needed = (all: Face[], words: string, formula: boolean) => {
+  const faces = all.filter((f) => !f.family.startsWith("KaTeX")), letters = words.replace(SHARED, "");
+  const out = faces.filter((f) => uses(letters, f.ranges));
+  for (const sign of new Set(words.match(SHARED))) {
+    if (out.some((f) => uses(sign, f.ranges))) continue;
+    const able = faces.filter((f) => uses(sign, f.ranges)), first = able.find((f) => f.family === "Kalam") ?? able[0];
+    out.push(...able.filter((f) => f.family === first!.family));
+  }
+  return formula ? [...out, ...all.filter((f) => f.family.startsWith("KaTeX"))] : out;
+};
 const uses = (text: string, all: [number, number][]) => { for (const c of text) { const n = c.codePointAt(0)!; if (n > 32 && all.some(([a, b]) => n >= a && n <= b)) return true; } return false; };

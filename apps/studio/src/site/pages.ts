@@ -93,6 +93,15 @@ export const PAGES: Page[] = [
         p("Everything except PDFs and photos is opened on your own computer, at once and without using credit. Office files from before 2007, and files with a password, have to be saved again first."),
         note("Up to 100 pages of a file are read. For more, bring the chapter you need."),
       ] },
+      { title: "Every kind is taught in its own way", blocks: [
+        list(
+          "**Tables**, like Excel and CSV: you see your own rows, charts that compare them, how they develop, and what stands out. The app counts every number itself. Ask things like **Which month was best in each city?**",
+          "**Papers, chapters and Word files**: their own figures come onto the board as they are printed, sentences are quoted word for word, and a drawing beside them makes the hard part simpler.",
+          "**Slides**: the teacher gives the talk that belongs to them, and says what stands between the points.",
+          "**Code**: the real lines, how the parts work together, and one run by hand.",
+          "**A photo**, for example of your homework: the teacher points at what is on it, and gives hints before the solution.",
+        ),
+      ] },
       { title: "Page numbers", blocks: [p("When the teacher says something from your book, it names the page. **Sources** in the study kit lists the places.")] },
       { title: "Use it again", blocks: [p("The book stays in your library under **Documents**. Press **Learn from it** to ask something new. Put it into a subject, and every session of that subject can use it.")] },
     ],
@@ -203,6 +212,7 @@ export const PAGES: Page[] = [
   {
     slug: "whats-new", title: "What is new", group: "Behind it", intro: "Every version and what it brought.",
     parts: [
+      { title: "0.11.0", blocks: [p("2 January 2027"), list("**It teaches by what you bring.** A spreadsheet becomes an analysis, a paper is taught from its own figures and words, slides become the talk that belongs to them, and code is explained from its real lines.", "**Tables**: charts, comparisons, developments over time and the rows that matter, drawn by hand on the board. The app counts every number itself, so they are exact.", "**Papers and books**: the figures of your PDF, Word file or slides go on the board exactly as printed, with their page, and a drawing beside them makes them simpler. Sentences are quoted word for word, and only if they really stand there.", "**Lines go through their points**: a chart of numbers no longer rounds off its peaks.", "Recording a class no longer slows the app down, above all when there is a ₹ on the board.")] },
       { title: "0.10.3", blocks: [p("2 January 2027"), list("**Bring any document**: Word, Excel, PowerPoint, OpenDocument, EPUB, web pages, notebooks, Markdown, CSV and every other kind of text, next to PDFs and photos. They are opened on your own computer, at once and without using credit.", "Learning from your own documents works again. Sarvam had begun to send the text of a document compressed, and the app could not read that.")] },
       { title: "0.10.2", blocks: [p("29 December 2026"), list("**The app tells you when there is a new version**: a button at the top downloads it. Your lessons and settings stay.", "Links open in the browser again, like the one for getting a key.", "Pictures from Wikipedia appear on the board again.", "The installer has the new logo too.")] },
       { title: "0.10.1", blocks: [p("29 December 2026"), list("**A new logo**: the letter ए, drawn by a peacock.", "**Notes and cards in 23 languages**: every one of the 22 languages of the Indian constitution, and English. The teacher speaks eleven of them.", "**Long notes can be translated again**: many sentences travel in one request, and when the minute is used up, the app waits for the next one instead of giving up.")] },

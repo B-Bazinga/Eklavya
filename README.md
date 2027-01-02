@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml"><img src="https://github.com/B-Bazinga/Eklavya/actions/workflows/checks.yml/badge.svg" alt="Checks"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.10.3-B07A1E" alt="Version 0.10.3"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.11.0-B07A1E" alt="Version 0.11.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2F7D4F" alt="MIT licence"></a>
 </p>
 
@@ -26,7 +26,7 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screens/clip-ask.webp" alt="A spoken question is written into the field: How do large language models actually work?"><br><b>Ask, or bring your book</b><br>By voice or by typing. Or drop in a PDF, a Word, Excel or PowerPoint file, a photo of a page or a text and say “teach me this”. It begins while the pages are still being read.</td>
+<td width="50%"><img src="docs/screens/clip-ask.webp" alt="A spoken question is written into the field: How do large language models actually work?"><br><b>Ask, or bring your book</b><br>By voice or by typing. Or drop in a PDF, a Word, Excel or PowerPoint file, a photo of a page or a text and say “teach me this”. It begins while the pages are still being read. A table is analysed with charts, a paper is taught from its own figures.</td>
 <td width="50%"><img src="docs/screens/clip-languages.webp" alt="Eleven languages in a ring around the logo. The greeting changes from English to Tamil and Bengali"><br><b>In your language</b><br>It speaks English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi and Odia, also mixed. The board can be in English while the voice is not.</td>
 </tr>
 <tr>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0, 2 January 2027
+
+- **It teaches by what you bring.** A spreadsheet becomes an analysis, a paper is taught from its own figures and words, slides become the talk that belongs to them, and code is explained from its real lines.
+- **Tables**: charts, comparisons, developments over time and the rows that matter, drawn by hand on the board. The app counts every number itself, so they are exact.
+- **Papers and books**: the figures of your PDF, Word file or slides go on the board exactly as printed, with their page, and a drawing beside them makes them simpler. Sentences are quoted word for word, and only if they really stand there.
+- **Lines go through their points**: a chart of numbers no longer rounds off its peaks.
+- Recording a class no longer slows the app down, above all when there is a ₹ on the board.
+
 ## 0.10.3, 2 January 2027
 
 - **Bring any document**: Word, Excel, PowerPoint, OpenDocument, EPUB, web pages, notebooks, Markdown, CSV and every other kind of text, next to PDFs and photos. They are opened on your own computer, at once and without using credit.

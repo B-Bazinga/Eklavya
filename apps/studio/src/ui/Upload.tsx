@@ -1,12 +1,13 @@
-import { Cancel01Icon, CheckmarkCircle02Icon, CloudUploadIcon, File02Icon, Image02Icon, Pdf01Icon, Txt01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, CheckmarkCircle02Icon, CloudUploadIcon, Doc01Icon, File02Icon, Image02Icon, Pdf01Icon, Ppt01Icon, Txt01Icon, Xls01Icon } from "@hugeicons/core-free-icons";
 import { useState, type DragEvent } from "react";
 import type { RoomState } from "../live/classroom";
 import { settings } from "../live/settings";
 import { Icon, IconButton, strong } from "./Icon";
 
-export const FILES = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.csv";
-export const kindOf = (name: string) => (/\.pdf$/i.test(name) ? Pdf01Icon : /\.(png|jpe?g|webp)$/i.test(name) || !/\./.test(name) ? Image02Icon : /\.(txt|md|csv)$/i.test(name) ? Txt01Icon : File02Icon);
-const KINDS = [[Pdf01Icon, "PDF"], [Image02Icon, "Photo"], [Txt01Icon, "Text"]] as const;
+export const FILES = ".pdf,.docx,.docm,.dotx,.xlsx,.xlsm,.pptx,.pptm,.ppsx,.odt,.ods,.odp,.epub,.rtf,.doc,.xls,.ppt,image/*,text/*,.txt,.md,.markdown,.csv,.tsv,.html,.htm,.json,.ipynb,.xml,.yaml,.yml,.tex,.log,.srt,.vtt,.py,.js,.ts,.java,.c,.cpp,.h,.cs,.go,.rs,.sql,.r";
+export const kindOf = (name: string) => (/\.pdf$/i.test(name) ? Pdf01Icon : /\.(docx?|docm|dotx|odt|rtf)$/i.test(name) ? Doc01Icon : /\.(xlsx?|xlsm|ods|csv|tsv)$/i.test(name) ? Xls01Icon : /\.(pptx?|pptm|ppsx|odp)$/i.test(name) ? Ppt01Icon
+  : /\.(png|jpe?g|jfif|webp|gif|bmp|avif|heic|heif|tiff?)$/i.test(name) || !/\./.test(name) ? Image02Icon : /\.(txt|md|markdown)$/i.test(name) ? Txt01Icon : File02Icon);
+const KINDS = [[Pdf01Icon, "PDF"], [Doc01Icon, "Word"], [Xls01Icon, "Excel"], [Ppt01Icon, "PowerPoint"], [Image02Icon, "Photo"], [Txt01Icon, "Text"]] as const;
 
 /** Where a file is put: click it, or let something fall on it. */
 export function DropZone({ onChoose, onFiles, large }: { onChoose: () => void; onFiles: (files: FileList) => void; large?: boolean }) {
@@ -20,14 +21,14 @@ export function DropZone({ onChoose, onFiles, large }: { onChoose: () => void; o
   if (!large) return (
     <button type="button" onClick={onChoose} {...on} className={`${edge} flex min-h-17 items-center gap-4 rounded-3xl px-4 py-2.5 text-left`}>
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-peacock/12 text-peacock transition-transform duration-200 group-hover:-translate-y-0.5"><Icon icon={CloudUploadIcon} size={24} /></span>
-      <span className="min-w-0 flex-1"><span className="block text-[17px] leading-[1.35] font-medium">Upload a chapter, a paper or a photo</span><span className="block text-[15px] leading-[1.4] text-ink-2 max-sm:hidden">Drop it here or click. I will teach you from it.</span></span>
-      <span aria-hidden className="flex shrink-0 gap-2.5 text-ink-2 max-sm:hidden">{KINDS.map(([icon, name]) => <Icon key={name} icon={icon} size={24} />)}</span>
+      <span className="min-w-0 flex-1"><span className="block text-[17px] leading-[1.35] font-medium">Upload a document or a photo</span><span className="block text-[15px] leading-[1.4] text-ink-2 max-sm:hidden">Drop it here or click. I will teach you from it.</span></span>
+      <span aria-hidden className="flex shrink-0 gap-2 text-ink-2 max-md:hidden">{KINDS.map(([icon, name]) => <Icon key={name} icon={icon} size={24} />)}</span>
     </button>
   );
   return (
     <div {...on} className={`${edge} flex flex-col items-center rounded-[2rem] px-6 py-11 text-center`}>
       <span className="grid size-18 place-items-center rounded-full bg-peacock/12 text-peacock transition-transform duration-200 group-hover:-translate-y-1"><Icon icon={CloudUploadIcon} size={38} /></span>
-      <p className="mt-5 text-[22px] leading-[1.3] font-semibold">Drop a chapter, a paper or a photo here</p>
+      <p className="mt-5 text-[22px] leading-[1.3] font-semibold">Drop a document or a photo here</p>
       <p className="mt-1.5 text-[17px] text-ink-2">It stays on this device, so you can learn from it again.</p>
       <button type="button" className={`${strong} mt-6`} onClick={onChoose}>Choose a file</button>
       <ul className="mt-7 flex flex-wrap justify-center gap-x-7 gap-y-2 text-[15px] text-ink-2">{KINDS.map(([icon, name]) => <li key={name} className="flex items-center gap-2"><Icon icon={icon} size={21} />{name === "PDF" ? `PDF, up to ${settings.mostPages} pages` : name}</li>)}</ul>

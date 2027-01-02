@@ -89,7 +89,8 @@ export const PAGES: Page[] = [
     parts: [
       { title: "Bring it in", blocks: [
         steps("Drop the file anywhere on the page, or press the upload field.", "Write what you want from it, or just **Teach me this**, and send it. You don't have to wait.", "While the pages are being read, the teacher asks what you need it for.", "Then you get the core of it, and go on from there together."),
-        p("PDFs, scans, photos of pages and text files all work."),
+        p("PDFs, scans and photos of pages work, and so do Word, Excel and PowerPoint files, OpenDocument, EPUB books, web pages, Markdown, CSV and every other kind of text."),
+        p("Everything except PDFs and photos is opened on your own computer, at once and without using credit. Office files from before 2007, and files with a password, have to be saved again first."),
         note("Up to 100 pages of a file are read. For more, bring the chapter you need."),
       ] },
       { title: "Page numbers", blocks: [p("When the teacher says something from your book, it names the page. **Sources** in the study kit lists the places.")] },
@@ -202,6 +203,7 @@ export const PAGES: Page[] = [
   {
     slug: "whats-new", title: "What is new", group: "Behind it", intro: "Every version and what it brought.",
     parts: [
+      { title: "0.10.3", blocks: [p("2 January 2027"), list("**Bring any document**: Word, Excel, PowerPoint, OpenDocument, EPUB, web pages, notebooks, Markdown, CSV and every other kind of text, next to PDFs and photos. They are opened on your own computer, at once and without using credit.", "Learning from your own documents works again. Sarvam had begun to send the text of a document compressed, and the app could not read that.")] },
       { title: "0.10.2", blocks: [p("29 December 2026"), list("**The app tells you when there is a new version**: a button at the top downloads it. Your lessons and settings stay.", "Links open in the browser again, like the one for getting a key.", "Pictures from Wikipedia appear on the board again.", "The installer has the new logo too.")] },
       { title: "0.10.1", blocks: [p("29 December 2026"), list("**A new logo**: the letter ए, drawn by a peacock.", "**Notes and cards in 23 languages**: every one of the 22 languages of the Indian constitution, and English. The teacher speaks eleven of them.", "**Long notes can be translated again**: many sentences travel in one request, and when the minute is used up, the app waits for the next one instead of giving up.")] },
       { title: "0.10.0", blocks: [p("27 December 2026"), list("**It writes while it talks**: names, numbers and important facts go on the board as they are said, so you can read along.", "**Better diagrams**: they are prepared before the teacher needs them, with signs, colours that mean something and one thing in the middle. There are charts too.", "**The first page of the app** is printed in dots of ink now, like the website.", "**Class recordings**: every class becomes a video with board, voice and subtitles, made on your own computer.", "**Podcasts in more languages**: make the same podcast in any of the eleven, and share it.", "**One folder for your files**, and you choose where it is. Every session has a folder of its own in it.", "**Files say what they are**: session, kind, language and date are in the name, and also inside the file.", "Podcasts are saved as M4A, which is much smaller.", "The teacher no longer reads the internal names of drawings aloud.")] },

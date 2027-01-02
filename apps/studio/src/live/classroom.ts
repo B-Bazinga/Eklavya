@@ -1,5 +1,5 @@
 import {
-  BulbulVoice, Conductor, Ears, Hooks, LANGUAGES, Layout, isOffer, personaOf, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, outline, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
+  BulbulVoice, Conductor, Ears, FileTrouble, openFile, Hooks, LANGUAGES, Layout, isOffer, personaOf, SarvamError, Tutor, asDocument, asQuery, choosePicture, costLimit, cut, embed, find, findPictures, fits, identify, illustrate, isRomanHindi, languageOf, look, outline, partsOf, readParts, readSkill, readStroke, searchWeb, textOf, toLanguage,
   type Beat, type BoardStyle, type Box, type Cost, type FoundPicture, type Language, type Made, type Mark, type Move, type Material, type PersonaId, type Phase, type Piece, type Point, type Sketch, type Source, type TutorOptions, type Voice, withParts,
 } from "@eklavya/engine";
 import { drawAll, drawMermaid, loadMermaid } from "../board/mermaid";
@@ -17,7 +17,7 @@ import { store, type Learner, type Lesson, type LessonPicture, type PenStroke, t
 import { StudyKit } from "./studykit";
 
 export type Section = { title: string; panel: number };
-export type Notice = "key" | "credit" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "large" | "long" | "limit" | "low" | "storage";
+export type Notice = "key" | "credit" | "busy" | "network" | "refused" | "microphone" | "voice" | "file" | "old" | "photo" | "empty" | "cut" | "fault" | "large" | "long" | "limit" | "low" | "storage";
 export type RoomState = {
   phase: "start" | "lesson";
   /** Which lesson is on the board. */
@@ -520,21 +520,24 @@ export class Classroom {
     this.set({ notice: null });
     show(0, 0);
     try {
-      const plain = /\.(txt|md|markdown|csv)$/i.test(file.name) || file.type.startsWith("text/");
-      if (!plain && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) return this.set({ notice: "file" }), false;
+      const pdf = /\.pdf$/i.test(file.name) || (await file.slice(0, 5).text()) === "%PDF-";
+      const isPhoto = !pdf && (/\.(png|jpe?g|jfif|webp|gif|bmp|avif|heic|heif|tiff?)$/i.test(file.name) || (file.type.startsWith("image/") && !file.type.includes("svg")));
+      // Everything else is opened here: Word, Excel, PowerPoint, books, and text of every kind.
+      const opened = pdf || isPhoto ? null : await openFile(file, file.name);
+      const plain = !!opened && !opened.pictures.length;
       const language = this.state.language ?? this.tutor?.language ?? "en-IN";
-      const pdf = /\.pdf$/i.test(file.name);
-      const image = !plain && !pdf ? await fromFile(file).catch(() => null) : null;
+      const image = isPhoto ? await fromFile(file).catch(() => null) : null;
+      if (isPhoto && !image) return this.set({ notice: "photo" }), false;
       // The way to Sarvam on the website takes 4.4 MB at once.
       const bytes = desktop ? 60e6 : 4_200_000;
-      const { parts, pages: all } = plain ? { parts: [], pages: 1 }
+      const { parts, pages: all } = opened ? { parts: await this.photosIn(opened.pictures), pages: opened.pages.length }
         : pdf ? await partsOf(file, { pages: settings.mostPages, bytes, countable: !settings.hasOwnKey })
-        : { parts: [{ file: file.size > bytes ? await smaller(file).catch(() => file) : file, from: 1, pages: 1 }], pages: 1 };
+        : { parts: [{ file: file.size > bytes || !/\.(png|jpe?g|webp)$/i.test(file.name) ? await smaller(file).catch(() => file) : file, from: 1, pages: 1 }], pages: 1 };
       if (abort.signal.aborted) return false;
       if (parts.some((p) => p.file.size > bytes)) return this.set({ notice: "large" }), false;
       // A photo is put on the board, looked at, and read, if there is something to read.
       const [read, seen] = await Promise.all([
-        plain ? [{ page: 1, text: await file.text() }] : readParts(settings.route(), parts, parts[0]?.file === file || pdf ? name : "photo.jpg", language, abort.signal, show).catch((e) => { if (!image || (e instanceof SarvamError && e.kind !== "refused")) throw e; return []; }),
+        plain ? opened.pages : readParts(settings.route(), parts, pdf ? `${name.replace(/\.pdf$/i, "")}.pdf` : parts[0]?.file === file ? name : "photo.jpg", language, abort.signal, show).then((found) => [...(opened?.pages ?? []), ...found]).catch((e) => { if (opened?.pages.length && !abort.signal.aborted) return opened.pages; if (!image || (e instanceof SarvamError && e.kind !== "refused")) throw e; return []; }),
         image ? look(settings.route(), image.src, "", AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]), true).catch(() => "") : "",
       ]);
       if (abort.signal.aborted) return false;
@@ -545,7 +548,7 @@ export class Classroom {
         if (!pages.length) return false;
       }
       const pieces = cut(pages, name);
-      if (!pieces.length) return this.set({ notice: "file" }), false;
+      if (!pieces.length) return this.set({ notice: "empty" }), false;
       // Without vectors the search by words still works.
       const vectors = await embed(settings.route(), pieces.map((p) => asDocument(p.text)), abort.signal).catch(() => []);
       pieces.forEach((p, i) => { const v = vectors[i]; if (v) p.vector = v; });
@@ -555,18 +558,26 @@ export class Classroom {
       // A document that comes in a subject belongs to all its lessons.
       if (this.state.subject) await this.fileUnder(this.state.subject.id, [material]);
       this.useMaterial(material);
-      if (all > settings.mostPages) this.set({ notice: "long" });
+      if (opened?.long) this.set({ notice: "cut" });
+      else if (pdf && all > settings.mostPages) this.set({ notice: "long" });
       if (this.lesson) this.lesson.material = material.id;
       if (this.tutor && !this.talksAbout) this.tutor.note(`nothing, but added the document "${name}" with ${read.length || 1} pages. Use @material to look into it`);
       return true;
     } catch (e) {
       if (abort.signal.aborted) return false;
       if (e instanceof SarvamError && e.status === 413) this.set({ notice: "large" });
+      else if (e instanceof FileTrouble) { journal("file", { kind: e.kind, ending: name.match(/\.\w+$/)?.[0] }); this.set({ notice: e.kind }); }
       else this.trouble(e);
       return false;
     } finally {
       if (this.reading === abort) this.set({ reading: null });
     }
+  }
+
+  /** Scanned pages that stand in a Word file or on slides, made ready to be read like photos. */
+  private async photosIn(pictures: Blob[]) {
+    const ready = await Promise.all(pictures.map((p) => smaller(p).catch(() => null)));
+    return ready.filter((p) => !!p).map((p, i) => ({ file: p, from: i + 1, pages: 1 }));
   }
 
   /** Puts what the student brought on the board. */
@@ -948,7 +959,7 @@ export class Classroom {
 
   trouble(error: unknown) {
     journal("trouble", { error: String(error), ...(error instanceof SarvamError && { kind: error.kind, status: error.status }) });
-    const kind = error instanceof SarvamError ? error.kind : "busy";
+    const kind = error instanceof SarvamError ? error.kind : error instanceof SyntaxError ? "fault" : "busy";
     this.set({ notice: kind });
   }
 

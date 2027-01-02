@@ -22,6 +22,7 @@ export { Tutor, isOffer, saidPart, type Phase, type Tool, type TutorOptions } fr
 export { sketchItems, type Sketch } from "./board/sketch";
 export { find, type Piece } from "./harness/index-search";
 export { asDocument, asQuery, cut, embed, outline, partsOf, readDocument, readParts, type Material, type Page } from "./harness/material";
+export { FileTrouble, openFile } from "./harness/office";
 export { quote, readExa, searchWeb, type Source } from "./harness/web";
 export * from "./harness/kit";
 export * from "./harness/cards";

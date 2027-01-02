@@ -322,7 +322,7 @@ function App() {
                 <IconButton icon={ImageAdd02Icon} label="Add a picture" pressed={adding} onClick={() => { setAdding(!adding); setPen(null); setTyping(null); }} />
                 {orb(heard ? Math.min(124, innerHeight * 0.16) : phone || innerHeight < 560 ? 64 : 76)}
                 <IconButton icon={TextIcon} label="Type" pressed={typing !== null} onClick={() => { setTyping(typing === null ? "" : null); setAdding(false); }} />
-                <span className="max-sm:hidden"><IconButton icon={FileUploadIcon} label="Upload a chapter, a paper or a photo" onClick={() => files.current?.click()} /></span>
+                <span className="max-sm:hidden"><IconButton icon={FileUploadIcon} label="Upload a document or a photo" onClick={() => files.current?.click()} /></span>
                 <IconButton icon={Book02Icon} label="Study kit" pressed={drawer} onClick={() => setDrawer(!drawer)} />
               </div>
             </div>

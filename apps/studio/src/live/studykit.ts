@@ -1,5 +1,5 @@
 import {
-  BulbulVoice, LANGUAGES, answer, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, translate, wavHead, translateCards, translateNotes, isSpoken, textOf,
+  BulbulVoice, LANGUAGES, SarvamError, answer, find, makeCards, makeDetails, makeNotes, makePodcast, makeQuiz, newCard, translate, wavHead, translateCards, translateNotes, isSpoken, textOf,
   type Answer, type Language, type Notes, type Reading, type Piece, type Told, type Usage,
 } from "@eklavya/engine";
 import { doodleFile } from "../board/doodles";
@@ -199,7 +199,16 @@ export class StudyKit {
       await Promise.all((["A", "B"] as const).map(async (who) => {
         for (const [i, line] of lines.entries()) {
           if (line.who !== who) continue;
-          await voices[who].speak(line.text, (s) => spoken[i]!.push(s), signal);
+          // One sentence that gets stuck must not cost the whole podcast. It is spoken again over a new connection.
+          for (let attempt = 1; ; attempt++) {
+            try { await voices[who].speak(line.text, (s) => spoken[i]!.push(s), signal); break; }
+            catch (e) {
+              if (signal.aborted || attempt === 4 || !(e instanceof SarvamError && (e.kind === "busy" || e.kind === "network"))) throw e;
+              spoken[i] = [];
+              voices[who].close();
+              await new Promise((r) => setTimeout(r, attempt * 1500));
+            }
+          }
           signal.throwIfAborted();
           cost?.spoken(line.text);
           this.spoken.set(name, ++done / lines.length);

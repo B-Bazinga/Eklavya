@@ -14,7 +14,7 @@ export const wide = "mx-auto w-[min(1240px,100%-3rem)] max-sm:w-[calc(100%-2.5re
 export const Download = ({ className = "" }: { className?: string }) => (
   <a href={DOWNLOAD} className={`get group inline-flex w-fit items-center gap-4 rounded-[1.35rem] p-2 pr-7 ${className}`}>
     <span className="pane grid size-14 shrink-0 place-items-center rounded-[0.95rem]"><Windows size={24} /></span>
-    <span className="grid gap-1.5 text-left whitespace-nowrap"><span className="text-[20px] leading-none font-semibold">Download for Windows</span><span className="text-[15px] leading-none opacity-80">Free, 9 MB, Windows 10 and 11</span></span>
+    <span className="grid gap-1.5 text-left whitespace-nowrap"><span className="text-[20px] leading-none font-semibold">Download for Windows</span><span className="text-[15px] leading-none opacity-80">Free, 11 MB, Windows 10 and 11</span></span>
   </a>
 );
 

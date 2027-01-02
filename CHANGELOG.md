@@ -2,7 +2,7 @@
 
 ## 0.11.1, 2 January 2027
 
-- **Nothing made up from long documents**: the teacher now has the text of every chapter in front of it, so names, years and numbers are the ones that stand there, with the right page.
+- **More faithful to long documents**: the teacher now sees how every chapter begins, not only the few passages a search finds, so names, years and numbers come from the document, with their page.
 - A question that you ask right after the opening is answered from your document, and aloud.
 - **A podcast is finished** even when the voice gets stuck in one sentence.
 - Small logos in a document are no longer shown as figures.

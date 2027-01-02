@@ -44,6 +44,39 @@ export class Book {
     return words < 120 ? 2 : words < 350 ? 3 : words < 800 ? 5 : Infinity;
   }
 
+  /**
+   * What the document says beside the passages that were found: all of it when it
+   * is short, or else how each of its chapters begins. A teacher who knows only
+   * the names of the other chapters makes their numbers up.
+   */
+  rest(have: string, most = 14_000): string {
+    const known = flat(have).text, parts: string[] = [];
+    for (const m of this.all) for (const p of m.pieces) {
+      const where = p.page ? `(page ${p.page}) ` : "";
+      // Each heading begins a part of its own.
+      for (const t of p.text.split(/\n(?=#{1,4}\s)/)) { const text = tidy(t.replace(/^#{1,4}\s+(.*)$/gm, "$1.")); if (text && !known.includes(flat(text).text.slice(0, 160))) parts.push(`${where}${text}`); }
+    }
+    if (parts.reduce((n, p) => n + p.length + 1, 0) <= most) return parts.join("\n");
+    const room = parts.length * 130 > most ? parts.filter((_, i) => i % Math.ceil((parts.length * 130) / most) === 0) : parts;
+    const each = Math.floor(most / room.length) - 1;
+    return room.map((p) => (p.length > each ? `${p.slice(0, each - 2).replace(/\s\S*$/, "")} …` : p)).join("\n");
+  }
+
+  /** The sentence that says something about each of these names, for those that the passages found do not mention. */
+  sentences(names: string[], have: string, most = 14): string {
+    const out: string[] = [], known = flat(have).text;
+    for (const name of names) {
+      const n = flat(name).text;
+      if (n.length < 3 || known.includes(n) || out.length >= most) continue;
+      search: for (const m of this.all) for (const p of m.pieces) for (const s of p.text.replace(/\[Figure [^\]]*\]/g, " ").split(/(?<=[.!?।])\s+|\n+/)) {
+        if (/^#/.test(s) || s.length < n.length + 15 || !flat(s).text.includes(n)) continue;
+        out.push(`${p.page ? `(page ${p.page}) ` : ""}${tidy(s).slice(0, 260)}`);
+        break search;
+      }
+    }
+    return out.join("\n");
+  }
+
   /** Figures that are named in some passages. */
   named(text: string) { return [...new Set([...text.matchAll(/\[Figure (p\d+_\d+)/g)].map((m) => m[1]!))].flatMap((id) => this.figure(id) ?? []); }
 

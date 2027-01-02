@@ -112,8 +112,8 @@ export function pageOf(blocks: Block[], page: number): { text: string; figures: 
       const sheet = rows.length ? sheetOf(caption || `Chart on page ${page}`, rows, page) : null;
       if (sheet) sheets.push(sheet);
       const [x1, y1, x2, y2] = b.bbox_norm ?? [];
-      const large = x1 !== undefined && y1 !== undefined && x2 !== undefined && y2 !== undefined && (x2 - x1) * (y2 - y1) > 0.018 && x2 - x1 > 0.1 && y2 - y1 > 0.05;
-      // A sign of the publisher teaches nothing.
+      const large = x1 !== undefined && y1 !== undefined && x2 !== undefined && y2 !== undefined && (x2 - x1) * (y2 - y1) > (caption ? 0.018 : 0.045) && x2 - x1 > 0.1 && y2 - y1 > 0.05;
+      // A sign of the publisher teaches nothing. A small picture that nobody wrote a line below is mostly one.
       if (!large || (!caption && /\b(logo|qr code|barcode|watermark|signature|icon|decorative)\b/i.test(shows.slice(0, 120)))) return [b, caption || shows];
       const id = `p${page}_${figures.length + 1}`;
       figures.push({ id, page, caption, shows, box: [x1, y1, x2, y2] });

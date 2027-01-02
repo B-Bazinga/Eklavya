@@ -366,7 +366,11 @@ export class Tutor {
   private factsFor(section: Section): Promise<string> {
     const query = section.look || `${section.title}. ${section.goal}`;
     let found = this.looked.get(query);
-    if (!found) this.looked.set(query, (found = this.collect("material", query, 4000).then(quote)));
+    if (!found) this.looked.set(query, (found = this.collect("material", query, 4000).then(quote).then((facts) => {
+      // A search finds a few passages. What the plan names and they leave out must not be made up.
+      const more = this.manner && this.manner !== MANNERS.data ? this.material()?.sentences(query.split(/[,;]/).map((x) => x.trim()), facts) : "";
+      return more ? `${facts}\n${more}` : facts;
+    })));
     return found;
   }
 
@@ -380,7 +384,7 @@ export class Tutor {
       const draft = section.again ? null : await Promise.race([this.drafts.get(section.title) ?? null, new Promise<null>((done) => setTimeout(() => done(null), this.o.conductor.busy ? 4000 : 700))]);
       const ready = draft && this.isShown(draft) ? await this.deeper(section) : draft;
       this.reader.prepare(ready?.marks ?? []);
-      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth, section.again ? unfinished(this.drawn) : "", ready?.holds, section.again ? "" : this.unseen(found || this.facts, section));
+      return ask.section(section, p, last, !!section.again, found || this.facts, this.o.depth, section.again ? unfinished(this.drawn) : "", ready?.holds, section.again ? "" : this.unseen(found || this.facts, section), this.manner && this.manner !== MANNERS.data ? this.material()?.rest(found || this.facts) : "");
     }, section);
   }
 
@@ -638,7 +642,9 @@ export class Tutor {
       if (book) return this.speak("meanwhile", ask.meanwhile(text));
       if (agrees && this.plan && this.todo.length) return this.goOn();
       if (!agrees) this.replan();
-      return this.speak("steer", ask.steer(text, drew));
+      // A question about the document is answered from the document, here as everywhere.
+      const facts = this.passages(text);
+      return this.speak("steer", async () => ask.steer(text, drew, await facts, !!this.material()));
     }
     this.lastQuestion = "";
     const facts = this.passages(text);

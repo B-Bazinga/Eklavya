@@ -94,6 +94,16 @@ test("rows without their sign are written and not read aloud", () => {
   const lines = new ChalkReader().feed("@table n | action\nn=2 | mark 4, 6, 8\n|---|---|\n| n=3 | mark 9 |\n> Now look.\n");
   expect(lines.map((l) => (l.type === "say" ? l.text : l.type === "mark" && l.mark.kind === "row" ? l.mark.cells : l.type))).toEqual(["mark", ["n=2", "mark 4, 6, 8"], ["n=3", "mark 9"], "Now look."]);
 });
+test("names that a search leaves out come with their sentence and page", () => {
+  const mill: Material = { id: "m9", name: "mill.pdf", pages: 9, added: 0, kind: "paper", pieces: [
+    { text: "# Chapter 4. The Salt filter\nThe mill is old. The salt filter was rebuilt in 1921.", page: 7, vector: [] }, { text: "## The Night valve\nThe night valve was rebuilt in 1935.", page: 11, vector: [] }] } as unknown as Material;
+  const book = new Book([mill]);
+  expect(book.rest("")).toBe("(page 7) Chapter 4. The Salt filter. The mill is old. The salt filter was rebuilt in 1921.\n(page 11) The Night valve. The night valve was rebuilt in 1935.");
+  const long = { ...mill, pieces: Array.from({ length: 10 }, (_, i) => ({ text: `# Chapter ${i + 1}\nPart ${i + 1} was rebuilt in ${1900 + i}. ${"The mill is old. ".repeat(30)}`, page: i + 1, vector: [] })) } as unknown as Material;
+  const all = new Book([long]).rest("", 2000);
+  expect(all.length).toBeLessThanOrEqual(2000);
+  for (let i = 0; i < 10; i++) expect(all).toContain(`(page ${i + 1}) Chapter ${i + 1}. Part ${i + 1} was rebuilt in ${1900 + i}.`);
+});
 test("the charts that are suggested can all be drawn", () => {
   const book = new Book([sales]);
   const lines = book.views().split("\n").filter((l) => l.startsWith("@data"));

@@ -106,6 +106,14 @@ test("a figure is built in the background while the lesson goes on", async () =>
   expect(sketches).toEqual(["prism data:image/svg+xml"]);
 });
 
+test("a question right after the opening is answered from the document", async () => {
+  const r = await room({}, 25, { fromMaterial: true, tools: { material: async () => [{ title: "mill.pdf", url: "", page: 22, text: "The maker burned the drawings in 1971." }] } });
+  await r.begin("Why was the reed clock never copied?");
+  await r.until(() => r.prompts().some((b) => String(b.messages.at(-1)!.content).includes("The student answers: Why was the reed clock")), "the answer");
+  const asked = r.prompts().map((b) => String(b.messages.at(-1)!.content)).find((c) => c.includes("The student answers: Why was the reed clock"))!;
+  expect(asked).toContain("burned the drawings in 1971");
+});
+
 test("a lesson from material starts with what is in it and keeps the sources", async () => {
   const sources: Source[] = [];
   const asked: string[] = [];

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.2, 2 January 2027
+
+- **Updates are easier to see**: when there is a new version, the first page says once what it brings. The button in the bar stays until you have it, and a lesson is never interrupted.
+- **No update is missed**: without internet, or after the computer slept, Eklavya looks again soon instead of hours later.
+- Eklavya 0.10.1 and older cannot tell you about new versions. If you have one of them, download this one once by hand.
+
 ## 0.11.1, 2 January 2027
 
 - **More faithful to long documents**: the teacher now sees how every chapter begins, not only the few passages a search finds, so names, years and numbers come from the document, with their page.

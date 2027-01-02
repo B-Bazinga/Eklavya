@@ -1,7 +1,7 @@
 import { PAGE, columnX, moved, type Box, type Drawing, type Item, type Move, type Pen, type Point } from "@eklavya/engine";
 import gsap from "gsap";
 import { doodle } from "./doodles";
-import { brush, byHand, frame, wash, type Inked } from "./hand";
+import { brush, byHand, even, frame, wash, type Inked } from "./hand";
 import { clean } from "./mermaid";
 import { boardPicture } from "./picture";
 import { renderMath } from "./measure";
@@ -208,7 +208,8 @@ export class BoardView {
       case "line":
         // Rules and strokes of a shadow are quick, and nobody looks at them one by one.
         if (item.quiet || item.light || (item.clean && item.points.length < 6)) return [this.path(`M${item.points.map((q) => q.join(" ")).join("L")}`, item.pen, item.width, group, item)];
-        return [this.inked(item.clean ? item.points.map(([x, y]): Inked => [x, y, 0.5]) : byHand(item.points, seed, { curved: item.curved }), item.pen, item.width * 1.45, group, item.dashed)];
+        // The pen cuts corners. Between points that lie close together it cannot, and a line of numbers goes through every one.
+        return [this.inked(item.clean ? (item.curved ? item.points : even(item.points, 5)).map(([x, y]): Inked => [x, y, 0.5]) : byHand(item.points, seed, { curved: item.curved }), item.pen, item.width * 1.45, group, item.dashed)];
       case "shape": {
         if (item.clean) return this.card(item, group);
         const around = frame(item.shape, item.box, seed);

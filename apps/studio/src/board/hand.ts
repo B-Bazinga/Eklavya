@@ -28,7 +28,7 @@ function smooth(p: Point[]): Point[] {
 }
 
 /** Points at equal distances. */
-function even(p: Point[], step: number): Point[] {
+export function even(p: Point[], step: number): Point[] {
   const out: Point[] = [p[0]!];
   let left = step;
   for (let i = 1; i < p.length; i++) {

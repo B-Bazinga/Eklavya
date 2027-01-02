@@ -13,6 +13,7 @@ import { Orb } from "./orb/Orb";
 import "./styles.css";
 import { AddPicture } from "./ui/AddPicture";
 import { Bar, barButton } from "./ui/Bar";
+import { UpdateMessage } from "./ui/Update";
 import { Caption } from "./ui/Caption";
 import { Icon, IconButton, pill } from "./ui/Icon";
 import { Painting } from "./ui/Painting";
@@ -284,6 +285,7 @@ function App() {
             )}
           </AnimatePresence>
 
+          {!started && ready && <UpdateMessage />}
           {started && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-ground from-62% to-transparent" />}
           {started && (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2 max-sm:bottom-2 [&>*]:pointer-events-auto">

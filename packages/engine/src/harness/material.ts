@@ -1,11 +1,17 @@
 import type { PDFDocument as Pdf } from "pdf-lib";
 import { SarvamError, kindOf, post, type Route } from "../sarvam/route";
 import { PAGE } from "../sarvam/meter";
+import { sheetOf, type Sheet } from "./data";
 import type { Piece } from "./index-search";
+import type { Kind } from "./office";
 import { safe } from "./web";
 
-export type Page = { page: number; text: string };
-export type Material = { id: string; name: string; pages: number; pieces: Piece[]; added: number };
+export type Page = { page: number; text: string; figures?: Spot[]; sheets?: Sheet[] };
+/** Where a figure stands on its page: left, top, right and bottom, as parts of the page. */
+export type Spot = { id: string; page: number; caption: string; shows: string; box: [number, number, number, number] };
+/** A picture of the document. Its image is stored on its own. */
+export type Figure = { id: string; page: number; caption: string; shows: string; w: number; h: number };
+export type Material = { id: string; name: string; pages: number; pieces: Piece[]; added: number; kind?: Kind; figures?: Figure[]; sheets?: Sheet[] };
 
 const plain = (html: string) => html
   .replace(/<\/(td|th)>/gi, " | ").replace(/<\/(tr|p|div|li|h\d)>|<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")
@@ -57,8 +63,8 @@ export async function readParts(route: Route, parts: Part[], name: string, langu
     for (let i = next++; i < parts.length; i = next++) {
       const { file, from } = parts[i]!;
       try {
-        const read = await readDocument(route, file, name, language, signal, (d, all) => { done[i] = d; known[i] ||= all; onProgress(sum(done), sum(known)); });
-        pages[i] = read.map((p) => ({ ...p, page: p.page + from - 1 }));
+        const read = await readDocument(route, file, name, language, signal, (d, all) => { done[i] = d; known[i] ||= all; onProgress(sum(done), sum(known)); }, from);
+        pages[i] = read;
       } catch (e) {
         // One part that cannot be read must not cost the student the others.
         if (signal.aborted || (e instanceof SarvamError && (e.kind === "key" || e.kind === "credit"))) throw e;
@@ -82,11 +88,53 @@ export function outline(pieces: Piece[], most: number): string {
   return Array.from({ length: n }, (_, i) => line(pieces[Math.floor((i * pieces.length) / n)]!, each)).join("\n");
 }
 
+type Block = { text?: string; layout_tag?: string; reading_order?: number; bbox_norm?: number[] };
+const CAPTION = /caption/;
+/** The text of a page in its order, where its figures stand on it, and its tables to count with. */
+export function pageOf(blocks: Block[], page: number): { text: string; figures: Spot[]; sheets: Sheet[] } {
+  const figures: Spot[] = [], sheets: Sheet[] = [];
+  const tag = (b?: Block) => b?.layout_tag ?? "";
+  const used = new Set<Block>();
+  /** The caption below it, or above it. */
+  const captionOf = (i: number, what: RegExp) => {
+    const near = [blocks[i + 1], blocks[i - 1]].find((b) => b?.text && !used.has(b) && (CAPTION.test(tag(b)) || what.test(b.text)) && plain(b.text).length < 400);
+    if (near) used.add(near);
+    return near ? plain(near.text!).replace(/\s+/g, " ") : "";
+  };
+  const rowsOf = (text: string) => (/<t[rdh]\b/i.test(text) ? [...text.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1]!.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => plain(c[1]!)))
+    : text.split("\n").filter((l) => /^\s*\|/.test(l) && !/^[\s|:-]+$/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim())));
+  const parts = blocks.map((b, i): [Block, string] => {
+    const text = b.text ?? "";
+    if (/^(header|footer|page-number)$/.test(tag(b))) return [b, ""];
+    if (/^(image|figure|picture|chart|diagram)$/.test(tag(b))) {
+      const caption = captionOf(i, /^\s*(fig(ure)?|abb|chart|diagram|image|चित्र|आकृति)\b\.?\s*\d/i), shows = plain(text).replace(/\s+/g, " ").slice(0, 700);
+      const rows = tag(b) === "chart" ? rowsOf(text) : [];
+      const sheet = rows.length ? sheetOf(caption || `Chart on page ${page}`, rows, page) : null;
+      if (sheet) sheets.push(sheet);
+      const [x1, y1, x2, y2] = b.bbox_norm ?? [];
+      const large = x1 !== undefined && y1 !== undefined && x2 !== undefined && y2 !== undefined && (x2 - x1) * (y2 - y1) > 0.018 && x2 - x1 > 0.1 && y2 - y1 > 0.05;
+      // A sign of the publisher teaches nothing.
+      if (!large || (!caption && /\b(logo|qr code|barcode|watermark|signature|icon|decorative)\b/i.test(shows.slice(0, 120)))) return [b, caption || shows];
+      const id = `p${page}_${figures.length + 1}`;
+      figures.push({ id, page, caption, shows, box: [x1, y1, x2, y2] });
+      return [b, `[Figure ${id}${caption ? `: ${caption.replace(/[[\]]/g, "")}` : ""}]\n${rows.length ? "Its numbers" : "It shows"}: ${shows}`];
+    }
+    if (tag(b) === "table") {
+      const caption = captionOf(i, /^\s*(table|tab|तालिका|सारणी)\b\.?\s*\d/i);
+      const sheet = sheetOf(caption || `Table on page ${page}`, rowsOf(text), page);
+      if (sheet) sheets.push(sheet);
+      return [b, `${caption ? `${caption}\n` : ""}${plain(text)}`];
+    }
+    return [b, text && (/title|heading|headline/.test(tag(b)) ? `# ${plain(text)}` : plain(text))];
+  });
+  return { text: parts.filter(([b, t]) => t && !used.has(b)).map(([, t]) => t).join("\n\n"), figures, sheets };
+}
+
 /** Longest time a document may take. */
 const PATIENCE = 8 * 60_000;
 
 /** Reads a PDF of at most 20 pages or a photo with Document AI, page by page. */
-export async function readDocument(route: Route, file: Blob, name: string, language: string, signal: AbortSignal, onProgress: (done: number, all: number) => void): Promise<Page[]> {
+export async function readDocument(route: Route, file: Blob, name: string, language: string, signal: AbortSignal, onProgress: (done: number, all: number) => void, /** The number of its first page. */ from = 1): Promise<Page[]> {
   // Document AI does not answer pages of other sites, so there may be another way to it.
   const base = `${route.files ?? route.http}/doc-ai/v1/job`;
   const headers: Record<string, string> = route.key ? { "api-subscription-key": route.key } : {};
@@ -132,13 +180,13 @@ export async function readDocument(route: Route, file: Blob, name: string, langu
   let cursor = "";
   do {
     const r = await call(`/${id}/results${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`) as {
-      next_cursor?: string | null; documents?: { pages?: { page_num?: number; blocks?: { text?: string; layout_tag?: string; reading_order?: number }[] }[] }[];
+      next_cursor?: string | null; documents?: { pages?: { page_num?: number; blocks?: Block[] }[] }[];
     };
     for (const p of r.documents?.[0]?.pages ?? []) {
       const blocks = [...(p.blocks ?? [])].sort((a, b) => (a.reading_order ?? 0) - (b.reading_order ?? 0));
-      const text = blocks.filter((b) => b.text && !/^(header|footer|page-number)$/.test(b.layout_tag ?? ""))
-        .map((b) => (/title|heading/.test(b.layout_tag ?? "") ? `# ${plain(b.text!)}` : plain(b.text!))).join("\n\n");
-      if (text) pages.push({ page: p.page_num ?? pages.length + 1, text });
+      const page = (p.page_num ?? pages.length + 1) + from - 1;
+      const { text, figures, sheets } = pageOf(blocks, page);
+      if (text) pages.push({ page, text, ...(figures.length && { figures }), ...(sheets.length && { sheets }) });
     }
     cursor = r.next_cursor ?? "";
   } while (cursor);

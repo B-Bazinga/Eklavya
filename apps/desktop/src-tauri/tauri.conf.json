@@ -8,7 +8,7 @@
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' data: ipc: http://ipc.localhost https://ipc.localhost https://mcp.exa.ai https://*.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org https://api.github.com; base-uri 'self'; form-action 'self'",
+      "csp": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' data: ipc: http://ipc.localhost https://ipc.localhost https://mcp.exa.ai https://*.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org https://api.github.com; base-uri 'self'; form-action 'self'",
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },

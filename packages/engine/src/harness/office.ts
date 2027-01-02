@@ -1,7 +1,12 @@
+import { headAt, sheetOf, turned, type Sheet } from "./data";
 import type { Page } from "./material";
 
 /** What was found in a file: its text by pages, slides, sheets or chapters, and the pictures in it that may hold more. */
-export type Opened = { pages: Page[]; pictures: Blob[]; long: boolean };
+export type Opened = { pages: Page[]; pictures: Blob[]; long: boolean; kind: Kind; sheets: Sheet[]; figures: Found[] };
+/** What sort of thing was brought. It decides how the lesson is taught. */
+export type Kind = "data" | "paper" | "slides" | "code" | "photo";
+/** A picture that stands in a file. The text of its page has `[Figure id]` where it stands. */
+export type Found = { id: string; page: number; caption: string; file: Blob };
 /** A file that cannot be opened here, and why. */
 export class FileTrouble extends Error { constructor(readonly kind: "file" | "old") { super(kind); } }
 
@@ -39,6 +44,33 @@ async function unzip(file: Blob): Promise<Zip> {
   };
   return { names: [...at.keys()], bytes, text: async (name) => utf8.decode(await bytes(name)) };
 }
+
+/** The pictures of a file, in the order in which they are met. */
+class Art {
+  private all: { id: string; page: number; caption: string; part: string }[] = [];
+  constructor(private zip: Zip) {}
+  /** Keeps a picture, and answers with the sign that stands for it in the text. */
+  add(part: string, page: number, alt: string): string {
+    if (!/\.(png|jpe?g|webp|gif|bmp)$/i.test(part) || !this.zip.names.includes(part) || this.all.length > 400) return "";
+    const id = `p${page}_${this.all.filter((a) => a.page === page).length + 1}`;
+    // Word invents descriptions of its own, which help nobody.
+    this.all.push({ id, page, part, caption: /generated|^(picture|image|graphic|bild)\s*\d*$/i.test(alt) ? "" : alt.replace(/\s+/g, " ").trim().slice(0, 200) });
+    return `[Figure ${id}]`;
+  }
+  /** Without what comes again on many pages, like a logo, and without lines and dots. */
+  async take(most = 40): Promise<Found[]> {
+    const often = new Map<string, number>();
+    for (const a of this.all) often.set(a.part, (often.get(a.part) ?? 0) + 1);
+    const out: Found[] = [];
+    for (const a of this.all) {
+      if (out.length >= most || often.get(a.part)! > 2) continue;
+      const bytes = await this.zip.bytes(a.part);
+      if (bytes.length > 5000) out.push({ id: a.id, page: a.page, caption: a.caption, file: new Blob([bytes], { type: `image/${a.part.match(/\w+$/)![0].toLowerCase().replace("jpg", "jpeg")}` }) });
+    }
+    return out;
+  }
+}
+type Links = Map<string, { type: string; to: string }>;
 
 // ---- marks ----------------------------------------------------------------
 
@@ -79,8 +111,7 @@ function table(rows: string[][], name = ""): string {
   const full = rows.map((r) => r.map((c) => c.replace(/\s+/g, " ").trim())).filter((r) => r.some(Boolean));
   if (!full.length) return "";
   // A title above the table is not its head.
-  const wide = Math.max(...full.map((r) => r.filter(Boolean).length));
-  const k = Math.max(0, full.findIndex((r) => r.filter(Boolean).length >= Math.max(2, wide * 0.6)));
+  const k = headAt(full);
   const line = (r: string[]) => r.join(" | ").replace(/( \| )+$/, "");
   const head = full[k]!;
   const body = full.slice(k + 1);
@@ -95,14 +126,15 @@ function table(rows: string[][], name = ""): string {
 
 // ---- Word -----------------------------------------------------------------
 
-async function word(zip: Zip): Promise<Page[]> {
+async function word(zip: Zip, art: Art): Promise<Page[]> {
   const heads = new Set<string>();
   let style = "";
   walk(await zip.text("word/styles.xml"), { open: (n, tag) => { if (n === "style") style = attr(tag, "w:styleId") ?? ""; else if (n === "name" && /^(heading|title)/i.test(attr(tag, "w:val") ?? "")) heads.add(style); } });
   const pages: string[][] = [[]];
-  const read = (xml: string) => {
+  const read = (xml: string, to: Links) => {
     let text = "";
     let on = false;
+    let alt = "";
     let head = false;
     let item = false;
     const tables: { rows: string[][]; cell: string[] }[] = [];
@@ -114,6 +146,8 @@ async function word(zip: Zip): Promise<Page[]> {
         else if (n === "tab") text += " ";
         else if (n === "pStyle") { const s = attr(tag, "w:val") ?? ""; head = heads.has(s) || /^(heading|title)/i.test(s); item ||= /^list/i.test(s); }
         else if (n === "numPr") item = true;
+        else if (n === "docPr") alt = attr(tag, "descr") ?? "";
+        else if (n === "blip") { const l = to.get(attr(tag, "r:embed") ?? ""); const sign = l && art.add(l.to, pages.length, alt); if (sign) pages.at(-1)!.push(sign); }
         else if (n === "tbl") tables.push({ rows: [], cell: [] });
         else if (n === "tr") tables.at(-1)?.rows.push([]);
         else if (n === "tc" && tables.length) tables.at(-1)!.cell = [];
@@ -141,14 +175,14 @@ async function word(zip: Zip): Promise<Page[]> {
     });
   };
   const main = [...(await links(zip, "")).values()].find((l) => /\/officeDocument$/.test(l.type))?.to ?? "word/document.xml";
-  read(await zip.text(main));
-  for (const n of ["word/footnotes.xml", "word/endnotes.xml"]) read(await zip.text(n));
+  read(await zip.text(main), await links(zip, main));
+  for (const n of ["word/footnotes.xml", "word/endnotes.xml"]) read(await zip.text(n), new Map());
   return pages.map((p, i) => ({ page: i + 1, text: p.join("\n\n") }));
 }
 
 // ---- PowerPoint -----------------------------------------------------------
 
-function slide(xml: string): string[] {
+function slide(xml: string, picture: (id: string, alt: string) => string = () => ""): string[] {
   const out: string[] = [];
   let text = "";
   let on = false;
@@ -156,9 +190,12 @@ function slide(xml: string): string[] {
   let skip = false;
   let rows: string[][] | null = null;
   let cell: string[] = [];
+  let alt = "";
   walk(xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, ""), {
     open: (n, tag) => {
       if (n === "sp") title = skip = false;
+      else if (n === "cNvPr") alt = attr(tag, "descr") ?? "";
+      else if (n === "blip") { const sign = picture(attr(tag, "r:embed") ?? "", alt); if (sign) out.push(sign); }
       else if (n === "ph") { const t = attr(tag, "type") ?? ""; title = /title/i.test(t); skip = /^(sldNum|dt|ftr|hdr)$/.test(t); }
       else if (n === "p") text = "";
       else if (n === "t") on = true;
@@ -178,14 +215,15 @@ function slide(xml: string): string[] {
   return out;
 }
 
-async function slides(zip: Zip): Promise<Page[]> {
+async function slides(zip: Zip, art: Art): Promise<Page[]> {
   const to = await links(zip, "ppt/presentation.xml");
   const order: string[] = [];
   walk(await zip.text("ppt/presentation.xml"), { open: (n, tag) => { const l = n === "sldId" ? to.get(attr(tag, "r:id") ?? "") : undefined; if (l) order.push(l.to); } });
   return Promise.all(order.map(async (part, i) => {
-    const notes = [...(await links(zip, part)).values()].find((l) => /\/notesSlide$/.test(l.type));
+    const own = await links(zip, part);
+    const notes = [...own.values()].find((l) => /\/notesSlide$/.test(l.type));
     const said = notes ? slide(await zip.text(notes.to)) : [];
-    return { page: i + 1, text: [...slide(await zip.text(part)), ...(said.length ? [`Notes of the speaker: ${said.join(" ")}`] : [])].join("\n\n") };
+    return { page: i + 1, text: [...slide(await zip.text(part), (id, alt) => { const l = own.get(id); return l ? art.add(l.to, i + 1, alt) : ""; }), ...(said.length ? [`Notes of the speaker: ${said.join(" ")}`] : [])].join("\n\n") };
   }));
 }
 
@@ -199,7 +237,7 @@ const date = (n: number, from1904: boolean) => {
 const column = (ref: string) => [...ref.replace(/\d+$/, "")].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
 const short = (n: number) => String(Number(n.toPrecision(12)));
 
-async function sheets(zip: Zip): Promise<{ pages: Page[]; long: boolean }> {
+async function sheets(zip: Zip): Promise<{ pages: Page[]; long: boolean; sheets: Sheet[] }> {
   const shared: string[] = [];
   let on = false;
   let aloud = false;
@@ -234,6 +272,7 @@ async function sheets(zip: Zip): Promise<{ pages: Page[]; long: boolean }> {
     if (n === "workbookPr") from1904 = /^(1|true)$/.test(attr(tag, "date1904") ?? "");
   } });
   const pages: Page[] = [];
+  const counted: Sheet[] = [];
   let left = ROWS;
   let long = false;
   for (const { name, part } of all) {
@@ -270,14 +309,17 @@ async function sheets(zip: Zip): Promise<{ pages: Page[]; long: boolean }> {
     });
     left -= rows.length;
     const text = table(rows, name);
-    if (text) pages.push({ page: pages.length + 1, text });
+    if (text) { pages.push({ page: pages.length + 1, text }); counted.push(...sheetsOf(name, rows)); }
   }
-  return { pages, long };
+  return { pages, long, sheets: counted };
 }
 
 // ---- OpenDocument, as LibreOffice and Google Docs save it ------------------
 
-async function open(zip: Zip): Promise<{ pages: Page[]; long: boolean }> {
+/** A table to count with, and the same turned when its columns are months. */
+const sheetsOf = (name: string, rows: string[][], page?: number) => { const s = sheetOf(name, rows, page), t = s && turned(s); return [...(s ? [s] : []), ...(t ? [t] : [])]; };
+
+async function open(zip: Zip, art: Art): Promise<{ pages: Page[]; long: boolean; sheets: Sheet[] }> {
   const pages: { name: string; text: string[] }[] = [{ name: "", text: [] }];
   const type = await zip.text("mimetype");
   const sheet = type.includes("spreadsheet");
@@ -287,6 +329,7 @@ async function open(zip: Zip): Promise<{ pages: Page[]; long: boolean }> {
   let rows: string[][] | null = null;
   let cell: string[] = [];
   let times = 1;
+  const counted: Sheet[] = [];
   let left = ROWS;
   let long = false;
   walk((await zip.text("content.xml")).replace(/<office:annotation[\s\S]*?<\/office:annotation>/g, ""), {
@@ -295,6 +338,7 @@ async function open(zip: Zip): Promise<{ pages: Page[]; long: boolean }> {
       else if (n === "s") text += " ".repeat(Math.min(20, Number(attr(tag, "text:c") ?? 1)));
       else if (n === "tab") text += " ";
       else if (n === "line-break") text += "\n";
+      else if (n === "image" && !sheet && !rows) { const p = pages.length - (shows ? 1 : 0), sign = art.add(attr(tag, "xlink:href") ?? "", Math.max(1, p), ""); if (sign) pages.at(-1)!.text.push(sign); }
       else if (n === "page" && shows) pages.push({ name: "", text: [] });
       else if (n === "table") { rows = []; if (sheet) pages.push({ name: attr(tag, "table:name") ?? "", text: [] }); }
       else if (n === "table-row") rows?.push([]);
@@ -305,10 +349,10 @@ async function open(zip: Zip): Promise<{ pages: Page[]; long: boolean }> {
       if ((n === "p" || n === "h") && !--deep) { const s = text.trim(); if (s) { if (rows) cell.push(s); else pages.at(-1)!.text.push(n === "h" ? `# ${s}` : s); } }
       else if (n === "table-cell" || n === "covered-table-cell") { const row = rows?.at(-1); for (let i = 0; row && i < times; i++) row.push(cell.join(" ")); }
       else if (n === "table-row" && rows) { if (!rows.at(-1)!.some(Boolean)) rows.pop(); else if (left-- <= 0) { rows.pop(); long = true; } }
-      else if (n === "table" && rows) { const p = pages.at(-1)!; const t = table(rows, sheet ? p.name : ""); if (t) p.text.push(t); rows = null; }
+      else if (n === "table" && rows) { const p = pages.at(-1)!; const t = table(rows, sheet ? p.name : ""); if (t) p.text.push(t); if (sheet) counted.push(...sheetsOf(p.name, rows)); rows = null; }
     },
   });
-  return { pages: pages.filter((p) => p.text.length).map((p, i) => ({ page: i + 1, text: p.text.join("\n\n") })), long };
+  return { pages: pages.filter((p) => p.text.length).map((p, i) => ({ page: i + 1, text: p.text.join("\n\n") })), long, sheets: counted };
 }
 
 // ---- text of every kind ----------------------------------------------------
@@ -318,13 +362,17 @@ export const fromHtml = (html: string) => letters(html
   .replace(/\s+/g, " ").replace(/<h[1-6]\b[^>]*>/gi, "\n\n# ").replace(/<li\b[^>]*>/gi, "\n- ").replace(/<\/(td|th)\s*>/gi, " | ").replace(/<br\s*\/?>|<\/tr\s*>/gi, "\n").replace(/<\/?(p|div|section|article|h[1-6]|ul|ol|table|blockquote|pre)\b[^>]*>/gi, "\n\n").replace(/<[^>]+>/g, ""))
   .replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
-async function book(zip: Zip): Promise<Page[]> {
+async function book(zip: Zip, art: Art): Promise<Page[]> {
   let opf = "";
   walk(await zip.text("META-INF/container.xml"), { open: (n, tag) => { if (n === "rootfile") opf ||= attr(tag, "full-path") ?? ""; } });
   const items = new Map<string, string>();
   const order: string[] = [];
   walk(await zip.text(opf), { open: (n, tag) => { if (n === "item") items.set(attr(tag, "id") ?? "", join(folder(opf), decodeURIComponent(attr(tag, "href") ?? ""))); else if (n === "itemref") order.push(attr(tag, "idref") ?? ""); } });
-  return Promise.all(order.map(async (id, i) => ({ page: i + 1, text: fromHtml(await zip.text(items.get(id) ?? "")) })));
+  return Promise.all(order.map(async (id, i) => {
+    const part = items.get(id) ?? "";
+    const html = (await zip.text(part)).replace(/<(?:img|image)\b([^>]*)>/gi, (_, tag: string) => { const src = attr(tag, "src") ?? attr(tag, "xlink:href"); return src ? `<p>${art.add(join(folder(part), decodeURIComponent(src)), i + 1, attr(tag, "alt") ?? "")}</p>` : ""; });
+    return { page: i + 1, text: fromHtml(html) };
+  }));
 }
 
 function fromRtf(rtf: string): string {
@@ -378,6 +426,17 @@ export function rowsOf(text: string): string[][] {
   return rows;
 }
 
+/** A list of things with the same fields is a table too. */
+function records(json: string): string[][] | null {
+  try {
+    const all = JSON.parse(json) as unknown;
+    const list = Array.isArray(all) ? all : all && typeof all === "object" ? Object.values(all).find((v) => Array.isArray(v)) : null;
+    if (!Array.isArray(list) || list.length < 2 || !list.every((x) => x && typeof x === "object" && !Array.isArray(x))) return null;
+    const head = [...new Set(list.slice(0, 200).flatMap((x) => Object.keys(x as object)))];
+    return [head, ...list.map((x) => head.map((h) => { const v = (x as Record<string, unknown>)[h]; return v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); }))];
+  } catch { return null; }
+}
+
 const notebook = (json: string) => {
   const { cells = [] } = JSON.parse(json) as { cells?: { cell_type: string; source: string | string[] }[] };
   return cells.map((c) => { const s = [c.source].flat().join(""); return c.cell_type === "code" ? `Code:\n${s}` : s; }).join("\n\n");
@@ -392,28 +451,42 @@ export async function openFile(file: Blob, name: string): Promise<Opened> {
   let pages: Page[];
   let long = false;
   let pictures: Blob[] = [];
+  let kind: Kind = "paper";
+  let counted: Sheet[] = [];
+  let figures: Found[] = [];
   if (is(0x50, 0x4b)) {
     const zip = await unzip(file);
+    const art = new Art(zip);
     const has = (n: string) => zip.names.includes(n);
     // What it is stands inside. The name of a file can be wrong.
-    if (has("xl/workbook.xml")) ({ pages, long } = await sheets(zip));
-    else if (has("ppt/presentation.xml")) pages = await slides(zip);
-    else if (zip.names.some((n) => n.startsWith("word/"))) pages = await word(zip);
-    else if (has("META-INF/container.xml")) pages = await book(zip);
-    else if (has("content.xml")) ({ pages, long } = await open(zip));
+    if (has("xl/workbook.xml")) { ({ pages, long, sheets: counted } = await sheets(zip)); kind = "data"; }
+    else if (has("ppt/presentation.xml")) { pages = await slides(zip, art); kind = "slides"; }
+    else if (zip.names.some((n) => n.startsWith("word/"))) pages = await word(zip, art);
+    else if (has("META-INF/container.xml")) pages = await book(zip, art);
+    else if (has("content.xml")) { ({ pages, long, sheets: counted } = await open(zip, art)); const type = await zip.text("mimetype"); kind = type.includes("spreadsheet") ? "data" : type.includes("presentation") ? "slides" : "paper"; }
     else throw new FileTrouble("file");
     // A paper or a slide that was scanned, and then put into Word: what it says stands in its pictures.
-    if (pages.reduce((a, p) => a + p.text.length, 0) < 200 * Math.max(1, pages.length)) {
+    if (pages.reduce((a, p) => a + p.text.replace(/\[Figure \w+\]/g, "").trim().length, 0) < 200 * Math.max(1, pages.length)) {
       const found = zip.names.filter((n) => /(^|\/)(media|Pictures|images)\/[^/]+\.(png|jpe?g|webp|bmp|gif)$/i.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
       pictures = (await Promise.all(found.slice(0, 60).map(async (n) => new Blob([await zip.bytes(n)], { type: `image/${/png$/i.test(n) ? "png" : "jpeg"}` })))).filter((b) => b.size > 15_000).slice(0, 20);
     }
+    if (!pictures.length) figures = await art.take();
+    // What is not kept leaves no sign behind, and what stands below a picture is its caption.
+    const kept = new Map(figures.map((f) => [f.id, f]));
+    for (const p of pages) p.text = p.text.replace(/\[Figure (\w+)\]\s*((?:#\s*)?(?:fig(?:ure)?|abb|diagram|picture|photo|चित्र|आकृति)\.?\s*\d[^\n]*)?/gi, (_, id: string, caption?: string) => {
+      const f = kept.get(id);
+      if (f && caption) f.caption = caption.replace(/^#\s*/, "").slice(0, 200);
+      return f ? `[Figure ${id}${f.caption ? `: ${f.caption}` : ""}]\n\n` : caption ?? "";
+    }).trim();
   } else {
     let text = decode(new Uint8Array(await file.arrayBuffer()));
     if (text === null) throw new FileTrouble("file");
     text = text.replace(/^\ufeff/, "");
-    if (/\.(csv|tsv|tab)$/i.test(name)) { const rows = rowsOf(text); long = rows.length > ROWS; text = table(rows.slice(0, ROWS), name); }
+    if (/\.(csv|tsv|tab)$/i.test(name)) { const rows = rowsOf(text); long = rows.length > ROWS; counted = sheetsOf(name.replace(/\.\w+$/, ""), rows.slice(0, ROWS)); kind = "data"; text = table(rows.slice(0, ROWS), name); }
     else if (text.startsWith("{\\rtf")) text = fromRtf(text);
-    else if (/\.ipynb$/i.test(name)) text = notebook(text);
+    else if (/\.ipynb$/i.test(name)) { text = notebook(text); kind = "code"; }
+    else if (/\.json$/i.test(name) && records(text)) { const rows = records(text)!; counted = sheetsOf(name.replace(/\.\w+$/, ""), rows.slice(0, ROWS)); long = rows.length > ROWS; kind = "data"; text = table(rows.slice(0, ROWS), name); }
+    else if (/\.(py|jsx?|tsx?|mjs|java|kt|c|h|cc|cpp|hpp|cs|go|rs|rb|php|swift|sql|r|m|sh|ps1|lua|dart|scala|css)$/i.test(name)) kind = "code";
     else if (/\.(html?|xhtml|svg|mht)$/i.test(name) || /^\s*<(!doctype html|html)\b/i.test(text)) text = /\.svg$/i.test(name) ? fromHtml(text.replace(/<\/?svg\b[^>]*>/gi, "")) : fromHtml(text);
     pages = [{ page: 1, text }];
   }
@@ -426,5 +499,5 @@ export async function openFile(file: Blob, name: string): Promise<Opened> {
     kept.push({ ...p, text: p.text.slice(0, room) });
     room -= p.text.length;
   }
-  return { pages: kept, pictures, long };
+  return { pages: kept, pictures, long, kind: kind === "data" && !counted.length ? "paper" : kind, sheets: counted, figures };
 }

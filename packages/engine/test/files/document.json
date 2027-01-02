@@ -1,0 +1,352 @@
+{
+ "job_id": "01a2d519-6338-7dad-9001-3a2e39c9cde7",
+ "type": "digitise",
+ "status": "completed",
+ "usage": {
+  "pages_total": 2,
+  "pages_processed": 2,
+  "pages_succeeded": 2,
+  "pages_failed": 0,
+  "pages_discarded": 0
+ },
+ "documents": [
+  {
+   "filename": "paper.pdf",
+   "page_count": 2,
+   "status": "completed",
+   "language": "en-IN",
+   "partial": false,
+   "warnings": [],
+   "source_file": {
+    "url": "https://saas-prod-akshar-uploads.s3.ap-south-1.amazonaws.com/01a2a196-f60f-72ad-83f1-0f5fb5ba771f/01a2a196-f614-76dc-b181-359e8545ccfb/jobs/01a2d519-6338-7dad-9001-3a2e39c9cde7/input/01a2d519-6338-7ecf-9902-98fbee985b4f?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Checksum-Mode=ENABLED&X-Amz-Credential=ASIAXII5LRIZRLM6KAKI%2F20270102%2Fap-south-1%2Fs3%2Faws4_request&X-Amz-Date=20270102T063221Z&X-Amz-Expires=4225&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEGIaCmFwLXNvdXRoLTEiSDBGAiEAiT%2FtcyXXDgsEBqMHUQI1YE%2FByG%2B2Lt39rsMUNXH1DyQCIQCp2%2FqNj8xGVPUCU9pWnOT4NneUKnNuVfZd6uRPKmxxjyrDBQgrEAAaDDQ5ODgxNDY1MDkzMSIMnDj6Be1OXpks%2FVcYKqAFF7YqstbZiNceota9NCKT2qSPX%2BBUEgk0xq1haWkA9%2BEPrV6PuLa8%2B6JeFbToWdMZi5jRdQGdDN6m3%2FBOkTRt1GY9rVnR%2FDn2uW3UtzSiHBdDey2EMj%2FRz77FETa6jLOz2bfNnOvcxDIjGB3nd1PoO5XzNMLR%2Fp3ZHkMBkyIEEOeBCppkwW8U3pxblOkO%2FM%2FFOzU2xrGq4hIlYznSSJaGOu2rAwROG4HopK4YYI8bcWgFibK9RmeC3V4l5Vzi1FgYZlzakp2RLeYfgz%2FXnI2WHAfNNosCU%2BwU8u1uZPquiTm7OODPlg%2Byh2OtO5CjrUfo6RP2fJW2G0WCtJQnwvBhR7bMXDUO%2FqeVdPdzdNpaVcBcj40ctqqSw5mgz1xfGUnRD0zUOKDUMItrvWw7%2Bo8ZgTBMBaCGaUoIfHQo9pfljUYHMLeKfLFVaWhDAtHlnYAoAX1rUDTG7z8hjFZIR64gUV%2B8LCiXwhKUQ32h41JS%2BxXmjcvqgCFF2YK9%2BPB4YZdTrM96SmQ4wlnFMc3upqU9BsXnMDMWGK7vxv%2FnGizbxZetRUTOAl9EBXJmwd53UpEigxyUa0Lh891Ify%2BMwCJqPvzHAKrkk5LhyuKP%2Blr2%2Fef9MLt3v7y8IiPbKo66EX45EpIL01LBrfosAa8fCMlvD4GWw2MDHGYbTzsZoPrdi4Es6E1SxVUE2%2FLgwhfXkko3eLqmH%2Fn5vHmeEJqSS6FB4%2FXRp2H%2BIZLuhlW3CeW6riqyOpwvjeu5q8JB2sg9VHN7Qkr9%2BGYJFQeTMTmxS5smu3vfSNecxBULJ6VmcSUBWPemqpPb%2FEGOpwvDWINbsysIUiiT6z8GSXkiVpbz6rNAb3lsVkioDLACDKzstF7vEJK3HEM0K1MrbrMHzHqnn4GoMOGu4dkGOo8BpfEXi3Sm0VyJ6ZRhB3Y8wqK1ulEXf4KbihILxQpWzGmYhzivZK6eBIQH763shk7Y48A4E3rjOsm2zwUekMw3zDBnwEwIbOOXiu%2BjU44xCtyZ4W2xJQQGizwhKOxvlLyj7VzcV88jfU5sCR5fyLdmvu%2BDmlLiYjZ1NrYzKesuwNKkKhSMYKdJ87Qd4b3RjYg%3D&X-Amz-SignedHeaders=host&x-id=GetObject&X-Amz-Signature=2c50e3325f7d282229520eed559a81a38b99ed56fd87ab0cdd55358ead5328b7",
+    "expires_at": "2027-01-02T07:42:47Z"
+   },
+   "pages": [
+    {
+     "page_num": 1,
+     "status": "completed",
+     "image_width": 1242,
+     "image_height": 1757,
+     "rotation_cw": 0,
+     "blocks": [
+      {
+       "block_id": "p1-b1",
+       "text": "Ring Wear in the Zorblat Pump",
+       "layout_tag": "headline",
+       "reading_order": 1,
+       "coordinates": {
+        "x1": 71,
+        "y1": 85,
+        "x2": 735,
+        "y2": 134
+       },
+       "bbox_norm": [
+        0.0571658615136876,
+        0.048377916903813316,
+        0.5917874396135265,
+        0.07626636311895275
+       ]
+      },
+      {
+       "block_id": "p1-b2",
+       "text": "Meera Joshi, Pune Institute of Pumps",
+       "layout_tag": "paragraph",
+       "reading_order": 2,
+       "coordinates": {
+        "x1": 70,
+        "y1": 167,
+        "x2": 422,
+        "y2": 196
+       },
+       "bbox_norm": [
+        0.05636070853462158,
+        0.09504837791690382,
+        0.3397745571658615,
+        0.11155378486055777
+       ]
+      },
+      {
+       "block_id": "p1-b3",
+       "text": "Abstract",
+       "layout_tag": "section-title",
+       "reading_order": 3,
+       "coordinates": {
+        "x1": 70,
+        "y1": 228,
+        "x2": 219,
+        "y2": 263
+       },
+       "bbox_norm": [
+        0.05636070853462158,
+        0.12976664769493454,
+        0.17632850241545894,
+        0.14968696642003415
+       ]
+      },
+      {
+       "block_id": "p1-b4",
+       "text": "The Zorblat pump lifts water 42 metres by turning three hollow rings. We show that ring life is limited by heat at the\nseam and not by load. Steel rings lasted 7000 hours, nearly eight times longer than copper.",
+       "layout_tag": "paragraph",
+       "reading_order": 4,
+       "coordinates": {
+        "x1": 69,
+        "y1": 294,
+        "x2": 1122,
+        "y2": 356
+       },
+       "bbox_norm": [
+        0.05555555555555555,
+        0.16733067729083664,
+        0.9033816425120773,
+        0.20261809903244166
+       ]
+      },
+      {
+       "block_id": "p1-b5",
+       "text": "1 How the pump works",
+       "layout_tag": "section-title",
+       "reading_order": 5,
+       "coordinates": {
+        "x1": 71,
+        "y1": 386,
+        "x2": 442,
+        "y2": 422
+       },
+       "bbox_norm": [
+        0.0571658615136876,
+        0.21969265793966988,
+        0.355877616747182,
+        0.24018212862834376
+       ]
+      },
+      {
+       "block_id": "p1-b6",
+       "text": "Each ring fills at the bottom, turns by half, and empties into the ring above it. Figure 1 shows the three rings and the\nseam where the water passes from one to the next.",
+       "layout_tag": "paragraph",
+       "reading_order": 6,
+       "coordinates": {
+        "x1": 70,
+        "y1": 452,
+        "x2": 1117,
+        "y2": 512
+       },
+       "bbox_norm": [
+        0.05636070853462158,
+        0.257256687535572,
+        0.8993558776167472,
+        0.29140580535002847
+       ]
+      },
+      {
+       "block_id": "p1-b7",
+       "text": "The image shows a vertical stack of three rings labeled \"ring 3,\" \"seam,\" and \"ring 1,\" with a red line to the right indicating that water rises 42 meters.",
+       "layout_tag": "image",
+       "reading_order": 7,
+       "coordinates": {
+        "x1": 260,
+        "y1": 529,
+        "x2": 985,
+        "y2": 932
+       },
+       "bbox_norm": [
+        0.20933977455716588,
+        0.3010813887307911,
+        0.7930756843800322,
+        0.5304496300512237
+       ]
+      },
+      {
+       "block_id": "p1-b8",
+       "text": "Figure 1. The three rings of the Zorblat pump and the seams between them.",
+       "layout_tag": "image-caption",
+       "reading_order": 8,
+       "coordinates": {
+        "x1": 278,
+        "y1": 943,
+        "x2": 960,
+        "y2": 972
+       },
+       "bbox_norm": [
+        0.22383252818035426,
+        0.5367103016505407,
+        0.7729468599033816,
+        0.5532157085941947
+       ]
+      },
+      {
+       "block_id": "p1-b9",
+       "text": "The seam is the weak point. Water that slips back through the seam is compressed and heats the metal to 140 degrees.",
+       "layout_tag": "footnote",
+       "reading_order": 9,
+       "coordinates": {
+        "x1": 69,
+        "y1": 995,
+        "x2": 1136,
+        "y2": 1024
+       },
+       "bbox_norm": [
+        0.05555555555555555,
+        0.566306203756403,
+        0.9146537842190016,
+        0.5828116107000569
+       ]
+      }
+     ]
+    },
+    {
+     "page_num": 2,
+     "status": "completed",
+     "image_width": 1242,
+     "image_height": 1757,
+     "rotation_cw": 0,
+     "blocks": [
+      {
+       "block_id": "p2-b1",
+       "text": "2 Results",
+       "layout_tag": "section-title",
+       "reading_order": 1,
+       "coordinates": {
+        "x1": 72,
+        "y1": 32,
+        "x2": 224,
+        "y2": 64
+       },
+       "bbox_norm": [
+        0.057971014492753624,
+        0.01821286283437678,
+        0.18035426731078905,
+        0.03642572566875356
+       ]
+      },
+      {
+       "block_id": "p2-b2",
+       "text": "We ran forty pumps until the first ring cracked. Figure 2 compares the four metals. Copper cracked after 900 hours\nbecause it softens where the seam is hot.",
+       "layout_tag": "paragraph",
+       "reading_order": 2,
+       "coordinates": {
+        "x1": 71,
+        "y1": 99,
+        "x2": 1112,
+        "y2": 157
+       },
+       "bbox_norm": [
+        0.0571658615136876,
+        0.056346044393853156,
+        0.895330112721417,
+        0.08935685828116106
+       ]
+      },
+      {
+       "block_id": "p2-b3",
+       "text": "| Material | Value |\n| :--- | :--- |\n| Copper | 900 |\n| Steel | 7000 |\n| Nylon | 3100 |\n| Brass | 2400 |",
+       "layout_tag": "chart",
+       "reading_order": 3,
+       "coordinates": {
+        "x1": 337,
+        "y1": 183,
+        "x2": 937,
+        "y2": 527
+       },
+       "bbox_norm": [
+        0.2713365539452496,
+        0.1041548093340922,
+        0.7544283413848631,
+        0.29994308480364257
+       ]
+      },
+      {
+       "block_id": "p2-b4",
+       "text": "Figure 2. Hours until the first crack, by metal of the ring.",
+       "layout_tag": "image-caption",
+       "reading_order": 4,
+       "coordinates": {
+        "x1": 362,
+        "y1": 541,
+        "x2": 877,
+        "y2": 568
+       },
+       "bbox_norm": [
+        0.2914653784219002,
+        0.3079112122936824,
+        0.7061191626409018,
+        0.3232783153101878
+       ]
+      },
+      {
+       "block_id": "p2-b5",
+       "text": "<table><tr><td>Metal</td><td>Hours</td><td>Seam heat</td></tr><tr><td>Copper</td><td>900</td><td>140</td></tr><tr><td>Steel</td><td>7000</td><td>96</td></tr></table>",
+       "layout_tag": "table",
+       "reading_order": 5,
+       "coordinates": {
+        "x1": 76,
+        "y1": 588,
+        "x2": 436,
+        "y2": 740
+       },
+       "bbox_norm": [
+        0.061191626409017714,
+        0.3346613545816733,
+        0.35104669887278583,
+        0.421172453044963
+       ]
+      },
+      {
+       "block_id": "p2-b6",
+       "text": "3 What we do not claim",
+       "layout_tag": "section-title",
+       "reading_order": 6,
+       "coordinates": {
+        "x1": 72,
+        "y1": 771,
+        "x2": 446,
+        "y2": 807
+       },
+       "bbox_norm": [
+        0.057971014492753624,
+        0.4388161639157655,
+        0.35909822866344604,
+        0.4593056346044394
+       ]
+      },
+      {
+       "block_id": "p2-b7",
+       "text": "We tested with clean water only. Sand in the water may change the order of the metals.",
+       "layout_tag": "paragraph",
+       "reading_order": 7,
+       "coordinates": {
+        "x1": 72,
+        "y1": 840,
+        "x2": 857,
+        "y2": 866
+       },
+       "bbox_norm": [
+        0.057971014492753624,
+        0.47808764940239046,
+        0.6900161030595813,
+        0.4928856004553216
+       ]
+      },
+      {
+       "block_id": "p2-b8",
+       "text": "This image contains a logo.",
+       "layout_tag": "image",
+       "reading_order": 8,
+       "coordinates": {
+        "x1": 75,
+        "y1": 883,
+        "x2": 331,
+        "y2": 1139
+       },
+       "bbox_norm": [
+        0.06038647342995169,
+        0.5025611838360843,
+        0.2665056360708535,
+        0.6482640865110985
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
+import { cpSync, createReadStream, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { startStandin } from "../../tools/standin/server.ts";
@@ -50,8 +51,27 @@ const oneFont: Plugin = {
   transform: (code, id) => (/katex[^?]*\.css/.test(id) ? code.replace(/,\s*url\([^)]*\.(woff|ttf)\)\s*format\([^)]*\)/g, "") : null),
 };
 
+/** What pdf.js needs to draw scanned pages and letters that are not in a file. Only lessons open files, so the website goes without. */
+const PDF = fileURLToPath(new URL("node_modules/pdfjs-dist/", import.meta.url));
+const pdfParts = (app: boolean): Plugin => ({
+  name: "pdf-parts",
+  configureServer: (server) => void server.middlewares.use("/pdf", (req, res, next) => {
+    const file = `${PDF}${(req.url ?? "").replace(/^\/fonts\//, "standard_fonts/").replace(/^\//, "")}`;
+    if (!/^\/(wasm|fonts)\/[\w.-]+$/.test(req.url ?? "") || !existsSync(file)) return next();
+    res.setHeader("content-type", file.endsWith(".wasm") ? "application/wasm" : file.endsWith(".js") ? "text/javascript" : "application/octet-stream");
+    createReadStream(file).pipe(res);
+  }),
+  closeBundle() {
+    if (!app) return;
+    const to = fileURLToPath(new URL("dist-app/pdf/", import.meta.url));
+    cpSync(`${PDF}standard_fonts`, `${to}fonts`, { recursive: true });
+    // The engine for scripts inside a PDF is left out: nothing in a file of a student is ever run.
+    cpSync(`${PDF}wasm`, `${to}wasm`, { recursive: true, filter: (f) => !/quickjs/i.test(f) });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
-  plugins: [shortNames, oneFont, react(), tailwind(), sarvam(process.env.SARVAM_API_KEY || loadEnv(mode, root, "SARVAM_").SARVAM_API_KEY || "")],
+  plugins: [pdfParts(mode === "app"), shortNames, oneFont, react(), tailwind(), sarvam(process.env.SARVAM_API_KEY || loadEnv(mode, root, "SARVAM_").SARVAM_API_KEY || "")],
   server: { port: 5180, strictPort: true },
   // The website and the Windows app are built apart: the website has no lessons in it, the app no website.
   build: mode === "app"
